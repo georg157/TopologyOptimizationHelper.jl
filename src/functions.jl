@@ -16,7 +16,7 @@ function Maxwell1d(L, ε, ω; dpml=2, resolution=20, Rpml=1e-20, ω_pml=ω)
     # Need PML scale factors 1/(1+iσ/ω) at x and x' points
     σ = [ξ < dpml ? σ₀*(dpml-ξ)^2 : ξ > L+dpml ? σ₀*(ξ-(L+dpml))^2 : 0.0 for ξ in x]
     sqrtΣ = spdiagm(@. sqrt(inv(1 + (im/ω_pml)*σ)))
-    x′ = ((0:M) .+ 0.5).*dx # 1st-derivative grid points
+    x′ = ((0:M) .+ 0.5) .* dx # 1st-derivative grid points
     σ′ = [ξ < dpml ? σ₀*(dpml-ξ)^2 : ξ > L+dpml ? σ₀*(ξ-(L+dpml))^2 : 0.0 for ξ in x′]
     Σ′ = spdiagm(@. inv(1 + (im/ω_pml)*σ′))
 
@@ -27,52 +27,30 @@ function Maxwell1d(L, ε, ω; dpml=2, resolution=20, Rpml=1e-20, ω_pml=ω)
 
     return A, x  
 end
-
 export Maxwell1d
 
-# Compute the LDOS and gradient of a system given a matrix A, vector b, and frequency ω
-function ∇_ε_LDOS(A, b, ω)
-    # derivative of matrix A with respect to vector ε
-    v = A\b
-    w = A'\b
 
-    LDOS = -imag(v' * b)
-    ∇_epsilon_LDOS = -imag.(conj(ω)^2 .* conj.(v) .* w)
-
-    return LDOS, ∇_epsilon_LDOS
-end
-
-export ∇_ε_LDOS
-
-# Compute LDOS given the necessary parameters to compute the operator A
-function Just_LDOS(L, ε, ω, b; resolution=20, dpml=2, ω_pml=ω)
-    A, x = Maxwell1d(L, ε, ω; resolution, dpml, ω_pml)
-    LDOS, _ = ∇_ε_LDOS(A, b, ω)
-    
-    return LDOS
-end
-
-export Just_LDOS
-
-function LDOS_Optimize(L, ε, ω; dpml=2, resolution=20, Rpml=1e-20, ftol=1e-4, max_eval=500)
-    A, x = Maxwell1d(L, ε, ω; resolution, dpml)
+function LDOS_Optimize(L, ε, ω, b; dpml=2, resolution=20, Rpml=1e-20, ftol=1e-4, max_eval=500, design_width=L)
+    A, x = Maxwell1d(L, ε, ω; dpml, resolution, Rpml)
+    D² = A + ω^2 .* spdiagm(ε)
     M = length(x)
-    b = zeros(M)
-    b[M÷2] = 1
     LDOS_vals = Float64[]
     
     function LDOS_obj(ε, grad)
-        A, x = Maxwell1d(L, ε, ω; resolution, dpml)
-        LDOS, ∇LDOS = ∇_ε_LDOS(A, b, ω)
+        A = D² - ω^2 .* spdiagm(ε)
+        LDOS, ∇LDOS = ∇_ε_LDOS(A, ω, b)
         grad .= ∇LDOS
         push!(LDOS_vals, LDOS)
         
         return LDOS
     end
 
-    opt = Opt(:LD_CCSAQ, length(ε))
+    design_indices = -design_width/2 .< x .- mean(x) .< design_width/2
+    ub = ones(M)
+    ub[design_indices] .= 12
+    opt = Opt(:LD_CCSAQ, M)
     opt.lower_bounds = 1
-    opt.upper_bounds = 12
+    opt.upper_bounds = ub
     opt.ftol_rel = ftol
     opt.maxeval = max_eval
     opt.max_objective = LDOS_obj
@@ -80,104 +58,101 @@ function LDOS_Optimize(L, ε, ω; dpml=2, resolution=20, Rpml=1e-20, ftol=1e-4, 
     (LDOS_opt, ε_opt, ret) = optimize(opt, ε)
     @show numevals = opt.numevals # the number of function evaluations
     
-    return LDOS_opt, ε_opt, LDOS_vals
+    return LDOS_opt, ε_opt, LDOS_vals, x
 end
-
 export LDOS_Optimize
+
 
 # Our proposed theoretical, near optimal solution to the system above
 function Fabry_Perot_epsilon(L, x; λ=1, n=round(2*L/λ - 2))
-    if abs(x - L/2) < λ/4 
-        return 1
+    if x > L || x < 0 || abs(x - L/2) < λ/4
+        return 1 
     end
 
     d1 = λ/4
     d12 = d1/sqrt(12)
     period = d1 + d12
+
     for k in 0:n
         s_k = λ/4 + k * period
-        if s_k < abs(x - L/2) < s_k + d12
+
+        if s_k < abs(x - L/2) <= s_k + d12
             return 12
         end
     end
 
     return 1
 end
-
 export Fabry_Perot_epsilon
 
-# Use Krylov subspace methods to solve for eigenvalues
-function Arnoldi_eig(A, ε, ω, x₀)
-    # Recall that we have Au = b
-    ##### A(ω) = -(∇² + ω²E)
-    ##### E = spdiagm(ε)
 
-    # We want to solve for ωₖ² in -∇²xₖ = ωₖ²Ex
-    # i.e. solve E⁻¹(-∇²)xₖ = ωₖ²xₖ
-    # Given design ω, we solve for [E⁻¹(-∇²) - ω²I]⁻¹yₖ = [E⁻¹A(ω)]⁻¹yₖ = M⁻¹yₖ = λₖyₖ
-    ##### M = E⁻¹A
-    # After manipulating, this will give us the ωₖ closest to ω
-    ##### yₖ = λₖMyₖ => Myₖ = λₖ⁻¹yₖ => -E⁻¹∇²yₖ = (ω² + λₖ⁻¹)yₖ = μₖyₖ
-
-    #Return μₖ and yₖ
-    E⁻¹ = spdiagm(1 ./ ε)
-    M = E⁻¹ * A
-    LU = lu(M)
-    vals, vecs, info = eigsolve(z -> LU \ z, x₀, 1, :LM, Arnoldi())
-    λₖ, yₖ = vals[1], vecs[1]
-    return 1 / λₖ + ω^2, yₖ
-end
-
-export Arnoldi_eig
-
-function Eigengradient(A, ε, ω, x₀)
-    # We solve for ω₀² := μₖ and u₀ := yₖ
-    ω₀², u₀ = Arnoldi_eig(A, ε, ω, x₀)
-    # Return gradient ∂ω₀/∂ε
+function mod_LDOS_Optimize(L, ε, ω, b, x₀; dpml=2, resolution=20, Rpml=1e-20, ftol=1e-4, max_eval=500, ω_pml=ω, design_width=L)
+    A, x = Maxwell1d(L, ε, ω; dpml, resolution, Rpml)
+    D² = A + ω^2 .* spdiagm(ε)
+    M = length(x)
+    LDOS_vals = Float64[]
+    omegas = ComplexF64[]
     
-    return - sqrt(ω₀²) / 2 .* u₀.^2 ./ sum(u₀.^2 .* ε)
-end
-
-export Eigengradient
-
-function ∇_ω_LDOS(A, b, ε, ω)
-    E = spdiagm(ε)
-    v = A \ b
-    w = A' \ b
-
-    return -2 * imag(ω .* v' * E * w)
-end
-
-export ∇_ω_LDOS
-
-function Improved_∇_ε_LDOS(A, ε, ω, b; resolution=20, dpml=2, x₀=b, ω_pml=ω)
-    # The matrix argument A := A(ε, Re(eval_ω))
-    # We must compute Re[ω₀(ε)] and its associated A₀ to get the correct values
-    LDOS, ∂LDOS_∂ε = ∇_ε_LDOS(A, b, ω)
-    ∂LDOS_∂ω = ∇_ω_LDOS(A, b, ε, ω)
-    ∂ω_∂ε = real.(Eigengradient(A, ε, ω, x₀))
-
-    return LDOS, ∂LDOS_∂ε .+  ∂LDOS_∂ω .* ∂ω_∂ε
-end
-
-export Improved_∇_ε_LDOS
-
-function Just_Improved_LDOS(L, ε, ω, b; resolution=20, dpml=2, ω_pml=ω)
-    A, x = Maxwell1d(L, ε, ω; resolution, dpml, ω_pml)
-    ω₀ = sqrt(Arnoldi_eig(A, ε, ω, b)[1])
-    A₀, _ = Maxwell1d(L, ε, real(ω₀); ω_pml=ω)
-    LDOS, _ = ∇_ε_LDOS(A₀, b, real(ω₀))
+    function mod_LDOS_obj(ε, grad)
+        E = spdiagm(ε)
+        A = D² - ω^2 .* E
+        ω₀², u₀ = Arnoldi_eig(A, ε, ω, x₀)
+        ω₀ = sqrt(ω₀²)
+        A₀ = D² - real(ω₀)^2 .* E
+        v = A₀ \ b
+        w = A₀' \ b
     
-    return LDOS
-end
-
-export Just_Improved_LDOS
-
-function Maxwell_omega(L, ε, ω, b)
-    A, _ = Maxwell1d(L, ε, ω)
-    eigval, _ = Arnoldi_eig(A, ε, ω, b)
+        @show real(ω₀) - ω
+        Libc.flush_cstdio()
     
-    return sqrt(eigval)
-end
+        LDOS = -imag(v' * b)
 
-export Maxwell_omega
+        if !isempty(grad) 
+            ∂LDOS_∂ε = -imag.(real(ω₀)^2 .* conj.(v) .* w)
+            ∂LDOS_∂ω = -imag(2real(ω₀) .* v' * E * w)
+            ∂ω_∂ε = -ω₀ .* u₀.^2 ./ 2sum(u₀.^2 .* ε)
+            ∇LDOS = ∂LDOS_∂ε .+  ∂LDOS_∂ω .* real.(∂ω_∂ε)
+
+            grad .= ∇LDOS
+        end
+
+        push!(LDOS_vals, LDOS)
+        push!(omegas, ω₀)
+        
+        return LDOS
+    end
+
+    function freq_constraint(ε, grad)
+        ω₀, ∂ω_∂ε = Eigengradient(A, ε, ω, x₀)
+        if !isempty(grad) 
+            grad .= -real.(∂ω_∂ε)
+        end
+
+        return ω - real(ω₀)
+    end
+
+    design_indices = -design_width / 2 .< x .- mean(x) .< design_width / 2
+    ub = ones(M)
+    ub[design_indices] .= 12
+    
+    opt = Opt(:LD_CCSAQ, M)
+    opt.params["verbosity"] = 1
+    opt.lower_bounds = 1
+    opt.upper_bounds = ub
+    opt.ftol_rel = ftol
+    opt.maxeval = max_eval
+    opt.max_objective = mod_LDOS_obj
+    opt.initial_step = 1e-3
+    inequality_constraint!(opt, freq_constraint)
+
+    (LDOS_opt, ε_opt, ret) = optimize(opt, ε)
+    ω₀ = omegas[end]
+    Q = -real(ω₀) / 2imag(ω₀)
+
+    @show numevals = opt.numevals # the number of function evaluations
+    @show ω - real(ω₀)
+    @show Q
+    
+    return LDOS_opt, ε_opt, LDOS_vals, omegas, x
+end
+export mod_LDOS_Optimize
