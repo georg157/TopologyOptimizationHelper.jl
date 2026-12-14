@@ -39,3 +39,11 @@
   (a stage takes at most half of what is left). Don't add knobs for stage counts, windows per
   stage or penalties. The least-squares initial multiplier in `_auglag!` replaces a stiff
   initial penalty.
+- `SymmetryReduced` (physics.jl): `ε` keeps its full-grid length (`parameter_length`), while
+  fields, sources and systems have `system_size`. Use `system_size` for anything that sizes a
+  field vector. `CavityProblem` stores the source reduced, and `CavityResult.resonance.u` is
+  expanded back to the full grid. A new physics that wants the reduction needs the same
+  `PᵀKP` construction; it must stay complex symmetric.
+- Mode selection defaults to `:nearest` (`:overlap` only under inequality constraints).
+  `:overlap` with its reference refresh between subproblems made most runs stall; see the
+  `MODE_SELECTIONS` docstring before changing this.

@@ -10,6 +10,7 @@
 | [`design.jl`](design.jl) | `DesignRegion`: symmetry reduction (mirror / C2 / C4), fixed solid/void regions, mask-aware conic filter, tanh / sub-pixel projections, interpolation, adjoints |
 | [`solve.jl`](solve.jl) | LDOS (also bandwidth-averaged, at a complex frequency) and its adjoint gradient; shift-invert resonances with fast mode tracking, eigen-sensitivities; modal (quasinormal-mode) LDOS = Purcell Q/V with a deflated adjoint for the eigenvector; `ShiftedSolver` (one LU serves every nearby frequency) |
 | [`optimize.jl`](optimize.jl) | `CavityProblem`, `CavityEvaluator`, `optimize_cavity` (augmented Lagrangian + NLopt, graceful stop at the precision limit), `bandwidth_continuation`, successive refinement, threaded `optimize_multistart`; the augmented Lagrangian starts from the least-squares multiplier |
+| [`physics.jl`](physics.jl) | the physics interface; scalar Helmholtz with PML; `SymmetryReduced`, the exact restriction to symmetric fields (used automatically) |
 | [`bounds.jl`](bounds.jl) | `ldos_bound`: upper bound on the (bandwidth-averaged) LDOS by the Lagrange dual of the power-conservation relaxation (Newton on the multipliers), and a starting design from its optimal polarization |
 | [`references.jl`](references.jl) | analytic reference designs (quarter-wave Fabry–Pérot) |
 
@@ -29,6 +30,39 @@ Subtype `AbstractResonanceProblem` and implement `stiffness`, `mass`, `stiffness
 `solve.jl` and `optimize.jl` then works unchanged. The method follows Optics Express
 34(5), 7629; the physics-agnostic form is what makes it transferable (acoustics, elasticity,
 quantum wells; see the roadmap in the root README).
+
+## Exploiting structure: symmetry reduction
+
+When the design region, the background and the source are symmetric (mirror x/y, C2, C4),
+`CavityProblem` solves on the symmetric fields only: `PᵀKP − ω² diag(Pᵀε)`, with `P` the
+orbit-copy matrix. This is exact for the LDOS of the source and for every mode the source can
+excite. It is again complex symmetric with a diagonal mass matrix, so nothing downstream
+changes. Measured on the 2D emitter (C2v, 75 × 75 nodes): 5625 → 1444 unknowns, an evaluation
+takes 11 ms instead of 40 ms, and a 300-evaluation run 3.1 s instead of 14 s. It also removes
+the modes of the other symmetry classes. On the full grid, the eigenvalue nearest ω is
+sometimes such a mode: the source cannot excite it, and its LDOS gradient is exactly zero.
+
+The centre must be a grid node for a centred point source to be symmetric, so use an odd
+node count along each mirrored axis. `CavityProblem` reports when it falls back to the full
+grid.
+
+## Mode selection: the main cause of stalling
+
+Instrumenting 8 stalled runs of the plain method (2D emitter, 1500 evaluations) showed two
+self-inflicted failure modes of the former default, overlap tracking with a reference that is
+refreshed between augmented-Lagrangian subproblems:
+- the tracked frequency jumped by more than 2 % 40–118 times per run, often with Q dropping 3×
+  (bouncing);
+- the frequency constraint could not settle, so the penalty grew 10× per outer step to its
+  cap of 10⁸ within about 350 evaluations. Design steps then shrank about 100× (stalling).
+
+Selecting the mode nearest ω instead, with nothing else changed, gave geometric-mean LDOS
+4.5·10⁴ instead of 230. Every run reached Q ≥ 5·10⁴, and 6 of 8 converged on their own. A gentler
+penalty growth (2× instead of 10×) only reached about 900. Handing the constraint to CCSA
+directly as a two-sided inequality, with no penalty at all, reached about 1. `:nearest` is
+now the default, except under inequality constraints. With the bandwidth continuation, the
+rule makes no difference (1.7·10⁶ vs 1.8·10⁶). With the source outside the design region,
+random starts converge to genuine local optima at LDOS 30–50 under either rule.
 
 ## Objectives at high Q, and escaping local optima
 

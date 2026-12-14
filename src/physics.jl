@@ -129,3 +129,82 @@ function _diagonal_positions(K::SparseMatrixCSC)
     all(>(0), idx) || error("matrix has structurally missing diagonal entries")
     idx
 end
+
+# --------------------------------------------------------------------------------------
+# Symmetry reduction
+
+"""
+    system_size(prob) -> Int
+
+Number of unknowns of the linear systems (`size(system_matrix(prob, ε, ω), 1)`). Equal to
+[`parameter_length`](@ref) unless the problem is [`SymmetryReduced`](@ref).
+"""
+system_size(p::AbstractResonanceProblem) = parameter_length(p)
+
+"""
+    SymmetryReduced(prob::ScalarHelmholtz, P)
+
+The scalar Helmholtz problem restricted to fields that are invariant under a symmetry group
+of the grid, the material and the source. `P` (grid nodes × orbits, 0/1, from
+[`symmetry_map`](@ref) over the whole grid) copies one value per orbit to all its nodes. The
+reduced operator `PᵀKP − ω² diag(Pᵀε)` is again complex symmetric with a diagonal mass
+matrix, and it is the exact restriction of the full one to the invariant fields, because the
+full operator commutes with the symmetries:
+
+- LDOS of an invariant source `b`: `Im(b†A⁻¹b) = Im(b̂†Â⁻¹b̂)` with `b̂ = Pᵀb`;
+- resonances: exactly the modes of the full problem that an invariant source can excite;
+- `uᵀMu` and all gradients with respect to the (full-grid) `ε` carry over unchanged.
+
+Mirror symmetries in x and y make the systems 4× smaller (C4: 8×), so factorizations are
+roughly an order of magnitude cheaper, and modes of the other symmetry classes, which an
+invariant source cannot excite anyway, can no longer cross the tracked mode.
+`CavityProblem` uses it automatically when the design region, the background and the source
+are symmetric. `ε` keeps its full-grid length; fields are reduced vectors, expanded by
+[`expand_field`](@ref).
+"""
+struct SymmetryReduced{N} <: AbstractResonanceProblem
+    full::ScalarHelmholtz{N}
+    P::SparseMatrixCSC{Float64, Int}
+    K::SparseMatrixCSC{ComplexF64, Int}
+    diag_idx::Vector{Int}
+    multiplicity::Vector{Float64}
+end
+
+function SymmetryReduced(prob::ScalarHelmholtz, P::SparseMatrixCSC)
+    size(P, 1) == parameter_length(prob) || throw(DimensionMismatch("P must have one row per grid node"))
+    K = sparse(transpose(P) * prob.K * P)
+    SymmetryReduced(prob, sparse(Float64.(P)), K, _diagonal_positions(K), vec(sum(P; dims = 1)))
+end
+
+parameter_length(p::SymmetryReduced) = parameter_length(p.full)
+system_size(p::SymmetryReduced) = size(p.P, 2)
+stiffness(p::SymmetryReduced, ε) = p.K
+mass(p::SymmetryReduced, ε) = spdiagm(0 => mass_diagonal(p, ε))
+mass_diagonal(p::SymmetryReduced, ε) = transpose(p.P) * vec(ε)
+mass_matrix_is_diagonal(::SymmetryReduced) = true
+stiffness_vjp(p::SymmetryReduced, ε, a, c) = zeros(ComplexF64, length(ε))
+mass_vjp(p::SymmetryReduced, ε, a, c) = (p.P * a) .* (p.P * c)
+
+function system_matrix(p::SymmetryReduced, ε, ω)
+    A = copy(p.K)
+    m = mass_diagonal(p, ε)
+    @inbounds for (k, j) in enumerate(p.diag_idx)
+        A.nzval[j] -= ω^2 * m[k]
+    end
+    A
+end
+
+"""
+    expand_field(prob, x) -> vector over all grid nodes
+
+A field (solution or eigenvector) of `prob` on the full grid: `P * x` for a
+[`SymmetryReduced`](@ref) problem, `x` itself otherwise.
+"""
+expand_field(::AbstractResonanceProblem, x) = x
+expand_field(p::SymmetryReduced, x) = p.P * x
+
+# The reduced vector of a symmetric full-grid vector (`nothing` if it is not symmetric).
+function _reduce_symmetric(p::SymmetryReduced, x)
+    xr = (transpose(p.P) * x) ./ p.multiplicity
+    norm(p.P * xr - x) <= 1e-12 * norm(x) ? xr : nothing
+end

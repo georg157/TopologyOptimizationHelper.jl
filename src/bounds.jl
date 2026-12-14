@@ -82,6 +82,13 @@ function _bound_design(d::DesignRegion, κ, U, ed, Δ, lin, blocks)
     density_from_permittivity(d, ε)
 end
 
+# Symmetry-reduced problems: the same LDOS, bounded on the full grid.
+function ldos_bound(c::CavityProblem{<:SymmetryReduced}; kwargs...)
+    prob = c.physics
+    b = prob.P * (c.source ./ prob.multiplicity)
+    ldos_bound(CavityProblem(prob.full, c.design, b, c.ω, c.ldos_scale); kwargs...)
+end
+
 function _design_green(F, idx, n; block = 256)
     nd = length(idx)
     G = Matrix{ComplexF64}(undef, nd, nd)

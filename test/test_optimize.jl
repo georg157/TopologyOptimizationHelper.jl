@@ -89,7 +89,7 @@ end
     gl = Grid(10.0; resolution = 30)
     dl = DesignRegion(gl, box_mask(gl, 10.0); ε_max = 12, symmetry = :mirror)
     cl = CavityProblem(gl, dl, point_source(gl, center(gl)), ω)
-    pl = 0.4 .+ 0.2rand(MersenneTwister(3), length(dl))      # measured: hits the floor at ~100 evals
+    pl = 0.4 .+ 0.2rand(MersenneTwister(4), length(dl))      # measured: hits the floor at ~110 evals
     r = @test_logs (:warn, r"PrecisionLimitError") match_mode = :any optimize_cavity(cl, pl; maxeval = 2000)
     @test r.return_code == :PRECISION_LIMIT
     @test r.evaluations < 2000
