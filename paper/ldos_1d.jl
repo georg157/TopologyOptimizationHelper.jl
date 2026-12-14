@@ -17,7 +17,7 @@ x = coordinates(grid)[1]
 init = optimize_cavity(
     prob,
     zeros(length(design));
-    objective = :ldos,
+    objective = :fixed_frequency_ldos,
     constraint = :none,
     algorithm = :CCSAQ,
     logscale = false,
@@ -26,7 +26,7 @@ init = optimize_cavity(
 plain = optimize_cavity(
     prob,
     init.p;
-    objective = :ldos,
+    objective = :fixed_frequency_ldos,
     constraint = :none,
     algorithm = :CCSAQ,
     logscale = false,

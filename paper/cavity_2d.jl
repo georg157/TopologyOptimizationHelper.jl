@@ -19,7 +19,7 @@ prob = CavityProblem(grid, design, point_source(grid, I), ω)
 init = optimize_cavity(
     prob,
     zeros(length(design));
-    objective = :ldos,
+    objective = :fixed_frequency_ldos,
     constraint = :none,
     algorithm = :CCSAQ,
     logscale = false,

@@ -46,7 +46,7 @@ end
 end
 
 @testset "unconstrained LDOS at fixed ω ($algorithm)" for algorithm in (:CCSAQ, :LBFGS)
-    r = optimize_cavity(c, p0; objective = :ldos, constraint = :none, algorithm, maxeval = 60)
+    r = optimize_cavity(c, p0; objective = :fixed_frequency_ldos, constraint = :none, algorithm, maxeval = 60)
     @test r.value > 5
     @test isnan(r.history.constraint[1])
 end
@@ -72,11 +72,6 @@ end
     @test abs(rs[end].constraint) < 1e-4
     @test rs[end].value > 500
     @test_throws ArgumentError bandwidth_continuation(c, p0; q_bandwidth = Inf)
-end
-
-@testset "Q objective" begin
-    r = optimize_cavity(c, p0; objective = :q, maxeval = 150)
-    @test r.Q > 100 && abs(r.constraint) < 1e-3
 end
 
 @testset "argument validation" begin

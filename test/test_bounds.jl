@@ -27,7 +27,7 @@ mk(εmax) = CavityProblem(gb, DesignRegion(gb, box_mask(gb, 2.0); ε_max = εmax
     r = optimize_cavity(
         c,
         fill(0.5, length(d));
-        objective = isfinite(Qbw) ? :averaged_ldos : :ldos,
+        objective = isfinite(Qbw) ? :averaged_ldos : :fixed_frequency_ldos,
         q_bandwidth = Qbw,
         constraint = :none,
         maxeval = 150,

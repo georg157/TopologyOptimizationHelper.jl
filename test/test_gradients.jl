@@ -121,7 +121,7 @@ end
     b = point_source(g, center(g))
     c = CavityProblem(g, d, b, ω)
     p0 = 0.3 .+ 0.4rand(rng, length(d))
-    cases = [(o, l) for o in (:ldos, :resonant_ldos, :q) for l in (false, true)]
+    cases = [(o, l) for o in (:fixed_frequency_ldos, :resonant_ldos) for l in (false, true)]
     push!(cases, (:modal_ldos, false))    # can be negative on a low-Q start, so no log here
     append!(cases, [(:averaged_ldos, false), (:averaged_ldos, true)])
     for (objective, logscale) in cases

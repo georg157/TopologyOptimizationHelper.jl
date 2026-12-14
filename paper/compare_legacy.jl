@@ -36,7 +36,7 @@ c = CavityProblem(g, d, b, ω)
 t = @elapsed r = optimize_cavity(
     c,
     zeros(length(d));
-    objective = :ldos,
+    objective = :fixed_frequency_ldos,
     constraint = :none,
     algorithm = :CCSAQ,
     logscale = false,
@@ -104,7 +104,7 @@ c2 = CavityProblem(g2, d2, b2, ω)
 t = @elapsed r2 = optimize_cavity(
     c2,
     zeros(length(d2));
-    objective = :ldos,
+    objective = :fixed_frequency_ldos,
     constraint = :none,
     algorithm = :CCSAQ,
     logscale = false,

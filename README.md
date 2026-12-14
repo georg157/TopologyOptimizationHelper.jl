@@ -62,7 +62,7 @@ result.value, result.Q, result.resonance.ω     # LDOS enhancement, Q, ω₀
 | high-Q behaviour | `log` of a negative LDOS crashes at Q ≈ 10¹⁴ | `:PRECISION_LIMIT` stop that returns the best design; bandwidth-averaged LDOS (complex frequency) caps Q physically |
 | local optima | one start, one objective | `bandwidth_continuation` (one broad-window averaged-LDOS stage, then the constrained objective; no schedule): **≈ 1000× higher geometric-mean LDOS** with the same budget when the emitter is inside the design region. Starting designs from the bound's optimal polarization: **2.8×** for the paper's outside-source setup ([measurements](src/README.md#objectives-at-high-q-and-escaping-local-optima)) |
 | how good is a design? | — | `ldos_bound`: upper bound on the (averaged) LDOS over *all* structures in the design region, by Lagrange duality |
-| tests | none | 323 tests, Aqua lint, JET type analysis, formatter |
+| tests | none | 306 tests, Aqua lint, JET type analysis, formatter |
 
 Measured old-vs-new numbers are in [`paper/`](paper/README.md).
 
