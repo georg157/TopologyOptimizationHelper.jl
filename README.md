@@ -59,8 +59,9 @@ result.value, result.Q, result.resonance.ω     # LDOS enhancement, Q, ω₀
 | filter | periodic (wraps around the design region), Zygote + FFT | sparse, mask-aware, no wrap-around, analytic adjoint |
 | mode selection | nearest eigenvalue, from scratch every call | nearest or overlap-tracked, pure function of the design per subproblem |
 | design region | rectangle, no symmetry | any mask (box, ball, annulus, ...), fixed solid/void regions, mirror / C2 / C4 symmetry that reduces the variables |
-| high-Q behaviour | `log` of a negative LDOS crashes at Q ≈ 10¹⁴ | `:PRECISION_LIMIT` stop that returns the best design; modal Q/V objective ([details](src/README.md#high-q-what-limits-the-optimizer-and-the-modal-escape)) |
-| tests | none | 257 tests, Aqua lint, JET type analysis, formatter |
+| high-Q behaviour | `log` of a negative LDOS crashes at Q ≈ 10¹⁴ | `:PRECISION_LIMIT` stop that returns the best design; bandwidth-averaged LDOS (complex frequency) caps Q physically |
+| local optima | one start, one objective | `bandwidth_continuation` (broad → narrow averaged LDOS, then a constrained polish): **≈ 1000× higher geometric-mean LDOS** with the same budget when the emitter is inside the design region; problem-dependent otherwise ([measurements, including a counterexample](src/README.md#objectives-at-high-q-and-escaping-local-optima)) |
+| tests | none | 290 tests, Aqua lint, JET type analysis, formatter |
 
 Measured old-vs-new numbers are in [`paper/`](paper/README.md).
 
@@ -90,6 +91,6 @@ julia -e 'using JuliaFormatter; format(".")'                     # formatting
 ```
 
 Roadmap: Phase 0 (cleanup, bug fixes, tests), Phase 1 (performance & numerical
-stability) and Phase 2 (masks & symmetry, quasi-normal-mode Q/V objective, experimental stall
-escape, precision-limit handling) are done. Next: Phase 3 (axisymmetric/periodic coordinates, TE
+stability) and Phase 2 (masks & symmetry, quasi-normal-mode Q/V objective, bandwidth-averaged
+LDOS with continuation, precision-limit handling) are done. Next: Phase 3 (axisymmetric/periodic coordinates, TE
 polarization, acoustics demo), Phase 4 (3D).

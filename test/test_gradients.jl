@@ -28,6 +28,17 @@ rng = MersenneTwister(10)
         end
     end
 
+    @testset "bandwidth-averaged LDOS (complex frequency)" begin
+        for b in (b_real, b_cplx), Qbw in (5.0, 50.0)
+            ω̃ = complex_frequency(ω, Qbw)
+            L, gε, dω, _ = ldos_gradient(P, ε0, ω̃, b)
+            @test L ≈ averaged_ldos(P, ε0, ω, b; q_bandwidth = Qbw)
+            fa(ε) = averaged_ldos(P, ε, ω, b; q_bandwidth = Qbw)
+            @test check_gradient(fa, gε, ε0; rng)
+            @test check_gradient(w -> ldos(P, ε0, w[1] + im * imag(ω̃), b), [dω], [real(ω̃)]; directions = 1, rng)
+        end
+    end
+
     @testset "modal LDOS (eigenvector sensitivity)" begin
         for b in (b_real, b_cplx)
             r = resonance(P, ε0, ω; tol = 1e-13)
@@ -112,10 +123,11 @@ end
     p0 = 0.3 .+ 0.4rand(rng, length(d))
     cases = [(o, l) for o in (:ldos, :resonant_ldos, :q) for l in (false, true)]
     push!(cases, (:modal_ldos, false))    # can be negative on a low-Q start, so no log here
+    append!(cases, [(:averaged_ldos, false), (:averaged_ldos, true)])
     for (objective, logscale) in cases
         @testset "$objective log=$logscale" begin
             for mode in (:nearest, :overlap)
-                ev = CavityEvaluator(c; objective, logscale, mode)
+                ev = CavityEvaluator(c; objective, logscale, mode, q_bandwidth = 30)
                 set_reference!(ev, resonance(c.physics, permittivity(d, p0), ω))
                 e = evaluate!(ev, p0)
                 # objective and constraint are pure functions of p for a fixed reference
