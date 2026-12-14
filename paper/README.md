@@ -27,17 +27,20 @@ julia --project=paper paper/<script>.jl          # data goes to paper/results/ (
 | 1D LDOS(ω), CCSA, 200 evals | paper-v1 | 896.5 | 6.2814 | 2.70e3 | 0.042 |
 | | new | 2410 | 6.2832 | 7.12e3 | 0.019 |
 | 1D mod-LDOS, Re ω₀ ≥ ω, 1000 evals | paper-v1 | 8.677e4 | 6.283185 | 1.445e5 | 0.0052 |
-| | new, same formulation | **8.677e4** | 6.283185 | **1.445e5** | 0.0022 |
-| | new, Re ω₀ = ω (AL + CCSAQ, log) | **2.463e5** | 6.283188 | **3.487e5** | 0.0012 |
-| 2D LDOS(ω), 100 evals, res 20 | paper-v1 | 3.63 | 6.279 | 80 | 0.228 |
-| | new | 3.60 | 6.253 | 35 | 0.052 |
-| 2D mod-LDOS, 100 evals, res 20 | paper-v1 (Re ω₀ ≥ ω) | 5.28 | 6.281 | 134 | 0.235 |
-| | new (Re ω₀ = ω, unconverged at 100) | 15.9 | 5.652 | 525 | 0.159 |
+| | new, same formulation | **8.677e4** | 6.283185 | **1.445e5** | 0.0015 |
+| | new, Re ω₀ = ω (AL + CCSAQ, log) | **2.263e5** | 6.283189 | **3.223e5** | 0.0014 |
+| 2D LDOS(ω), 100 evals, res 20 | paper-v1 | 3.63 | 6.279 | 80 | 0.210 |
+| | new | 3.60 | 6.253 | 35 | 0.045 |
+| 2D mod-LDOS, 100 evals, res 20 | paper-v1 (Re ω₀ ≥ ω) | 5.28 | 6.281 | 134 | 0.240 |
+| | new (Re ω₀ = ω, unconverged at 100) | 13.6 | 5.698 | 426 | 0.150 |
+
+s/eval here are whole-run averages *including Julia's first-call compilation*; the clean
+per-evaluation comparison is in [`benchmark/`](../benchmark/README.md) (5–6× at every size).
 
 What this shows:
 * With the published formulation, the new code reproduces paper-v1's 1D result to all
-  printed digits (the 1D code had no gradient bugs), at 2.4× lower cost per evaluation.
-* The equality-constrained augmented Lagrangian finds a 2.8× larger LDOS and 2.4× higher Q
+  printed digits (the 1D code had no gradient bugs), at 3.4× lower cost per evaluation.
+* The equality-constrained augmented Lagrangian finds a 2.6× larger LDOS and 2.2× higher Q
   for the same budget.
 * 2D numbers differ partly because of the fixed bugs: the paper-v1 2D PML was 4× too weak at
   dpml = 0.5, and its ρ-gradients lacked the ∂ε/∂ρ = 5 factor. With larger budgets (≈ 500

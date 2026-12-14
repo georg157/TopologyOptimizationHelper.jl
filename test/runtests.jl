@@ -11,6 +11,7 @@ include("fd_utils.jl")
     @testset "design" include("test_design.jl")
     @testset "resonances" include("test_resonance.jl")
     @testset "gradients" include("test_gradients.jl")
+    @testset "solvers" include("test_solvers.jl")
     @testset "optimization" include("test_optimize.jl")
     @testset "lint" include("test_quality.jl")
 end

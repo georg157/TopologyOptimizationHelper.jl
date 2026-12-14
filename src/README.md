@@ -8,8 +8,8 @@
 | [`grid.jl`](grid.jl) | `Grid` (1D/2D Cartesian + PML), coordinates, masks, point sources |
 | [`physics.jl`](physics.jl) | `AbstractResonanceProblem` interface; PML-stretched Laplacian; `ScalarHelmholtz` |
 | [`design.jl`](design.jl) | `DesignRegion`: mask-aware conic filter, tanh / sub-pixel projections, interpolation, adjoints |
-| [`solve.jl`](solve.jl) | LDOS and its adjoint gradient; shift-invert resonances, mode tracking, eigen-sensitivities |
-| [`optimize.jl`](optimize.jl) | `CavityProblem`, `CavityEvaluator`, `optimize_cavity` (augmented Lagrangian + NLopt), successive refinement |
+| [`solve.jl`](solve.jl) | LDOS and its adjoint gradient; shift-invert resonances with fast mode tracking, eigen-sensitivities; `ShiftedSolver` (one LU serves every nearby frequency) |
+| [`optimize.jl`](optimize.jl) | `CavityProblem`, `CavityEvaluator`, `optimize_cavity` (augmented Lagrangian + NLopt), successive refinement, threaded `optimize_multistart` |
 | [`references.jl`](references.jl) | analytic reference designs (quarter-wave Fabry–Pérot) |
 
 ## Data flow

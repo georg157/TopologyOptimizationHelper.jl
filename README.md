@@ -52,12 +52,13 @@ result.value, result.Q, result.resonance.ω     # LDOS enhancement, Q, ω₀
 |---|---|---|
 | frequency constraint | inequality Re ω₀ ≥ ω (sign hack `sgn`) | equality via augmented Lagrangian (inequality still available) |
 | inner optimizers | CCSAQ | CCSAQ, MMA, L-BFGS, TNEWTON (+ SLSQP, NLopt AUGLAG) — all tested |
-| solves per evaluation | ~3 LU + 2 Arnoldi; objective and constraint each re-solve | shared, cached evaluation |
+| cost per evaluation | 3 LU + 2 Arnoldi (≈ 60 solves); objective and constraint each re-solve | 1 LU (symbolic reuse) + ≈ 15 solves, shared by objective and constraint: **5–6× faster** ([benchmarks](benchmark/README.md)) |
+| parallelism | — | thread-parallel multistart (`optimize_multistart`) |
 | 2D PML | σ₀ missing a dpml² factor (4× too weak at dpml = 0.5) | fixed, tested against continuum Green's functions |
 | 2D gradients | missing ∂ε/∂ρ = ε_max − ε_min (+ loss) | exact; every gradient checked by finite differences |
 | filter | periodic (wraps around the design region), Zygote + FFT | sparse, mask-aware, no wrap-around, analytic adjoint |
 | mode selection | nearest eigenvalue, from scratch every call | nearest or overlap-tracked, pure function of the design per subproblem |
-| tests | none | ~170 tests, Aqua lint, JET type analysis, formatter |
+| tests | none | 189 tests, Aqua lint, JET type analysis, formatter |
 
 Measured old-vs-new numbers are in [`paper/`](paper/README.md).
 
@@ -86,6 +87,7 @@ julia --project=test/typecheck test/typecheck/jet.jl              # JET (see tes
 julia -e 'using JuliaFormatter; format(".")'                     # formatting
 ```
 
-Roadmap: Phase 1 (performance & numerical stability), Phase 2 (masks & symmetry,
+Roadmap: Phase 0 (cleanup, bug fixes, tests) and Phase 1 (performance & numerical
+stability) are done. Next: Phase 2 (masks & symmetry,
 quasi-normal-mode Q/V objective), Phase 3 (axisymmetric/periodic coordinates, TE
 polarization, acoustics demo), Phase 4 (3D).

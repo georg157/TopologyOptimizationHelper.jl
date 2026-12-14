@@ -110,6 +110,8 @@ mutable struct CavityEvaluator{C <: CavityProblem}
     history_value::Vector{Float64}
     history_ω::Vector{ComplexF64}
     history_constraint::Vector{Float64}
+    factorization::Any                 # last LU, reused for its symbolic analysis
+    solver_stats::Dict{Symbol, Int}
 end
 
 function CavityEvaluator(
@@ -134,6 +136,8 @@ function CavityEvaluator(
         Float64[],
         ComplexF64[],
         Float64[],
+        nothing,
+        Dict(:evaluations => 0, :direct => 0, :gmres => 0, :refactor => 0),
     )
 end
 
@@ -150,17 +154,27 @@ function set_reference!(ev::CavityEvaluator, r::Resonance)
     ev
 end
 
-function _select_resonance(ev::CavityEvaluator, ε)
+# Shift of the single factorization per design: the target ω (`:nearest`, or when no
+# resonance is needed), else the frozen reference frequency (`:overlap`).
+_shift(ev::CavityEvaluator) =
+    ev.track_resonance && ev.mode == :overlap && ev.u_ref !== nothing ? ev.ω_ref : ev.problem.ω
+
+function _select_resonance(ev::CavityEvaluator, ε, S::ShiftedSolver)
     c = ev.problem
     if ev.mode == :nearest || ev.u_ref === nothing
-        resonance(c.physics, ε, c.ω; x0 = something(ev.u_ref, c.source))
+        resonance(c.physics, ε, S.σ; x0 = something(ev.u_ref, c.source), F = S.F)
     else
-        resonance(c.physics, ε, ev.ω_ref; u_prev = ev.u_ref)
+        resonance(c.physics, ε, S.σ; u_prev = ev.u_ref, F = S.F)
     end
 end
 
 """
     evaluate!(evaluator, p) -> Evaluation
+
+Objective, constraint and gradients at `p` from **one** sparse factorization: `A(σ)` at the
+shift σ (target ω, or the frozen reference frequency) serves the shift-invert eigensolve
+and, through [`ShiftedSolver`](@ref), the LDOS solves at ω or Re ω₀. Its symbolic analysis
+is reused from the previous evaluation.
 """
 function evaluate!(ev::CavityEvaluator, p::AbstractVector)
     last = ev.last
@@ -168,15 +182,17 @@ function evaluate!(ev::CavityEvaluator, p::AbstractVector)
     c = ev.problem
     prob, design, b, ω = c.physics, c.design, c.source, c.ω
     ε = permittivity(design, p)
+    S = ShiftedSolver(prob, ε, _shift(ev); F = ev.factorization)
+    ev.factorization = S.F
 
-    res = ev.track_resonance ? _select_resonance(ev, ε) : nothing
+    res = ev.track_resonance ? _select_resonance(ev, ε, S) : nothing
     gω₀ = res === nothing ? ComplexF64[] : resonance_gradient(prob, ε, res)
 
     value, gε = if ev.objective == :ldos
-        L, g, _, _ = ldos_gradient(prob, ε, ω, b)
+        L, g, _, _ = ldos_gradient(prob, ε, ω, b; solver = S)
         L / c.ldos_scale, g ./ c.ldos_scale
     elseif ev.objective == :resonant_ldos
-        L, g, dLdω, _ = ldos_gradient(prob, ε, real(res.ω), b)
+        L, g, dLdω, _ = ldos_gradient(prob, ε, real(res.ω), b; solver = S)
         L / c.ldos_scale, (g .+ dLdω .* gω₀) ./ c.ldos_scale
     else # :q — Q = Re ω₀ / (−2 Im ω₀);  δRe ω₀ = Re(g δε), δIm ω₀ = Re(−i g δε)
         ω₀ = res.ω
@@ -192,6 +208,10 @@ function evaluate!(ev::CavityEvaluator, p::AbstractVector)
     push!(ev.history_value, value)
     push!(ev.history_ω, res === nothing ? complex(NaN, NaN) : res.ω)
     push!(ev.history_constraint, cval)
+    ev.solver_stats[:evaluations] += 1
+    for k in (:direct, :gmres, :refactor)
+        ev.solver_stats[k] += S.stats[k]
+    end
     e
 end
 
@@ -557,4 +577,22 @@ function successive_refinement(problem_for_width, p0::AbstractVector, widths; kw
         push!(results, optimize_cavity(c, p; u0, kwargs...))
     end
     results
+end
+
+"""
+    optimize_multistart(problem, starts; kwargs...) -> Vector{CavityResult}
+
+Run [`optimize_cavity`](@ref) from every starting design in `starts` (a vector of design
+vectors) in parallel on Julia threads (start Julia with `-t N`). Each task owns its own
+evaluator and factorization, so runs are independent and the result is identical to running
+them sequentially. Results are returned in the order of `starts`; pick the best with
+`argmax(r -> r.value, results)`.
+
+Topology optimization is non-convex, so several starts are usually worth more than a longer
+single run. With many threads, consider `LinearAlgebra.BLAS.set_num_threads(1)` to avoid
+oversubscription (the sparse LU calls BLAS for its dense fronts).
+"""
+function optimize_multistart(c::CavityProblem, starts::AbstractVector{<:AbstractVector}; kwargs...)
+    tasks = [Threads.@spawn optimize_cavity(c, p0; kwargs...) for p0 in starts]
+    CavityResult[fetch(t) for t in tasks]
 end
