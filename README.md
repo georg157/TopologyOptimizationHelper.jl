@@ -1,3 +1,91 @@
-# TopologyOptimizationHelper
+# TopologyOptimizationHelper.jl
 
-[![Build Status](https://github.com/georg157/TopologyOptimizationHelper.jl/actions/workflows/CI.yml/badge.svg?branch=master)](https://github.com/georg157/TopologyOptimizationHelper.jl/actions/workflows/CI.yml?query=branch%3Amaster)
+[![CI](https://github.com/georg157/TopologyOptimizationHelper.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/georg157/TopologyOptimizationHelper.jl/actions/workflows/CI.yml)
+[![Quality](https://github.com/georg157/TopologyOptimizationHelper.jl/actions/workflows/Quality.yml/badge.svg)](https://github.com/georg157/TopologyOptimizationHelper.jl/actions/workflows/Quality.yml)
+
+> **Name:** this package will be renamed before registration. The working name stays until
+> the new one is chosen.
+
+Topology optimization of **resonant cavities**. It maximizes the local density of states (LDOS)
+or the quality factor of a resonance while pinning the resonance's frequency. It provides
+exact adjoint gradients, robust mode selection, density filtering/projection, and a physics
+interface that is not tied to optics.
+
+This is the code behind
+
+* **Optics Express 34(5), 7629 (2026)** —
+  [opg.optica.org/oe/fulltext.cfm?uri=oe-34-5-7629](https://opg.optica.org/oe/fulltext.cfm?uri=oe-34-5-7629)
+* **Photonic gearboxes**, [arXiv:2610.42003](https://arxiv.org/abs/2610.42003)
+
+See [`CITATION.bib`](CITATION.bib). The exact code used for the Optics Express paper is
+frozen at the git tag [`paper-v1`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/paper-v1).
+
+## The method in one paragraph
+
+A design `p ∈ [0,1]ⁿ` is mapped (filter → projection → interpolation) to a permittivity
+`ε`. The physics supplies complex-symmetric operators with `A(ω) = K − ω²M(ε)`. The *driven*
+response `A v = b` gives the LDOS `Im(b†A⁻¹b)`. The *resonances* `K u = ω₀²M u` give the
+complex frequency `ω₀` and `Q = Re ω₀ / (−2 Im ω₀)`. The paper's key idea is to
+maximize the LDOS **at the resonance**, `LDOS(Re ω₀(ε))`, instead of at a fixed ω. This version
+adds an **equality constraint Re ω₀ = ω**, enforced with an augmented Lagrangian whose
+bound-constrained subproblems are solved by CCSAQ, MMA, L-BFGS or truncated Newton.
+All gradients come from one adjoint solve plus the eigenvalue sensitivity
+`dλ = uᵀ(dK − λdM)u / uᵀMu`.
+
+## Quick start
+
+```julia
+using TopologyOptimizationHelper
+ω = 2π                                        # λ = 1, c = 1
+grid = Grid(5.0; resolution=50)                # 1D, with PML on both sides
+design = DesignRegion(grid, box_mask(grid, 5.0); ε_min=1, ε_max=12)
+problem = CavityProblem(grid, design, point_source(grid, center(grid)), ω)
+result = optimize_cavity(problem, fill(0.5, length(design)); maxeval=500)
+result.value, result.Q, result.resonance.ω     # LDOS enhancement, Q, ω₀
+```
+
+2D works the same way with `Grid((Lx, Ly); ...)`; see [`examples/`](examples/README.md).
+
+## What changed since `paper-v1`
+
+| | paper-v1 | now |
+|---|---|---|
+| frequency constraint | inequality Re ω₀ ≥ ω (sign hack `sgn`) | equality via augmented Lagrangian (inequality still available) |
+| inner optimizers | CCSAQ | CCSAQ, MMA, L-BFGS, TNEWTON (+ SLSQP, NLopt AUGLAG) — all tested |
+| solves per evaluation | ~3 LU + 2 Arnoldi; objective and constraint each re-solve | shared, cached evaluation |
+| 2D PML | σ₀ missing a dpml² factor (4× too weak at dpml = 0.5) | fixed, tested against continuum Green's functions |
+| 2D gradients | missing ∂ε/∂ρ = ε_max − ε_min (+ loss) | exact; every gradient checked by finite differences |
+| filter | periodic (wraps around the design region), Zygote + FFT | sparse, mask-aware, no wrap-around, analytic adjoint |
+| mode selection | nearest eigenvalue, from scratch every call | nearest or overlap-tracked, pure function of the design per subproblem |
+| tests | none | ~170 tests, Aqua lint, JET type analysis, formatter |
+
+Measured old-vs-new numbers are in [`paper/`](paper/README.md).
+
+## Repository map
+
+Every directory has a `README.md` (for people) and a `CLAUDE.md` (for coding agents),
+linked in the same tree as the repository:
+
+```
+.                    README.md · CLAUDE.md
+├── src/             package source               → src/README.md
+├── test/            test suite (gradients!)      → test/README.md
+│   └── typecheck/   JET static analysis          → test/typecheck/README.md
+├── examples/        runnable tutorials           → examples/README.md
+├── paper/           reproduce the publications   → paper/README.md
+├── benchmark/       performance + legacy code    → benchmark/README.md
+└── .github/         CI configuration             → .github/README.md
+    └── workflows/                                → .github/workflows/README.md
+```
+
+## Development
+
+```bash
+julia --project -e 'using Pkg; Pkg.test()'                       # tests + Aqua lint
+julia --project=test/typecheck test/typecheck/jet.jl              # JET (see test/typecheck)
+julia -e 'using JuliaFormatter; format(".")'                     # formatting
+```
+
+Roadmap: Phase 1 (performance & numerical stability), Phase 2 (masks & symmetry,
+quasi-normal-mode Q/V objective), Phase 3 (axisymmetric/periodic coordinates, TE
+polarization, acoustics demo), Phase 4 (3D).

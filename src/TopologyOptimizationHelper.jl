@@ -1,21 +1,55 @@
-##### TopologyOptimizationHelper.jl
+"""
+    TopologyOptimizationHelper
 
+Topology optimization of resonant cavities: maximize the local density of states (LDOS)
+or quality factor of a resonance while constraining its frequency, with adjoint gradients,
+mode tracking, filtering/projection, and pluggable physics.
 
+See the README for a tour; the main entry points are [`Grid`](@ref),
+[`ScalarHelmholtz`](@ref), [`DesignRegion`](@ref), [`CavityProblem`](@ref) and
+[`optimize_cavity`](@ref).
+"""
 module TopologyOptimizationHelper
-using SparseArrays
+
 using LinearAlgebra
-using NLopt
-using PyPlot
-using KrylovKit
-using FiniteDifferences
-using Statistics
-using Zygote
-using FFTW
+using SparseArrays
+using KrylovKit: eigsolve, Arnoldi
+using NLopt: NLopt, Opt, equality_constraint!, inequality_constraint!
+using ForwardDiff: ForwardDiff
+using StaticArrays: SVector
 
-include("functions.jl")
-include("functions2d.jl")
-include("gradients.jl")
-include("further_refinements.jl")
-include("filter_and_threshold.jl")
+include("grid.jl")
+include("physics.jl")
+include("design.jl")
+include("solve.jl")
+include("optimize.jl")
+include("references.jl")
 
-end
+# grids & geometry
+export Grid, coordinates, cell_volume, center, nearest_index, box_mask, ball_mask, pml_mask, point_source
+# physics interface
+export AbstractResonanceProblem,
+    ScalarHelmholtz, stiffness, mass, stiffness_vjp, mass_vjp, parameter_length, system_matrix, laplacian, pml_strength
+# design parameterization
+export DesignRegion,
+    NoProjection,
+    TanhProjection,
+    SubpixelProjection,
+    with_projection,
+    permittivity,
+    design_vjp,
+    filtered_density,
+    projected_density,
+    density_from_permittivity,
+    conic_filter_matrix,
+    gradient_matrices,
+    threshold
+# solves & sensitivities
+export ldos, vacuum_ldos, ldos_gradient, Resonance, resonance, resonance_gradient, quality_factor
+# optimization
+export CavityProblem,
+    CavityEvaluator, CavityResult, Evaluation, evaluate!, set_reference!, optimize_cavity, successive_refinement
+# references
+export fabry_perot_permittivity
+
+end # module
