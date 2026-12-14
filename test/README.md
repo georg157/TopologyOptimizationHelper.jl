@@ -14,5 +14,6 @@ Run with `julia --project -e 'using Pkg; Pkg.test()'` (≈ 1–2 min).
 | [`test_design.jl`](test_design.jl) | filter partition of unity / no wrap-around, interpolation, background preservation |
 | [`test_resonance.jl`](test_resonance.jl) | shift-invert Arnoldi vs. dense eigensolver, mode tracking across a nearby mode, Fabry–Pérot Q > 10⁷ |
 | [`test_gradients.jl`](test_gradients.jl) | **every gradient**: LDOS wrt ε (real/complex directions and sources) and ω, Re/Im ω₀, all projections × filters in 1D/2D, and end-to-end objective + constraint for all objectives, log-scaling and mode rules in 1D and 2D |
+| [`test_solvers.jl`](test_solvers.jl) | shifted solves vs. direct LU (incl. a Q ≈ 4·10⁷ cavity and the refactorization fallback), fast mode tracking = full overlap rule, one reused factorization per evaluation, threaded multistart = sequential |
 | [`test_optimize.jl`](test_optimize.jl) | every optimizer configuration (AL with CCSAQ/MMA/L-BFGS/TNEWTON, SLSQP, CCSAQ/MMA inequalities, NLopt AUGLAG), Q objective, argument validation, successive refinement |
 | [`test_quality.jl`](test_quality.jl) | Aqua lint (+ JET when installed) |

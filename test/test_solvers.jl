@@ -1,0 +1,79 @@
+# Phase 1 machinery: one factorization per design, shifted solves, fast mode tracking,
+# threaded multistart. Accuracy is always compared against direct sparse LU.
+
+ω = 2π
+
+@testset "ShiftedSolver accuracy (incl. Q ≈ 4e7)" begin
+    g = Grid(5.0; resolution = 50)
+    P = ScalarHelmholtz(g; ω_pml = ω)
+    b = ComplexF64.(point_source(g, center(g)))
+    ε = ComplexF64[fabry_perot_permittivity(5.0, x) for x in coordinates(g)[1]]
+    r = resonance(P, ε, ω)
+    @test quality_factor(r) > 1e7
+    ωr = real(r.ω)
+    direct(w, rhs) = lu(system_matrix(P, ε, w)) \ rhs
+    for (σ, ωL) in ((ω, ωr), (ωr * (1 + 1e-6), ωr), (ωr, ωr * (1 + 1e-3)), (ω, 1.01ω), (ω, ω))
+        S = ShiftedSolver(P, ε, σ)
+        x = solve(S, ωL, b)
+        xd = direct(ωL, b)
+        # LDOS agrees to the conditioning of the problem (~Q ε_machine)
+        @test imag(dot(b, x)) ≈ imag(dot(b, xd)) rtol = 1e-8
+        @test S.stats[:refactor] == 0
+    end
+    # forced fallback path is still exact
+    S = ShiftedSolver(P, ε, ω; max_refinements = 0, backward_tol = 0.0)
+    @test solve(S, ωr, b) ≈ direct(ωr, b) rtol = 1e-10
+    @test S.stats[:refactor] == 1
+    # gradients through the shared solver equal the direct-LU gradients
+    S = ShiftedSolver(P, ε, ω)
+    Ls, gs, ws, _ = ldos_gradient(P, ε, ωr, b; solver = S)
+    Ld, gd, wd, _ = ldos_gradient(P, ε, ωr, b)
+    # At Q ≈ 4e7 the problem's own conditioning limits agreement between any two solvers:
+    # compare at the natural scales (gradients normwise; ∂L/∂ω, which vanishes at the
+    # peak, against L·Q/ω).
+    Q = quality_factor(r)
+    @test Ls ≈ Ld rtol = 1e-8
+    @test norm(gs - gd) <= 1e-6 * norm(gd)
+    @test abs(ws - wd) <= 1e-6 * Ld * Q / ωr
+end
+
+@testset "fast mode tracking = full overlap rule" begin
+    g = Grid((1.6, 1.6); resolution = 10)
+    d = DesignRegion(g, box_mask(g, (1.0, 1.0)); ε_max = 8)
+    P = ScalarHelmholtz(g; ω_pml = ω)
+    rng = MersenneTwister(7)
+    ε = permittivity(d, rand(rng, length(d)))
+    r0 = resonance(P, ε, ω)
+    ε2 = permittivity(d, clamp.(density_from_permittivity(d, ε) .+ 0.02 .* randn(rng, length(d)), 0, 1))
+    fast = resonance(P, ε2, real(r0.ω); u_prev = r0.u)
+    full = resonance(P, ε2, real(r0.ω); u_prev = r0.u, accept_overlap = 2.0)   # never accept fast path
+    @test fast.ω ≈ full.ω rtol = 1e-12
+    @test abs(dot(fast.u, full.u)) ≈ 1 rtol = 1e-8
+end
+
+@testset "one factorization per evaluation, symbolic reuse" begin
+    g = Grid((1.6, 1.6); resolution = 10)
+    d = DesignRegion(g, box_mask(g, (1.0, 1.0)); ε_max = 6)
+    c = CavityProblem(g, d, point_source(g, center(g)), ω)
+    ev = CavityEvaluator(c)
+    p = fill(0.5, length(d))
+    evaluate!(ev, p)
+    F1 = ev.factorization
+    evaluate!(ev, p .+ 0.01)
+    @test ev.factorization === F1                       # reused object (lu!)
+    @test ev.solver_stats[:evaluations] == 2
+    @test ev.solver_stats[:refactor] == 0
+    @test ev.solver_stats[:direct] + ev.solver_stats[:gmres] >= 2
+end
+
+@testset "threaded multistart = sequential" begin
+    g = Grid(2.0; resolution = 20)
+    d = DesignRegion(g, box_mask(g, 1.6); ε_max = 12)
+    c = CavityProblem(g, d, point_source(g, center(g)), ω)
+    starts = [fill(x, length(d)) for x in (0.3, 0.5, 0.7)]
+    par = optimize_multistart(c, starts; maxeval = 60)
+    seq = [optimize_cavity(c, s; maxeval = 60) for s in starts]
+    @test length(par) == 3
+    @test [r.value for r in par] ≈ [r.value for r in seq] rtol = 1e-10
+    @info "multistart ran on $(Threads.nthreads()) thread(s)"
+end

@@ -13,7 +13,7 @@ module TopologyOptimizationHelper
 
 using LinearAlgebra
 using SparseArrays
-using KrylovKit: eigsolve, Arnoldi
+using KrylovKit: eigsolve, linsolve, Arnoldi, GMRES
 using NLopt: NLopt, Opt, equality_constraint!, inequality_constraint!
 using ForwardDiff: ForwardDiff
 using StaticArrays: SVector
@@ -45,10 +45,17 @@ export DesignRegion,
     gradient_matrices,
     threshold
 # solves & sensitivities
-export ldos, vacuum_ldos, ldos_gradient, Resonance, resonance, resonance_gradient, quality_factor
+export ldos, vacuum_ldos, ldos_gradient, Resonance, resonance, resonance_gradient, quality_factor, ShiftedSolver, solve
 # optimization
 export CavityProblem,
-    CavityEvaluator, CavityResult, Evaluation, evaluate!, set_reference!, optimize_cavity, successive_refinement
+    CavityEvaluator,
+    CavityResult,
+    Evaluation,
+    evaluate!,
+    set_reference!,
+    optimize_cavity,
+    successive_refinement,
+    optimize_multistart
 # references
 export fabry_perot_permittivity
 
