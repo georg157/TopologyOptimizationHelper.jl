@@ -26,7 +26,7 @@ include("optimize.jl")
 include("references.jl")
 
 # grids & geometry
-export Grid, coordinates, cell_volume, center, nearest_index, box_mask, ball_mask, pml_mask, point_source
+export Grid, coordinates, cell_volume, center, nearest_index, box_mask, ball_mask, annulus_mask, pml_mask, point_source
 # physics interface
 export AbstractResonanceProblem,
     ScalarHelmholtz, stiffness, mass, stiffness_vjp, mass_vjp, parameter_length, system_matrix, laplacian, pml_strength
@@ -42,10 +42,22 @@ export DesignRegion,
     projected_density,
     density_from_permittivity,
     conic_filter_matrix,
+    symmetry_map,
     gradient_matrices,
     threshold
 # solves & sensitivities
-export ldos, vacuum_ldos, ldos_gradient, Resonance, resonance, resonance_gradient, quality_factor, ShiftedSolver, solve
+export ldos,
+    vacuum_ldos,
+    ldos_gradient,
+    Resonance,
+    resonance,
+    resonance_gradient,
+    modal_ldos,
+    modal_ldos_gradient,
+    refine_resonance,
+    quality_factor,
+    ShiftedSolver,
+    solve
 # optimization
 export CavityProblem,
     CavityEvaluator,

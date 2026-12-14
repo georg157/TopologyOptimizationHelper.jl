@@ -31,3 +31,52 @@ d2 = DesignRegion(g, mask; ε_background = bg)
 @test threshold(0.5, 8.0, 0.5) ≈ 0.5
 @test_throws DimensionMismatch DesignRegion(g, trues(3, 3))
 @test_throws ArgumentError DesignRegion(g, falses(size(g)))
+
+# --- symmetry ---------------------------------------------------------------------------
+gs = Grid((1.6, 1.6); resolution = 10)
+ms = box_mask(gs, (1.0, 1.0))
+nd = count(ms)
+rot(A) = reverse(permutedims(A); dims = 1)          # 90° rotation of the index grid
+for (sym, ops) in (
+    ((:mirror_x,), [A -> reverse(A; dims = 1)]),
+    ((:mirror_x, :mirror_y), [A -> reverse(A; dims = 1), A -> reverse(A; dims = 2)]),
+    ((:c2,), [A -> reverse(A)]),
+    ((:c4,), [rot]),
+)
+    dsym = DesignRegion(gs, ms; symmetry = sym, filter_radius = 0.2, projection = TanhProjection(4.0))
+    S = symmetry_map(gs, ms, sym)
+    @test size(S, 1) == nd && all(sum(S; dims = 2) .== 1)       # each node in exactly one orbit
+    @test length(dsym) == size(S, 2) < nd
+    εs = reshape(permittivity(dsym, rand(MersenneTwister(2), length(dsym))), size(gs))
+    @test all(op -> op(εs) ≈ εs, ops)
+    q = rand(MersenneTwister(3), length(dsym))
+    dn = DesignRegion(gs, ms; symmetry = sym)
+    @test density_from_permittivity(dn, permittivity(dn, q)) ≈ q
+end
+@test length(DesignRegion(gs, ms; symmetry = :c4)) < length(DesignRegion(gs, ms; symmetry = :c2))
+g1 = Grid(3.0; resolution = 20)
+d1 = DesignRegion(g1, box_mask(g1, 2.0); symmetry = :mirror)
+@test length(d1) == cld(count(box_mask(g1, 2.0)), 2)
+ε1 = permittivity(d1, rand(MersenneTwister(5), length(d1)))
+@test ε1 ≈ reverse(ε1)
+# asymmetric mask and bad symmetry names are rejected
+off = box_mask(gs, (0.6, 0.6); center = center(gs) .+ (0.2, 0.0))
+@test_throws ArgumentError DesignRegion(gs, off; symmetry = :mirror_x)
+@test DesignRegion(gs, off; symmetry = :mirror_y) isa DesignRegion
+@test_throws ArgumentError DesignRegion(gs, ms; symmetry = :mirror_z)
+@test_throws ArgumentError DesignRegion(g1, box_mask(g1, 2.0); symmetry = :c4)
+@test_throws ArgumentError DesignRegion(
+    Grid((2.0, 1.0); resolution = 10),
+    trues(size(Grid((2.0, 1.0); resolution = 10)));
+    symmetry = :c4,
+)
+
+# --- fixed regions and annulus ----------------------------------------------------------
+core = ball_mask(gs, 0.15)
+gap = annulus_mask(gs, 0.15, 0.25)
+@test !any(core .& gap) && any(gap)
+@test annulus_mask(gs, 0, 0.25) == ball_mask(gs, 0.25)
+df = DesignRegion(gs, ms; ε_max = 9, fixed_solid = core, fixed_void = gap, symmetry = :c4)
+@test count(df.mask) == nd - count(core) - count(gap)
+εf = permittivity(df, rand(MersenneTwister(6), length(df)))
+@test all(εf[vec(core)] .== 9) && all(εf[vec(gap)] .== 1)

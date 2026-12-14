@@ -63,6 +63,38 @@ end
     @test_throws ArgumentError optimize_cavity(c, p0; objective = :nope)
     @test_throws ArgumentError optimize_cavity(c, p0; mode = :nope)
     @test_throws DimensionMismatch optimize_cavity(c, p0[1:3])
+    @test_throws ArgumentError optimize_cavity(c, p0; escape = :nope)
+    @test_throws ArgumentError optimize_cavity(c, p0; escape = :modal, objective = :q)
+    @test_throws ArgumentError optimize_cavity(c, p0; escape = :modal, algorithm = :SLSQP)
+end
+
+@testset "stall / bounce detection" begin
+    gain(a, b) = b - a                                      # log-scale gains
+    @test !TOH._stalled([1.0, 2.0, 3.0, 4.0], [1.0, 0.5, 0.2, 0.1], 3, 0.01, 1e-5, gain)  # improving
+    @test TOH._stalled([1.0, 1.001, 1.002, 1.002], [0, 0, 0, 0], 3, 0.01, 1e-5, gain)     # flat, feasible
+    @test !TOH._stalled([1.0, 1.001, 1.002, 1.002], [1, 0.4, 0.1, 0.01], 3, 0.01, 1e-5, gain)  # c improving
+    @test TOH._stalled([1.0, 2.0, 1.5, 2.5, 1.8, 2.6], zeros(6), 3, 0.01, 1e-5, gain)     # bouncing
+end
+
+@testset "escape to modal Q/V and back" begin
+    # force the detector to fire early (any gain < 10 counts as a stall)
+    r = optimize_cavity(c, p0; escape = :modal, escape_patience = 1, stall_tol = 10, maxeval = 400)
+    @test length(r.phases) >= 3                             # switched out and back at least once
+    @test any(ph -> ph.second == :modal_ldos, r.phases)
+    @test r.phases[end].second == :resonant_ldos
+    @test r.value > 500 && abs(r.constraint) < 1e-3
+end
+
+@testset "precision limit: graceful stop at round-off Q" begin
+    # lossless 10λ cavity: Q reaches ~1e15, where Im ω₀ is at round-off level
+    gl = Grid(10.0; resolution = 30)
+    dl = DesignRegion(gl, box_mask(gl, 10.0); ε_max = 12, symmetry = :mirror)
+    cl = CavityProblem(gl, dl, point_source(gl, center(gl)), ω)
+    pl = 0.4 .+ 0.2rand(MersenneTwister(3), length(dl))      # measured: hits the floor at ~100 evals
+    r = @test_logs (:warn, r"PrecisionLimitError") match_mode = :any optimize_cavity(cl, pl; maxeval = 2000)
+    @test r.return_code == :PRECISION_LIMIT
+    @test r.evaluations < 2000
+    @test isfinite(r.value) && r.value > 0
 end
 
 @testset "successive refinement" begin
