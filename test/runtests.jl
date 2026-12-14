@@ -1,6 +1,16 @@
 using TopologyOptimizationHelper
-using Test
+using Test, LinearAlgebra, SparseArrays, Random
 
-@testset "TopologyOptimizationHelper.jl" begin
-    # Write your tests here.
+const TOH = TopologyOptimizationHelper
+include("legacy_reference.jl")
+include("fd_utils.jl")
+
+@testset "TopologyOptimizationHelper" begin
+    @testset "grid" include("test_grid.jl")
+    @testset "physics" include("test_physics.jl")
+    @testset "design" include("test_design.jl")
+    @testset "resonances" include("test_resonance.jl")
+    @testset "gradients" include("test_gradients.jl")
+    @testset "optimization" include("test_optimize.jl")
+    @testset "lint" include("test_quality.jl")
 end

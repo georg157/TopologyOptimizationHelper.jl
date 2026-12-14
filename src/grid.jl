@@ -1,0 +1,129 @@
+# Cartesian finite-difference grids with a PML on every side.
+#
+# Layout: the computational box [0, L + 2dpml] along each axis has homogeneous
+# Dirichlet walls at both ends and `n` interior nodes, n = round((L + 2dpml) * resolution),
+# spacing h = (L + 2dpml) / (n + 1). Coordinates are reported shifted by -dpml, so the
+# physical (non-PML) region is roughly [0, L]. This matches the discretization of the
+# paper-v1 code exactly, so results stay comparable.
+#
+# Multi-dimensional fields are stored as plain Julia arrays of size `size(grid)`
+# (x fastest), and flattened with `vec` for the sparse linear algebra.
+
+"""
+    Grid(L; resolution=20, dpml=0.5, Rpml=1e-20)
+    Grid((Lx, Ly); resolution=20, dpml=0.5, Rpml=1e-20)
+
+Uniform Cartesian grid of physical size `L` (1D) or `(Lx, Ly)` (2D) surrounded by a
+perfectly matched layer of thickness `dpml` on every side. `Rpml` is the target
+round-trip *power* reflection of the PML at normal incidence (in the continuum limit).
+"""
+struct Grid{N}
+    L::NTuple{N, Float64}         # physical size (without PML)
+    dpml::Float64
+    Rpml::Float64
+    resolution::Float64
+    n::NTuple{N, Int}             # interior nodes per axis
+    h::NTuple{N, Float64}         # spacing per axis
+end
+
+function Grid(L::NTuple{N, Real}; resolution::Real = 20, dpml::Real = 0.5, Rpml::Real = 1e-20) where {N}
+    resolution > 0 || throw(ArgumentError("resolution must be positive"))
+    dpml > 0 || throw(ArgumentError("dpml must be positive"))
+    0 < Rpml < 1 || throw(ArgumentError("Rpml must lie in (0, 1)"))
+    all(>(0), L) || throw(ArgumentError("lengths must be positive"))
+    n = ntuple(i -> round(Int, (L[i] + 2dpml) * resolution), N)
+    h = ntuple(i -> (L[i] + 2dpml) / (n[i] + 1), N)
+    Grid{N}(Float64.(L), Float64(dpml), Float64(Rpml), Float64(resolution), n, h)
+end
+Grid(L::Real; kw...) = Grid((L,); kw...)
+
+Base.ndims(::Grid{N}) where {N} = N
+Base.size(g::Grid) = g.n
+Base.length(g::Grid) = prod(g.n)
+
+"""
+    coordinates(grid) -> NTuple of coordinate vectors
+
+Node coordinates along each axis, shifted so that the PML/physical interface sits near 0.
+"""
+coordinates(g::Grid{N}) where {N} = ntuple(i -> (1:g.n[i]) .* g.h[i] .- g.dpml, N)
+
+"""
+    cell_volume(grid)
+
+Volume (length, area) element of one node.
+"""
+cell_volume(g::Grid) = prod(g.h)
+
+"""
+    center(grid)
+
+Geometric center of the node cloud (the mean coordinate along each axis).
+"""
+center(g::Grid{N}) where {N} = ntuple(i -> (g.n[i] + 1) * g.h[i] / 2 - g.dpml, N)
+
+"""
+    nearest_index(grid, point) -> CartesianIndex
+
+Index of the node closest to `point` (a number in 1D or a tuple).
+"""
+function nearest_index(g::Grid{N}, p) where {N}
+    p = p isa Number ? (p,) : Tuple(p)
+    length(p) == N || throw(DimensionMismatch("point has $(length(p)) coordinates, grid has $N"))
+    CartesianIndex(ntuple(i -> clamp(round(Int, (p[i] + g.dpml) / g.h[i]), 1, g.n[i]), N))
+end
+
+# --------------------------------------------------------------------------------------
+# Masks
+
+"""
+    box_mask(grid, size; center=center(grid)) -> BitArray
+
+Nodes strictly inside an axis-aligned box of the given `size` (number or tuple).
+"""
+function box_mask(g::Grid{N}, sz; center = center(g)) where {N}
+    sz = sz isa Number ? ntuple(_ -> sz, N) : Tuple(sz)
+    c = center isa Number ? (center,) : Tuple(center)
+    xs = coordinates(g)
+    inside = ntuple(i -> abs.(xs[i] .- c[i]) .< sz[i] / 2, N)
+    _outer_and(inside)
+end
+
+"""
+    ball_mask(grid, radius; center=center(grid)) -> BitArray
+
+Nodes strictly inside a disk (2D) or interval (1D) of the given `radius`.
+"""
+function ball_mask(g::Grid{N}, radius; center = center(g)) where {N}
+    c = center isa Number ? (center,) : Tuple(center)
+    xs = coordinates(g)
+    BitArray([sum(abs2(xs[d][I[d]] - c[d]) for d in 1:N) < radius^2 for I in CartesianIndices(g.n)])
+end
+
+"""
+    pml_mask(grid) -> BitArray
+
+Nodes lying inside the PML.
+"""
+function pml_mask(g::Grid{N}) where {N}
+    xs = coordinates(g)
+    inner = ntuple(i -> 0 .<= xs[i] .<= g.L[i], N)
+    .!_outer_and(inner)
+end
+
+_outer_and(v::Tuple{AbstractVector}) = BitArray(v[1])
+_outer_and(v::Tuple{AbstractVector, AbstractVector}) = BitArray(v[1] .& v[2]')
+
+"""
+    point_source(grid, point; amplitude=1) -> Vector
+
+Discrete point source: `amplitude` on the node nearest `point` (or at a given
+`CartesianIndex`), zero elsewhere. The amplitude is *not* divided by the cell volume,
+consistent with paper-v1; normalize LDOS by [`vacuum_ldos`](@ref) to get enhancements.
+"""
+function point_source(g::Grid, p; amplitude = 1.0)
+    I = p isa CartesianIndex ? p : nearest_index(g, p)
+    b = zeros(typeof(float(amplitude)), size(g))
+    b[I] = amplitude
+    vec(b)
+end

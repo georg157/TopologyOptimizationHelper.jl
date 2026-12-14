@@ -1,0 +1,17 @@
+# Formatting rules checked in CI (.github/workflows/Quality.yml).
+# Apply locally with:  julia -e 'using JuliaFormatter; format(".")'
+indent = 4
+margin = 120
+always_for_in = true
+whitespace_typedefs = true
+whitespace_ops_in_indices = true
+remove_extra_newlines = true
+import_to_using = false
+pipe_to_function_call = false
+short_to_long_function_def = false
+always_use_return = false
+format_docstrings = false
+annotate_untyped_fields_with_any = false
+separate_kwargs_with_semicolon = true
+trailing_comma = true
+ignore = ["benchmark/legacy.jl", "test/legacy_reference.jl"]
