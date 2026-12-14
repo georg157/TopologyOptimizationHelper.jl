@@ -7,6 +7,9 @@ Everything needed to evaluate a cavity design:
 `physics` (an [`AbstractResonanceProblem`](@ref)), a [`DesignRegion`](@ref), the source
 vector `b`, and the target frequency `ω`. With `normalize=true` LDOS values are reported
 as enhancements over the vacuum LDOS of the same source.
+
+`source` is given on the full grid. For a [`SymmetryReduced`](@ref) `physics` it is stored
+reduced (`Pᵀb`), and it must be symmetric.
 """
 struct CavityProblem{P <: AbstractResonanceProblem, D <: DesignRegion}
     physics::P
@@ -18,17 +21,40 @@ end
 function CavityProblem(physics::AbstractResonanceProblem, design::DesignRegion, b, ω::Real; normalize::Bool = true)
     b = ComplexF64.(vec(b))
     length(b) == parameter_length(physics) || throw(DimensionMismatch("source length ≠ number of grid nodes"))
+    if physics isa SymmetryReduced
+        _reduce_symmetric(physics, b) === nothing &&
+            throw(ArgumentError("the source is not invariant under the symmetry of the reduced problem"))
+        b = ComplexF64.(transpose(physics.P) * b)
+    end
     scale = normalize ? vacuum_ldos(physics, ω, b) : 1.0
     CavityProblem(physics, design, b, Float64(ω), scale)
 end
 
 """
-    CavityProblem(grid, design, source, ω; kwargs...)
+    CavityProblem(grid, design, source, ω; symmetry_reduction=true, kwargs...)
 
 Convenience constructor using [`ScalarHelmholtz`](@ref) with the PML evaluated at `ω`.
+If the design region has symmetries and the background permittivity and the source are
+invariant under them, the problem is solved on the symmetric fields only
+([`SymmetryReduced`](@ref)). That is exact for the LDOS of the source and its resonances, and
+it makes every solve several times cheaper. Set `symmetry_reduction=false` to solve on the
+full grid (same results up to round-off).
 """
-CavityProblem(g::Grid, design::DesignRegion, b, ω::Real; kw...) =
-    CavityProblem(ScalarHelmholtz(g; ω_pml = ω), design, b, ω; kw...)
+function CavityProblem(g::Grid, design::DesignRegion, b, ω::Real; symmetry_reduction::Bool = true, kw...)
+    prob = ScalarHelmholtz(g; ω_pml = ω)
+    if symmetry_reduction && !isempty(design.symmetry)
+        P = symmetry_map(g, trues(size(g)), design.symmetry)
+        red = SymmetryReduced(prob, P)
+        symmetric_source = _reduce_symmetric(red, ComplexF64.(vec(b))) !== nothing
+        if symmetric_source && _reduce_symmetric(red, design.ε_background) !== nothing
+            return CavityProblem(red, design, b, ω; kw...)
+        end
+        symmetric_source || @info "Solving on the full grid: the source is not symmetric under $(design.symmetry)." * (
+            any(iseven, g.n) ? " The grid has an even number of nodes along an axis, so its centre is not a node." : ""
+        )
+    end
+    CavityProblem(prob, design, b, ω; kw...)
+end
 
 # --------------------------------------------------------------------------------------
 # --------------------------------------------------------------------------------------
@@ -82,12 +108,19 @@ Mode selection (`mode=` keyword). Both rules are *functions of the design alone*
   one with the largest overlap with the *reference* eigenvector. The reference is frozen
   during each augmented-Lagrangian subproblem and refreshed between subproblems, so the
   same physical mode is followed across mode crossings and large frequency excursions.
+
+`:nearest` is the default for the equality constraint and for none. Measured on the 2D emitter problem (8 starts, 1500 evaluations):
+with `:overlap` the tracked frequency jumped by more than 2 % 40–118 times per run, the
+penalty climbed to its maximum and most runs stalled at Q ≈ 50–150 (geometric-mean LDOS 230).
+With `:nearest` every run reached Q ≥ 5·10⁴ (geometric mean 4.5·10⁴). Under the frequency
+constraint the nearest mode is the one the constraint is about, and with
+[`SymmetryReduced`](@ref) problems modes that the source cannot excite are excluded anyway.
+`:overlap` remains the default under the inequality constraints `:above`/`:below`: there the
+mode may legitimately sit far from ω, and the mode nearest ω can be a different one.
 """
 const MODE_SELECTIONS = (:nearest, :overlap)
 
-# Default: overlap tracking, except for direct equality-constrained solves (SLSQP), where
-# the reference can never be refreshed and the nearest mode is the feasible one anyway.
-_default_mode(algorithm, constraint) = algorithm != :AUGLAG && constraint == :equality ? :nearest : :overlap
+_default_mode(constraint) = constraint in (:above, :below) ? :overlap : :nearest
 
 """
     PrecisionLimitError(value, Q)
@@ -128,7 +161,7 @@ struct Evaluation
 end
 
 """
-    CavityEvaluator(problem; objective=:resonant_ldos, logscale=false, mode=:overlap,
+    CavityEvaluator(problem; objective=:resonant_ldos, logscale=false, mode=:nearest,
                     track_resonance=true, q_bandwidth=Inf)
 
 Evaluates objective, frequency constraint and their gradients at design points, caching
@@ -152,12 +185,16 @@ mutable struct CavityEvaluator{C <: CavityProblem}
     solver_stats::Dict{Symbol, Int}
 end
 
+# A field given on the full grid, as a vector of the (possibly reduced) linear systems.
+_system_vector(::AbstractResonanceProblem, u) = u
+_system_vector(p::SymmetryReduced, u) = length(u) == system_size(p) ? u : (transpose(p.P) * u) ./ p.multiplicity
+
 function CavityEvaluator(
     c::CavityProblem;
     objective::Symbol = :resonant_ldos,
     logscale::Bool = false,
     track_resonance::Bool = true,
-    mode::Symbol = :overlap,
+    mode::Symbol = :nearest,
     u0 = nothing,
     q_bandwidth::Real = Inf,
 )
@@ -174,7 +211,7 @@ function CavityEvaluator(
         mode,
         Float64(q_bandwidth),
         nothing,
-        u0 === nothing ? nothing : ComplexF64.(vec(u0)),
+        u0 === nothing ? nothing : _system_vector(c.physics, ComplexF64.(vec(u0))),
         c.ω,
         Float64[],
         ComplexF64[],
@@ -357,8 +394,7 @@ outer iteration; set `outer_ftol_rel=0` to always use the full `maxeval` budget.
 
 **Common keywords:** `maxeval` (total evaluations), `ftol_rel`, `xtol_rel`,
 `verbose`, `callback(evaluation, n)` after each new evaluation, `u0` (initial reference
-eigenvector), `mode` (see `MODE_SELECTIONS`; defaults to `:overlap`, or `:nearest` for a
-direct equality-constrained solve), `q_bandwidth` (for `objective=:averaged_ldos`).
+eigenvector), `mode` (see `MODE_SELECTIONS`; defaults to `:nearest`, `:overlap` under inequalities), `q_bandwidth` (for `objective=:averaged_ldos`).
 """
 function optimize_cavity(
     c::CavityProblem,
@@ -368,7 +404,7 @@ function optimize_cavity(
     algorithm::Symbol = :AUGLAG,
     local_algorithm::Symbol = :CCSAQ,
     logscale::Bool = true,
-    mode::Symbol = _default_mode(algorithm, constraint),
+    mode::Symbol = _default_mode(constraint),
     maxeval::Integer = 500,
     ftol_rel::Real = 0,
     xtol_rel::Real = 0,
@@ -459,7 +495,7 @@ function optimize_cavity(
         p,
         reshape(final.ε, size(c.design.grid)),
         final.value,
-        res,
+        Resonance(res.ω, expand_field(c.physics, res.u), res.converged),   # on the full grid
         quality_factor(res),
         (real(res.ω) - c.ω) / c.ω,
         hist,

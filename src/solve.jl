@@ -138,7 +138,7 @@ function resonance(
 )
     σ = ω_guess^2
     F === nothing && (F = lu(system_matrix(prob, ε, ω_guess)))
-    n = parameter_length(prob)
+    n = system_size(prob)
     op = if mass_matrix_is_diagonal(prob)
         m = mass_diagonal(prob, ε)
         z -> F \ (m .* z)
