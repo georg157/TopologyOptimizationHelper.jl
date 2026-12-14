@@ -4,8 +4,8 @@
 #
 # The emitter sits at the centre of the design region. Maximizing the LDOS at Re ω₀ directly
 # tends to stall in low-Q local optima. Maximizing the bandwidth-averaged LDOS with a broad
-# window first, then narrowing it (`bandwidth_continuation`), finds Q ~ 10⁶ cavities from
-# the same starts (see src/README.md for the measurements and when it does *not* help).
+# window first, then the true objective (`bandwidth_continuation`), finds Q ~ 10⁶ cavities
+# from the same starts (see src/README.md for the measurements and when it does *not* help).
 
 using TopologyOptimizationHelper, Random
 maxeval = parse(Int, get(ENV, "MAXEVAL", "1500"))          # total per start, both methods
@@ -26,12 +26,7 @@ problem = CavityProblem(grid, design, point_source(grid, center(grid)), ω)
 starts = [0.4 .+ 0.2rand(MersenneTwister(s), length(design)) for s in 1:nstarts]
 
 plain = optimize_multistart(problem, starts; maxeval)
-stage = maxeval ÷ 6                            # 4 stages + a polish of 2 stages' worth
-continued =
-    fetch.([
-        Threads.@spawn bandwidth_continuation(problem, p; stage_maxeval = stage, polish_maxeval = maxeval - 4stage)[end]
-        for p in starts
-    ])
+continued = fetch.([Threads.@spawn bandwidth_continuation(problem, p; maxeval)[end] for p in starts])
 
 for (k, (a, b)) in enumerate(zip(plain, continued))
     println("start $k  plain: ", a)

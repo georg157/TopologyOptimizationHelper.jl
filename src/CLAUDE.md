@@ -3,7 +3,7 @@
 ↑ [root CLAUDE.md](../CLAUDE.md) · human docs: [README.md](README.md)
 
 - Include order in `TopologyOptimizationHelper.jl` matters: grid → physics → design → solve
-  → optimize → references.
+  → optimize → bounds → references.
 - `ScalarHelmholtz.system_matrix` writes into a copy of `K.nzval` at cached diagonal
   positions, which keeps the sparsity pattern fixed. Keep it that way: Phase 1 reuses
   the symbolic LU factorization.
@@ -31,3 +31,11 @@
   `resonance` shift are therefore complex-typed, and `_shift` factors A(ω + iΓ) directly. Keep
   the driven objectives (`_DRIVEN_OBJECTIVES`) free of eigensolves unless a constraint asks
   for one.
+- `ldos_bound` (bounds.jl): any dual-feasible κ is a valid bound, so a non-converged dual
+  is still correct, only loose. Never return a value from an infeasible κ (H not negative
+  definite). The linear term is `conj(-im*ω̃^2) .* conj.(w)`: the sign was once wrong and the
+  "bound" then fell below optimized designs, so `test/test_bounds.jl` checks it against designs.
+- No schedules: continuation stages end on convergence, and budget splits follow fixed rules
+  (a stage takes at most half of what is left). Don't add knobs for stage counts, windows per
+  stage or penalties. The least-squares initial multiplier in `_auglag!` replaces a stiff
+  initial penalty.
