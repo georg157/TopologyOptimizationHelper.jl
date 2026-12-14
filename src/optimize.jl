@@ -38,6 +38,10 @@ CavityProblem(g::Grid, design::DesignRegion, b, ω::Real; kw...) =
 Objective choices (`objective=` keyword of [`optimize_cavity`](@ref)):
 
 - `:ldos` — LDOS at the fixed target frequency ω.
+- `:averaged_ldos` — bandwidth-averaged LDOS at ω ([`averaged_ldos`](@ref); needs
+  `q_bandwidth`): LDOS at the complex frequency ω(1 + i/2q_bandwidth). Rewards Q only up to
+  ≈ q_bandwidth, is well conditioned, and needs no eigensolve or frequency constraint
+  (use `constraint=:none`).
 - `:resonant_ldos` — LDOS evaluated at the real part of the selected resonance, Re ω₀
   (the "modified LDOS" of the paper).
 - `:modal_ldos` — single-mode (Purcell Q/V) approximation of `:resonant_ldos` computed from
@@ -48,7 +52,10 @@ Objective choices (`objective=` keyword of [`optimize_cavity`](@ref)):
 With `logscale=true` the logarithm of the objective is maximized (recommended: the LDOS
 spans many orders of magnitude during an optimization).
 """
-const OBJECTIVES = (:ldos, :resonant_ldos, :modal_ldos, :q)
+const OBJECTIVES = (:ldos, :averaged_ldos, :resonant_ldos, :modal_ldos, :q)
+
+# objectives computed from a driven solve alone (no resonance needed)
+const _DRIVEN_OBJECTIVES = (:ldos, :averaged_ldos)
 
 """
 Constraint choices (`constraint=` keyword); all are normalized as c = (Re ω₀ − ω)/ω:
@@ -116,7 +123,7 @@ end
 
 """
     CavityEvaluator(problem; objective=:resonant_ldos, logscale=false, mode=:overlap,
-                    track_resonance=true)
+                    track_resonance=true, q_bandwidth=Inf)
 
 Evaluates objective, frequency constraint and their gradients at design points, caching
 the last point and recording a history. The mode reference (`u_ref`, `ω_ref`) is only
@@ -128,6 +135,7 @@ mutable struct CavityEvaluator{C <: CavityProblem}
     logscale::Bool
     track_resonance::Bool
     mode::Symbol
+    q_bandwidth::Float64
     last::Union{Nothing, Evaluation}
     u_ref::Union{Nothing, Vector{ComplexF64}}
     ω_ref::Float64
@@ -136,7 +144,6 @@ mutable struct CavityEvaluator{C <: CavityProblem}
     history_constraint::Vector{Float64}
     factorization::Any                 # last LU, reused for its symbolic analysis
     solver_stats::Dict{Symbol, Int}
-    phases::Vector{Pair{Int, Symbol}}  # (first evaluation index => objective) per phase
 end
 
 function CavityEvaluator(
@@ -146,15 +153,20 @@ function CavityEvaluator(
     track_resonance::Bool = true,
     mode::Symbol = :overlap,
     u0 = nothing,
+    q_bandwidth::Real = Inf,
 )
     objective in OBJECTIVES || throw(ArgumentError("objective must be one of $OBJECTIVES"))
     mode in MODE_SELECTIONS || throw(ArgumentError("mode must be one of $MODE_SELECTIONS"))
+    objective == :averaged_ldos &&
+        !(0 < q_bandwidth < Inf) &&
+        throw(ArgumentError("objective=:averaged_ldos needs a finite q_bandwidth > 0"))
     CavityEvaluator(
         c,
         objective,
         logscale,
-        track_resonance || objective != :ldos,
+        track_resonance || !(objective in _DRIVEN_OBJECTIVES),
         mode,
+        Float64(q_bandwidth),
         nothing,
         u0 === nothing ? nothing : ComplexF64.(vec(u0)),
         c.ω,
@@ -163,17 +175,7 @@ function CavityEvaluator(
         Float64[],
         nothing,
         Dict(:evaluations => 0, :direct => 0, :gmres => 0, :refactor => 0),
-        [1 => objective],
     )
-end
-
-# Change the objective between (never during) optimizer subproblems.
-function _set_objective!(ev::CavityEvaluator, objective::Symbol)
-    objective == ev.objective && return ev
-    ev.objective = objective
-    ev.last = nothing
-    push!(ev.phases, (length(ev.history_value) + 1) => objective)
-    ev
 end
 
 """
@@ -189,10 +191,13 @@ function set_reference!(ev::CavityEvaluator, r::Resonance)
     ev
 end
 
-# Shift of the single factorization per design: the target ω (`:nearest`, or when no
-# resonance is needed), else the frozen reference frequency (`:overlap`).
-_shift(ev::CavityEvaluator) =
-    ev.track_resonance && ev.mode == :overlap && ev.u_ref !== nothing ? ev.ω_ref : ev.problem.ω
+# Shift of the single factorization per design: the frozen reference frequency (`:overlap`
+# tracking), else the frequency of the driven solve (the target ω, or the complex ω + iΓ of
+# the averaged LDOS, so that its solve is a direct one).
+function _shift(ev::CavityEvaluator)
+    ev.track_resonance && ev.mode == :overlap && ev.u_ref !== nothing && return complex(ev.ω_ref)
+    ev.objective == :averaged_ldos ? complex_frequency(ev.problem.ω, ev.q_bandwidth) : complex(ev.problem.ω)
+end
 
 function _select_resonance(ev::CavityEvaluator, ε, S::ShiftedSolver)
     c = ev.problem
@@ -225,6 +230,9 @@ function evaluate!(ev::CavityEvaluator, p::AbstractVector)
 
     value, gε = if ev.objective == :ldos
         L, g, _, _ = ldos_gradient(prob, ε, ω, b; solver = S)
+        L / c.ldos_scale, g ./ c.ldos_scale
+    elseif ev.objective == :averaged_ldos
+        L, g, _, _ = ldos_gradient(prob, ε, complex_frequency(ω, ev.q_bandwidth), b; solver = S)
         L / c.ldos_scale, g ./ c.ldos_scale
     elseif ev.objective == :resonant_ldos
         L, g, dLdω, _ = ldos_gradient(prob, ε, real(res.ω), b; solver = S)
@@ -268,8 +276,7 @@ end
 Fields: `p` (design variables), `ε` (permittivity, `size(grid)`), `value` (final LDOS
 enhancement or Q), `resonance` (selected [`Resonance`](@ref)), `Q`, `constraint`
 ((Re ω₀ − ω)/ω), `history` (per-evaluation `value`, `ω₀`, `constraint`), `return_code`,
-`evaluations`, `phases` (`evaluation index => objective` for each stretch of the history,
-more than one entry only when `escape` switched objectives).
+`evaluations`.
 """
 struct CavityResult{N}
     p::Vector{Float64}
@@ -281,7 +288,6 @@ struct CavityResult{N}
     history::NamedTuple{(:value, :ω₀, :constraint), Tuple{Vector{Float64}, Vector{ComplexF64}, Vector{Float64}}}
     return_code::Symbol
     evaluations::Int
-    phases::Vector{Pair{Int, Symbol}}
 end
 
 function Base.show(io::IO, r::CavityResult)
@@ -342,19 +348,14 @@ frequency `constraint`.
 `max_penalty=1e8`, `subproblem_maxeval=50`, `subproblem_ftol_rel=1e-6`,
 `constraint_tol=1e-5` (on |c|).
 
-**Stall escape** (`escape=:modal`, AUGLAG with `:resonant_ldos` only): when the true
-objective gains less than `stall_tol` (log-ratio when `logscale`) over `escape_patience=3`
-outer iterations, or bounces up and down, the next `escape_subproblems=2` subproblems
-maximize the modal Q/V instead (well conditioned at any Q, blind to the background), then
-the run returns to the true objective. At most `max_escapes=3`, never without the budget to
-finish on the true objective, and the best feasible true-objective iterate is returned. The outer loop stops when |c| ≤ `constraint_tol` and the
+The outer loop stops when |c| ≤ `constraint_tol` and the
 objective changed by less than `max(ftol_rel, outer_ftol_rel=1e-7)` (relative) over one
 outer iteration; set `outer_ftol_rel=0` to always use the full `maxeval` budget.
 
 **Common keywords:** `maxeval` (total evaluations), `ftol_rel`, `xtol_rel`,
 `verbose`, `callback(evaluation, n)` after each new evaluation, `u0` (initial reference
 eigenvector), `mode` (see `MODE_SELECTIONS`; defaults to `:overlap`, or `:nearest` for a
-direct equality-constrained solve).
+direct equality-constrained solve), `q_bandwidth` (for `objective=:averaged_ldos`).
 """
 function optimize_cavity(
     c::CavityProblem,
@@ -378,11 +379,7 @@ function optimize_cavity(
     verbose::Bool = false,
     callback = nothing,
     u0 = nothing,
-    escape::Symbol = :none,
-    escape_patience::Integer = 3,
-    escape_subproblems::Integer = 2,
-    max_escapes::Integer = 3,
-    stall_tol::Real = 0.01,
+    q_bandwidth::Real = Inf,
 )
     constraint in CONSTRAINTS || throw(ArgumentError("constraint must be one of $CONSTRAINTS"))
     n = length(c.design)
@@ -404,31 +401,21 @@ function optimize_cavity(
     algorithm == :AUGLAG &&
         !(local_algorithm in _BOUND_CONSTRAINED) &&
         throw(ArgumentError("local_algorithm must be one of $_BOUND_CONSTRAINED"))
-    escape in (:none, :modal) || throw(ArgumentError("escape must be :none or :modal"))
-    escape == :modal &&
-        (algorithm != :AUGLAG || objective != :resonant_ldos) &&
-        throw(ArgumentError("escape=:modal needs algorithm=:AUGLAG and objective=:resonant_ldos"))
 
-    track = constraint != :none || objective != :ldos
-    ev = CavityEvaluator(c; objective, logscale, track_resonance = track, mode, u0)
+    track = constraint != :none || !(objective in _DRIVEN_OBJECTIVES)
+    ev = CavityEvaluator(c; objective, logscale, track_resonance = track, mode, u0, q_bandwidth)
     p = collect(Float64, p0)
     if track && ev.u_ref === nothing
         set_reference!(ev, resonance(c.physics, permittivity(c.design, p), c.ω; x0 = c.source))
     end
     count = Ref(0)
-    primary = ev.objective
     s = _constraint_sign(constraint)
     infeas(e) = constraint == :none ? 0.0 : constraint == :equality ? abs(e.constraint) : max(s * e.constraint, 0.0)
-    # best iterates for the true objective: strictly feasible (escape) / within a band (fallback)
-    best = Ref{Union{Nothing, Evaluation}}(nothing)
-    best_band = Ref{Union{Nothing, Evaluation}}(nothing)
+    best = Ref{Union{Nothing, Evaluation}}(nothing)     # fallback if precision runs out
     function observe(e)
         count[] += 1
-        if ev.objective == primary
-            b, bb = best[], best_band[]
-            best[] = b === nothing ? e : _better(b, e, infeas, constraint_tol)
-            best_band[] = bb === nothing ? e : _better(bb, e, infeas, _BEST_TOL_FACTOR * constraint_tol)
-        end
+        b = best[]
+        best[] = b === nothing ? e : _better(b, e, infeas, _BEST_TOL_FACTOR * constraint_tol)
         verbose && @info "eval $(count[])" value = e.value ω₀ = (e.resonance === nothing ? missing : e.resonance.ω) c =
             e.constraint
         callback === nothing || callback(e, count[])
@@ -454,23 +441,12 @@ function optimize_cavity(
             subproblem_ftol_rel,
             verbose,
             outer_ftol_rel,
-            escape,
-            escape_patience,
-            escape_subproblems,
-            max_escapes,
-            stall_tol,
         )
     catch err
         cause = err isa CapturedException ? err.ex : err          # NLopt wraps callback errors
-        (cause isa PrecisionLimitError && best_band[] !== nothing) || rethrow()
+        (cause isa PrecisionLimitError && best[] !== nothing) || rethrow()
         @warn "stopping: $(sprint(showerror, cause)). Returning the best iterate so far."
-        _set_objective!(ev, primary)
-        copy(best_band[].p), :PRECISION_LIMIT
-    end
-    # after objective switching, return the best true-objective iterate
-    b = best[]
-    if escape == :modal && ret != :PRECISION_LIMIT && b !== nothing
-        p = _better(b, evaluate!(ev, p), infeas, constraint_tol).p
+        copy(best[].p), :PRECISION_LIMIT
     end
 
     final = evaluate!(ev, p)
@@ -486,7 +462,6 @@ function optimize_cavity(
         hist,
         ret,
         count[],
-        copy(ev.phases),
     )
 end
 
@@ -509,11 +484,6 @@ function _run!(
     subproblem_ftol_rel,
     verbose,
     outer_ftol_rel,
-    escape,
-    escape_patience,
-    escape_subproblems,
-    max_escapes,
-    stall_tol,
 )
     if algorithm == :AUGLAG
         _auglag!(
@@ -533,11 +503,6 @@ function _run!(
             subproblem_ftol_rel,
             verbose,
             outer_ftol_rel,
-            escape,
-            escape_patience,
-            escape_subproblems,
-            max_escapes,
-            stall_tol,
         )
     else
         _direct!(
@@ -630,11 +595,6 @@ function _auglag!(
     subproblem_ftol_rel,
     verbose,
     outer_ftol_rel,
-    escape = :none,
-    escape_patience = 3,
-    escape_subproblems = 2,
-    max_escapes = 3,
-    stall_tol = 0.01,
 )
     n = length(p)
     eq = constraint == :equality
@@ -651,11 +611,6 @@ function _auglag!(
     prev_infeas = infeas(e)
     ret = :MAXEVAL_REACHED
     f_prev = e.objective
-    primary = ev.objective
-    # escape bookkeeping (primary-objective outer iterates only)
-    hist_f, hist_c = Float64[e.objective], Float64[prev_infeas]
-    escapes, escape_left = 0, 0
-    gain(a, b) = ev.logscale ? b - a : (b - a) / max(abs(a), eps())
     while used < maxeval
         λk, μk = λ, μ
         function Φ(x, grad)
@@ -700,57 +655,16 @@ function _auglag!(
         verbose && @info "AL outer step" evaluations = used value = e.value c = e.constraint λ μ
         converged_f = abs(e.objective - f_prev) <= max(ftol_rel, outer_ftol_rel) * abs(e.objective)
         prev_infeas, f_prev = ex_infeas, e.objective
-        if escape_left > 0                                  # in an escape phase
-            escape_left -= 1
-            if escape_left == 0                             # back to the true objective
-                _set_objective!(ev, primary)
-                e = evaluate!(ev, p)
-                f_prev = e.objective
-                empty!(hist_f), empty!(hist_c)
-                push!(hist_f, e.objective), push!(hist_c, ex_infeas)
-                verbose && @info "escape: back to $primary" value = e.value
-            end
-            continue
-        end
-        push!(hist_f, e.objective), push!(hist_c, ex_infeas)
         if ex_infeas <= constraint_tol && converged_f
             ret = :FTOL_REACHED
             break
         end
-        if escape == :modal &&
-           escapes < max_escapes &&
-           maxeval - used >= (escape_subproblems + 2) * subproblem_maxeval &&
-           _stalled(hist_f, hist_c, escape_patience, stall_tol, constraint_tol, gain)
-            _set_objective!(ev, :modal_ldos)
-            em = evaluate!(ev, p)
-            if em.value > 0                                 # a single mode dominates
-                escapes += 1
-                escape_left = escape_subproblems
-                f_prev = em.objective
-                verbose && @info "escape $escapes: stall/bounce detected, switching to modal Q/V" value = em.value
-            else
-                _set_objective!(ev, primary)
-            end
-        end
     end
-    escape_left > 0 && _set_objective!(ev, primary)
     p, ret
 end
 
-# Stalled: the objective gained < `tol` over the last `k` outer iterations while the
-# constraint is not still improving fast. Bouncing: four sign changes in a row of Δf.
-function _stalled(hf, hc, k, tol, ctol, gain)
-    m = length(hf)
-    m > k || return false
-    flat = gain(hf[m - k], maximum(@view hf[(m - k + 1):m])) < tol
-    c_stuck = hc[m] <= ctol || hc[m] >= 0.5 * hc[m - k]
-    stalled = flat && c_stuck
-    bouncing = m >= 5 && all(i -> sign(hf[i] - hf[i - 1]) == -sign(hf[i - 1] - hf[i - 2]) != 0, (m - 2):m)
-    stalled || bouncing
-end
-
-# Better of two iterates for the true objective: (nearly) feasible beats infeasible, then
-# larger f (or smaller infeasibility when both are infeasible). "Nearly" is a band of
+# Better of two iterates (used to pick a fallback at the precision limit): (nearly) feasible
+# beats infeasible, then larger f (or smaller infeasibility when both are infeasible). "Nearly" is a band of
 # _BEST_TOL_FACTOR × constraint_tol, so that an early, exactly feasible but poor design does
 # not beat a strong one that is a hair off frequency (fix those with a short final AL run).
 const _BEST_TOL_FACTOR = 100
@@ -759,6 +673,67 @@ function _better(a::Evaluation, b::Evaluation, infeas, ctol)
     fa, fb = ca <= ctol, cb <= ctol
     fa != fb && return fb ? b : a
     fa ? (b.objective > a.objective ? b : a) : (cb < ca ? b : a)
+end
+
+"""
+    bandwidth_continuation(problem, p0; q_bandwidths=(10, 100, 1_000, 10_000),
+                           stage_maxeval=200, polish_maxeval=500, polish_penalty=1e3, kwargs...)
+        -> Vector{CavityResult}
+
+Escape poor local optima by **bandwidth continuation** (after Liang & Johnson, Opt. Express
+21, 30812 (2013)): maximize the [`averaged_ldos`](@ref) at the target ω with a broad window
+first, then narrow it, warm-starting each stage from the previous one. A broad window
+(small `q_bandwidth`) averages the sharp resonance peaks, which cause most local optima,
+into a smooth landscape whose optimum is the mode with the best broadband response.
+Narrowing it then lets Q grow up to each stage's cap. No eigensolves or frequency constraint
+are needed during the stages.
+
+Unless `polish_maxeval = 0`, a final stage runs [`optimize_cavity`](@ref) with its defaults
+(`:resonant_ldos` with the equality constraint Re ω₀ = ω, augmented Lagrangian) from the last
+stage's design. This pins the frequency exactly and lets Q grow past the last cap. The stages
+already end near ω, so the polish starts with a stiff penalty (`polish_penalty = 1e3`
+instead of 10). Measured: this converges in half the evaluations to a better design,
+because a soft start throws the warm start ~30% off frequency. `kwargs`
+are forwarded to every stage (for example `local_algorithm`, `logscale`), but each stage sets
+`objective`, `q_bandwidth`, `constraint` and `maxeval` itself. Returns one result per stage,
+polish last.
+
+Measured (2D, 3λ × 3λ, ε ≤ 6, emitter at the centre, 8 starts, 1500 evaluations each): the
+geometric mean of the final LDOS was 1.5e6, against 1.8e3 for the plain constrained
+optimization. **It is problem-dependent**: with the source outside the design region, the
+broadest window locks onto a low-Q, antenna-like structure, and starting at
+`q_bandwidths = (100, 1_000, 10_000)` is better. See `src/README.md` for the full table.
+"""
+function bandwidth_continuation(
+    c::CavityProblem,
+    p0::AbstractVector;
+    q_bandwidths = (10, 100, 1_000, 10_000),
+    stage_maxeval::Integer = 200,
+    polish_maxeval::Integer = 500,
+    polish_penalty::Real = 1e3,
+    kwargs...,
+)
+    isempty(q_bandwidths) && throw(ArgumentError("q_bandwidths is empty"))
+    issorted(q_bandwidths) || @warn "q_bandwidths is usually increasing (broad → narrow)"
+    results = CavityResult[]
+    p = collect(Float64, p0)
+    for Q in q_bandwidths
+        r = optimize_cavity(
+            c,
+            p;
+            kwargs...,
+            objective = :averaged_ldos,
+            q_bandwidth = Q,
+            constraint = :none,
+            maxeval = stage_maxeval,
+        )
+        push!(results, r)
+        p = r.p
+    end
+    if polish_maxeval > 0
+        push!(results, optimize_cavity(c, p; penalty = polish_penalty, kwargs..., maxeval = polish_maxeval))
+    end
+    results
 end
 
 """

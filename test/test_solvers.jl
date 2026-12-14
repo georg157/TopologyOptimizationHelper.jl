@@ -94,3 +94,24 @@ end
         @test norm(g1 - g2) <= 1e-6 * norm(g2)
     end
 end
+
+@testset "averaged LDOS = Lorentzian average of the LDOS" begin
+    g = Grid(5.0; resolution = 30)
+    P = ScalarHelmholtz(g; ω_pml = ω)
+    b = ComplexF64.(point_source(g, center(g)))
+    ε = ComplexF64[fabry_perot_permittivity(5.0, x; n = 2) for x in coordinates(g)[1]]   # Q ≈ 2.5e3
+    Qbw = 100.0
+    Γ = ω / 2Qbw
+    N = 4000                                       # ω′ = ω + Γ tan θ makes the weight uniform in θ
+    θs = range(-π / 2, π / 2; length = N + 2)[2:(end - 1)]
+    avg = sum(ldos(P, ε, ω + Γ * tan(θ), b) for θ in θs) / N
+    # agreement up to O(1/q_bandwidth): the PML is stretched at a fixed ω_pml
+    @test averaged_ldos(P, ε, ω, b; q_bandwidth = Qbw) ≈ avg rtol = 2e-2
+    # saturation: a Q ≈ 4e7 cavity gains nothing beyond Q_eff ≈ q_bandwidth
+    εhi = ComplexF64[fabry_perot_permittivity(5.0, x) for x in coordinates(g)[1]]
+    r = resonance(P, εhi, ω)
+    lo = averaged_ldos(P, εhi, real(r.ω), b; q_bandwidth = 1e3)
+    hi = averaged_ldos(P, εhi, real(r.ω), b; q_bandwidth = 1e4)
+    @test 5 < hi / lo < 15                         # ∝ q_bandwidth, not ∝ Q ≈ 4e7
+    @test averaged_ldos(P, εhi, real(r.ω), b; q_bandwidth = 1e3) < 1e-3 * ldos(P, εhi, real(r.ω), b)
+end

@@ -20,8 +20,6 @@
   undefined exports, and JET checks inference (avoid captured variables that are reassigned:
   they become `Core.Box`).
 - Any new differentiable map needs a test in `test/test_gradients.jl`.
-- Objectives may change only *between* optimizer subproblems, through `_set_objective!`,
-  which clears the cache and records a phase. The stall escape in `_auglag!` relies on this.
 - Eigenvector-dependent quantities such as `:modal_ldos` must polish `u` with
   `refine_resonance` (two inverse iterations on the shared LU). The Arnoldi tolerance of 1e-8
   alone gives finite-difference mismatches of about 1e-4.
@@ -29,3 +27,7 @@
   Don't clamp or hide it: at that point Im ω₀ is at round-off level (see src/README.md).
 - `DesignRegion` maps `p` (one variable per symmetry orbit) through `S` and then `W`. Code that
   needs per-node values must go through `S` (`length(design) ≠ count(mask)` with symmetry).
+- `:averaged_ldos` is evaluated at a *complex* frequency. `ShiftedSolver.σ` and the
+  `resonance` shift are therefore complex-typed, and `_shift` factors A(ω + iΓ) directly. Keep
+  the driven objectives (`_DRIVEN_OBJECTIVES`) free of eigensolves unless a constraint asks
+  for one.

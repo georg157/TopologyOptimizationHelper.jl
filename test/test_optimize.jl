@@ -51,6 +51,29 @@ end
     @test isnan(r.history.constraint[1])
 end
 
+@testset "bandwidth-averaged LDOS (no eigensolve, no constraint)" begin
+    ev0 = CavityEvaluator(c; objective = :averaged_ldos, q_bandwidth = 100, track_resonance = false)
+    e0 = evaluate!(ev0, p0)
+    @test e0.resonance === nothing                          # one direct solve at ω + iΓ, nothing else
+    v0 = e0.value
+    r = optimize_cavity(c, p0; objective = :averaged_ldos, q_bandwidth = 100, constraint = :none, maxeval = 100)
+    @test r.value > 10v0
+    @test all(isnan, r.history.constraint)                 # no eigensolves during the run
+    @test abs(real(r.resonance.ω) - ω) / ω < 1 / 100       # the mode moved onto ω by itself
+    @test r.Q > 30
+end
+
+@testset "bandwidth continuation" begin
+    rs = bandwidth_continuation(c, p0; q_bandwidths = (10, 100, 1000), stage_maxeval = 60, polish_maxeval = 150)
+    @test length(rs) == 4
+    @test all(r -> all(isnan, r.history.constraint), rs[1:3])  # stages: no eigensolves
+    @test rs[2].value > rs[1].value                             # narrower window rewards higher Q
+    @test abs(rs[end].constraint) < 1e-4
+    @test rs[end].value > 500
+    @test length(bandwidth_continuation(c, p0; q_bandwidths = (10,), stage_maxeval = 20, polish_maxeval = 0)) == 1
+    @test_throws ArgumentError bandwidth_continuation(c, p0; q_bandwidths = ())
+end
+
 @testset "Q objective" begin
     r = optimize_cavity(c, p0; objective = :q, maxeval = 150)
     @test r.Q > 100 && abs(r.constraint) < 1e-3
@@ -63,26 +86,7 @@ end
     @test_throws ArgumentError optimize_cavity(c, p0; objective = :nope)
     @test_throws ArgumentError optimize_cavity(c, p0; mode = :nope)
     @test_throws DimensionMismatch optimize_cavity(c, p0[1:3])
-    @test_throws ArgumentError optimize_cavity(c, p0; escape = :nope)
-    @test_throws ArgumentError optimize_cavity(c, p0; escape = :modal, objective = :q)
-    @test_throws ArgumentError optimize_cavity(c, p0; escape = :modal, algorithm = :SLSQP)
-end
-
-@testset "stall / bounce detection" begin
-    gain(a, b) = b - a                                      # log-scale gains
-    @test !TOH._stalled([1.0, 2.0, 3.0, 4.0], [1.0, 0.5, 0.2, 0.1], 3, 0.01, 1e-5, gain)  # improving
-    @test TOH._stalled([1.0, 1.001, 1.002, 1.002], [0, 0, 0, 0], 3, 0.01, 1e-5, gain)     # flat, feasible
-    @test !TOH._stalled([1.0, 1.001, 1.002, 1.002], [1, 0.4, 0.1, 0.01], 3, 0.01, 1e-5, gain)  # c improving
-    @test TOH._stalled([1.0, 2.0, 1.5, 2.5, 1.8, 2.6], zeros(6), 3, 0.01, 1e-5, gain)     # bouncing
-end
-
-@testset "escape to modal Q/V and back" begin
-    # force the detector to fire early (any gain < 10 counts as a stall)
-    r = optimize_cavity(c, p0; escape = :modal, escape_patience = 1, stall_tol = 10, maxeval = 400)
-    @test length(r.phases) >= 3                             # switched out and back at least once
-    @test any(ph -> ph.second == :modal_ldos, r.phases)
-    @test r.phases[end].second == :resonant_ldos
-    @test r.value > 500 && abs(r.constraint) < 1e-3
+    @test_throws ArgumentError optimize_cavity(c, p0; objective = :averaged_ldos, constraint = :none)
 end
 
 @testset "precision limit: graceful stop at round-off Q" begin

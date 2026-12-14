@@ -48,6 +48,8 @@ export DesignRegion,
 # solves & sensitivities
 export ldos,
     vacuum_ldos,
+    averaged_ldos,
+    complex_frequency,
     ldos_gradient,
     Resonance,
     resonance,
@@ -67,6 +69,7 @@ export CavityProblem,
     set_reference!,
     optimize_cavity,
     successive_refinement,
+    bandwidth_continuation,
     optimize_multistart
 # references
 export fabry_perot_permittivity
