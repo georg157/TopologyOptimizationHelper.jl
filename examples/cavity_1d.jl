@@ -19,7 +19,7 @@ problem = CavityProblem(grid, design, source, ω)
 warm = optimize_cavity(
     problem,
     zeros(length(design));
-    objective = :ldos,
+    objective = :fixed_frequency_ldos,
     constraint = :none,
     algorithm = :CCSAQ,
     maxeval = maxeval ÷ 5,

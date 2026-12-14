@@ -37,7 +37,7 @@ CavityProblem(g::Grid, design::DesignRegion, b, ω::Real; kw...) =
 """
 Objective choices (`objective=` keyword of [`optimize_cavity`](@ref)):
 
-- `:ldos` — LDOS at the fixed target frequency ω.
+- `:fixed_frequency_ldos` — LDOS at the fixed target frequency ω.
 - `:averaged_ldos` — bandwidth-averaged LDOS at ω ([`averaged_ldos`](@ref); needs
   `q_bandwidth`): LDOS at the complex frequency ω(1 + i/2q_bandwidth). Rewards Q only up to
   ≈ q_bandwidth, is well conditioned, and needs no eigensolve or frequency constraint
@@ -47,15 +47,21 @@ Objective choices (`objective=` keyword of [`optimize_cavity`](@ref)):
 - `:modal_ldos` — single-mode (Purcell Q/V) approximation of `:resonant_ldos` computed from
   the eigenpair alone ([`modal_ldos`](@ref)): well conditioned at any Q, but only
   meaningful (positive) once one mode dominates, and rough near mode crossings.
-- `:q` — quality factor of the selected resonance.
+
+There is no Q objective. Q = Re ω₀/(−2 Im ω₀) is ill-conditioned: its gradient grows like Q²,
+it is unbounded for lossless designs, and its value is lost to round-off once Im ω₀ nears the
+eigenvalue's precision. Like every eigenvalue objective, it is also non-differentiable where
+modes cross and needs mode tracking; Liang & Johnson (Opt. Express 21, 30812 (2013)) avoid both
+by optimizing the LDOS instead. Q alone also ignores the mode volume and the coupling to the
+source. Use [`quality_factor`](@ref) to report Q.
 
 With `logscale=true` the logarithm of the objective is maximized (recommended: the LDOS
 spans many orders of magnitude during an optimization).
 """
-const OBJECTIVES = (:ldos, :averaged_ldos, :resonant_ldos, :modal_ldos, :q)
+const OBJECTIVES = (:fixed_frequency_ldos, :averaged_ldos, :resonant_ldos, :modal_ldos)
 
 # objectives computed from a driven solve alone (no resonance needed)
-const _DRIVEN_OBJECTIVES = (:ldos, :averaged_ldos)
+const _DRIVEN_OBJECTIVES = (:fixed_frequency_ldos, :averaged_ldos)
 
 """
 Constraint choices (`constraint=` keyword); all are normalized as c = (Re ω₀ − ω)/ω:
@@ -228,7 +234,7 @@ function evaluate!(ev::CavityEvaluator, p::AbstractVector)
     res = ev.track_resonance ? _select_resonance(ev, ε, S) : nothing
     gω₀ = res === nothing ? ComplexF64[] : resonance_gradient(prob, ε, res)
 
-    value, gε = if ev.objective == :ldos
+    value, gε = if ev.objective == :fixed_frequency_ldos
         L, g, _, _ = ldos_gradient(prob, ε, ω, b; solver = S)
         L / c.ldos_scale, g ./ c.ldos_scale
     elseif ev.objective == :averaged_ldos
@@ -237,15 +243,12 @@ function evaluate!(ev::CavityEvaluator, p::AbstractVector)
     elseif ev.objective == :resonant_ldos
         L, g, dLdω, _ = ldos_gradient(prob, ε, real(res.ω), b; solver = S)
         L / c.ldos_scale, (g .+ dLdω .* gω₀) ./ c.ldos_scale
-    elseif ev.objective == :modal_ldos
+    else # :modal_ldos
         # the eigenvector enters directly: polish it beyond the Arnoldi tolerance
         rm = refine_resonance(prob, ε, res::Resonance, S.F)
         L, g, _, fallback = modal_ldos_gradient(prob, ε, rm, b; F = S.F, σ = S.σ)
         fallback && (S.stats[:refactor] += 1)
         L / c.ldos_scale, g ./ c.ldos_scale
-    else # :q — Q = Re ω₀ / (−2 Im ω₀);  δRe ω₀ = Re(g δε), δIm ω₀ = Re(−i g δε)
-        ω₀ = res.ω
-        quality_factor(ω₀), gω₀ ./ (-2imag(ω₀)) .+ (real(ω₀) / (2imag(ω₀)^2)) .* (-im .* gω₀)
     end
 
     if !isfinite(value) || (ev.logscale && value <= 0)
