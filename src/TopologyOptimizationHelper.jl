@@ -23,6 +23,7 @@ include("physics.jl")
 include("design.jl")
 include("solve.jl")
 include("optimize.jl")
+include("bounds.jl")
 include("references.jl")
 
 # grids & geometry
@@ -70,6 +71,7 @@ export CavityProblem,
     optimize_cavity,
     successive_refinement,
     bandwidth_continuation,
+    ldos_bound,
     optimize_multistart
 # references
 export fabry_perot_permittivity

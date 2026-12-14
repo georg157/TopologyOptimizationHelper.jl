@@ -609,6 +609,16 @@ function _auglag!(
     seen[] = e
     used += 1
     prev_infeas = infeas(e)
+    # Least-squares (first-order KKT) multiplier estimate at the start, over the free
+    # variables: λ = ∇f·∇c / |∇c|². From a cold start it is harmless; from a warm, nearly
+    # feasible start it stops the first subproblem from trading the constraint away for
+    # objective (measured: same result as a 100× stiffer initial penalty, without the knob).
+    if eq
+        free = (p .> 0) .& (p .< 1)
+        any(free) || (free .= true)
+        gc = e.constraint_gradient[free]
+        λ = dot(e.objective_gradient[free], gc) / max(dot(gc, gc), floatmin())
+    end
     ret = :MAXEVAL_REACHED
     f_prev = e.objective
     while used < maxeval
@@ -676,64 +686,54 @@ function _better(a::Evaluation, b::Evaluation, infeas, ctol)
 end
 
 """
-    bandwidth_continuation(problem, p0; q_bandwidths=(10, 100, 1_000, 10_000),
-                           stage_maxeval=200, polish_maxeval=500, polish_penalty=1e3, kwargs...)
+    bandwidth_continuation(problem, p0; q_bandwidth=30, maxeval=1500, kwargs...)
         -> Vector{CavityResult}
 
 Escape poor local optima by **bandwidth continuation** (after Liang & Johnson, Opt. Express
-21, 30812 (2013)): maximize the [`averaged_ldos`](@ref) at the target ω with a broad window
-first, then narrow it, warm-starting each stage from the previous one. A broad window
-(small `q_bandwidth`) averages the sharp resonance peaks, which cause most local optima,
-into a smooth landscape whose optimum is the mode with the best broadband response.
-Narrowing it then lets Q grow up to each stage's cap. No eigensolves or frequency constraint
-are needed during the stages.
+21, 30812 (2013)), in two stages and without a schedule:
 
-Unless `polish_maxeval = 0`, a final stage runs [`optimize_cavity`](@ref) with its defaults
-(`:resonant_ldos` with the equality constraint Re ω₀ = ω, augmented Lagrangian) from the last
-stage's design. This pins the frequency exactly and lets Q grow past the last cap. The stages
-already end near ω, so the polish starts with a stiff penalty (`polish_penalty = 1e3`
-instead of 10). Measured: this converges in half the evaluations to a better design,
-because a soft start throws the warm start ~30% off frequency. `kwargs`
-are forwarded to every stage (for example `local_algorithm`, `logscale`), but each stage sets
-`objective`, `q_bandwidth`, `constraint` and `maxeval` itself. Returns one result per stage,
-polish last.
+1. Maximize the [`averaged_ldos`](@ref) at the target ω over a broad window
+   (`q_bandwidth`). The window averages the sharp resonance peaks, which cause most local
+   optima, into a smooth landscape, and the optimum there is a resonator topology. No
+   eigensolve or frequency constraint is needed.
+2. Run [`optimize_cavity`](@ref) with its defaults (`:resonant_ldos`, equality constraint
+   Re ω₀ = ω) from that design, so that Q grows past the window and the frequency is pinned.
 
-Measured (2D, 3λ × 3λ, ε ≤ 6, emitter at the centre, 8 starts, 1500 evaluations each): the
-geometric mean of the final LDOS was 1.5e6, against 1.8e3 for the plain constrained
-optimization. **It is problem-dependent**: with the source outside the design region, the
-broadest window locks onto a low-Q, antenna-like structure, and starting at
-`q_bandwidths = (100, 1_000, 10_000)` is better. See `src/README.md` for the full table.
+Each stage ends when it converges. The first stage may use at most half of `maxeval`, and the
+second gets the rest. The augmented Lagrangian starts from the least-squares multiplier, so
+the warm start does not need a stiff initial penalty. `kwargs` are forwarded to both stages
+(for example `local_algorithm`, `logscale`). The first stage sets `objective`, `q_bandwidth`
+and `constraint` itself. Returns both results, the final design last.
+
+Measured (2D, 3λ × 3λ, ε ≤ 6, emitter at the centre, 8 random starts, 1500 evaluations
+each): the geometric mean of the final LDOS was 1.8e6 with `q_bandwidth = 30`, against
+1.0e6 for 10, 2e3 for 3, 1.5e6 for the old four-stage schedule and 1e3 for the plain
+constrained optimization. Narrowing the window gradually adds nothing: the broad stage
+already finds the resonator. The continuation **does not help when the source is outside the
+design region**. There the averaged LDOS is bounded by about 2 at `q_bandwidth = 30`
+([`ldos_bound`](@ref)), so the broad stage builds a low-Q reflector. For lossy materials, start
+from `ldos_bound(problem).info.design` instead. See `src/README.md`.
 """
 function bandwidth_continuation(
     c::CavityProblem,
     p0::AbstractVector;
-    q_bandwidths = (10, 100, 1_000, 10_000),
-    stage_maxeval::Integer = 200,
-    polish_maxeval::Integer = 500,
-    polish_penalty::Real = 1e3,
+    q_bandwidth::Real = 30,
+    maxeval::Integer = 1500,
     kwargs...,
 )
-    isempty(q_bandwidths) && throw(ArgumentError("q_bandwidths is empty"))
-    issorted(q_bandwidths) || @warn "q_bandwidths is usually increasing (broad → narrow)"
-    results = CavityResult[]
-    p = collect(Float64, p0)
-    for Q in q_bandwidths
-        r = optimize_cavity(
-            c,
-            p;
-            kwargs...,
-            objective = :averaged_ldos,
-            q_bandwidth = Q,
-            constraint = :none,
-            maxeval = stage_maxeval,
-        )
-        push!(results, r)
-        p = r.p
-    end
-    if polish_maxeval > 0
-        push!(results, optimize_cavity(c, p; penalty = polish_penalty, kwargs..., maxeval = polish_maxeval))
-    end
-    results
+    isfinite(q_bandwidth) && q_bandwidth > 0 || throw(ArgumentError("q_bandwidth must be positive and finite"))
+    broad = optimize_cavity(
+        c,
+        p0;
+        kwargs...,
+        objective = :averaged_ldos,
+        q_bandwidth,
+        constraint = :none,
+        maxeval = maxeval ÷ 2,
+    )
+    rest = maxeval - broad.evaluations
+    rest > 0 || return [broad]
+    [broad, optimize_cavity(c, broad.p; kwargs..., maxeval = rest)]
 end
 
 """

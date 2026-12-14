@@ -17,7 +17,7 @@ p0 = fill(0.5, length(d))
     @test abs(r.constraint) < 1e-4
     @test r.Q > 1000
     @test all(0 .<= r.p .<= 1)
-    @test r.evaluations <= budget + 2
+    @test r.evaluations <= budget + 5      # NLopt's TNEWTON treats maxeval as a soft limit
     @test length(r.history.value) == length(r.history.ω₀) == length(r.history.constraint)
 end
 
@@ -64,14 +64,14 @@ end
 end
 
 @testset "bandwidth continuation" begin
-    rs = bandwidth_continuation(c, p0; q_bandwidths = (10, 100, 1000), stage_maxeval = 60, polish_maxeval = 150)
-    @test length(rs) == 4
-    @test all(r -> all(isnan, r.history.constraint), rs[1:3])  # stages: no eigensolves
-    @test rs[2].value > rs[1].value                             # narrower window rewards higher Q
+    rs = bandwidth_continuation(c, p0; maxeval = 300)
+    @test length(rs) == 2
+    @test all(isnan, rs[1].history.constraint)              # broad stage: no eigensolves
+    @test rs[1].evaluations <= 150                          # at most half the budget
+    @test sum(r -> r.evaluations, rs) <= 300 + 5
     @test abs(rs[end].constraint) < 1e-4
     @test rs[end].value > 500
-    @test length(bandwidth_continuation(c, p0; q_bandwidths = (10,), stage_maxeval = 20, polish_maxeval = 0)) == 1
-    @test_throws ArgumentError bandwidth_continuation(c, p0; q_bandwidths = ())
+    @test_throws ArgumentError bandwidth_continuation(c, p0; q_bandwidth = Inf)
 end
 
 @testset "Q objective" begin

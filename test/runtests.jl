@@ -13,5 +13,6 @@ include("fd_utils.jl")
     @testset "gradients" include("test_gradients.jl")
     @testset "solvers" include("test_solvers.jl")
     @testset "optimization" include("test_optimize.jl")
+    @testset "bounds" include("test_bounds.jl")
     @testset "lint" include("test_quality.jl")
 end
