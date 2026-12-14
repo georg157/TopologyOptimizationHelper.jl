@@ -77,3 +77,20 @@ end
     @test [r.value for r in par] ≈ [r.value for r in seq] rtol = 1e-10
     @info "multistart ran on $(Threads.nthreads()) thread(s)"
 end
+
+@testset "modal LDOS = LDOS at high Q" begin
+    g = Grid(10.0; resolution = 40)
+    P = ScalarHelmholtz(g; ω_pml = ω)
+    b = ComplexF64.(point_source(g, center(g)))
+    for periods in (3, 6)
+        ε = ComplexF64[fabry_perot_permittivity(10.0, x; n = periods) for x in coordinates(g)[1]]
+        r = resonance(P, ε, ω; tol = 1e-12)
+        @test modal_ldos(P, ε, r, b) ≈ ldos(P, ε, real(r.ω), b) rtol = 1e-6   # background is O(1/Q)
+        # shared factorization (as in evaluate!) gives the same gradient as a fresh one
+        S = ShiftedSolver(P, ε, ω)
+        L1, g1, _, f1 = modal_ldos_gradient(P, ε, r, b; F = S.F, σ = S.σ)
+        L2, g2, _, f2 = modal_ldos_gradient(P, ε, r, b)
+        @test !f1 && !f2
+        @test norm(g1 - g2) <= 1e-6 * norm(g2)
+    end
+end

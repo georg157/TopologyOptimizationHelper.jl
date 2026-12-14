@@ -58,7 +58,9 @@ result.value, result.Q, result.resonance.ω     # LDOS enhancement, Q, ω₀
 | 2D gradients | missing ∂ε/∂ρ = ε_max − ε_min (+ loss) | exact; every gradient checked by finite differences |
 | filter | periodic (wraps around the design region), Zygote + FFT | sparse, mask-aware, no wrap-around, analytic adjoint |
 | mode selection | nearest eigenvalue, from scratch every call | nearest or overlap-tracked, pure function of the design per subproblem |
-| tests | none | 189 tests, Aqua lint, JET type analysis, formatter |
+| design region | rectangle, no symmetry | any mask (box, ball, annulus, ...), fixed solid/void regions, mirror / C2 / C4 symmetry that reduces the variables |
+| high-Q behaviour | `log` of a negative LDOS crashes at Q ≈ 10¹⁴ | `:PRECISION_LIMIT` stop that returns the best design; modal Q/V objective ([details](src/README.md#high-q-what-limits-the-optimizer-and-the-modal-escape)) |
+| tests | none | 257 tests, Aqua lint, JET type analysis, formatter |
 
 Measured old-vs-new numbers are in [`paper/`](paper/README.md).
 
@@ -87,7 +89,7 @@ julia --project=test/typecheck test/typecheck/jet.jl              # JET (see tes
 julia -e 'using JuliaFormatter; format(".")'                     # formatting
 ```
 
-Roadmap: Phase 0 (cleanup, bug fixes, tests) and Phase 1 (performance & numerical
-stability) are done. Next: Phase 2 (masks & symmetry,
-quasi-normal-mode Q/V objective), Phase 3 (axisymmetric/periodic coordinates, TE
+Roadmap: Phase 0 (cleanup, bug fixes, tests), Phase 1 (performance & numerical
+stability) and Phase 2 (masks & symmetry, quasi-normal-mode Q/V objective, experimental stall
+escape, precision-limit handling) are done. Next: Phase 3 (axisymmetric/periodic coordinates, TE
 polarization, acoustics demo), Phase 4 (3D).

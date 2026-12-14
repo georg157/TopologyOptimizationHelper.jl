@@ -101,6 +101,15 @@ function ball_mask(g::Grid{N}, radius; center = center(g)) where {N}
 end
 
 """
+    annulus_mask(grid, r_inner, r_outer; center=center(grid)) -> BitArray
+
+Nodes with `r_inner ≤ r < r_outer` from `center` (a ring in 2D, two intervals in 1D).
+"""
+function annulus_mask(g::Grid{N}, r_inner, r_outer; center = center(g)) where {N}
+    ball_mask(g, r_outer; center) .& .!ball_mask(g, r_inner; center)
+end
+
+"""
     pml_mask(grid) -> BitArray
 
 Nodes lying inside the PML.

@@ -163,6 +163,107 @@ function resonance_gradient(prob::AbstractResonanceProblem, ε, r::Resonance)
 end
 
 # --------------------------------------------------------------------------------------
+# Modal (quasinormal-mode) LDOS: the Purcell Q/V of one resonance
+
+# M(ε) u
+_mass_times(prob, ε, u) = mass_matrix_is_diagonal(prob) ? mass_diagonal(prob, ε) .* u : mass(prob, ε) * u
+
+"""
+    modal_ldos(prob, ε, r::Resonance, b) -> Float64
+
+Single-mode approximation of the LDOS at `ω = Re ω₀`, from the resonance alone:
+
+    Im[ (b†u)(bᵀu) / ((ω₀² − (Re ω₀)²) uᵀMu) ]  ≈  Re[(b†u)(bᵀu)/uᵀMu] · Q / (Re ω₀)²
+
+i.e. the Purcell factor Q/V of the mode (`uᵀMu` is the quasinormal-mode normalization,
+complex for leaky modes). Unlike [`ldos`](@ref) it needs no driven solve at a nearly
+singular `A(Re ω₀)`, so it stays well conditioned at any Q, and it ignores the background
+and other modes. See [`modal_ldos_gradient`](@ref).
+"""
+function modal_ldos(prob::AbstractResonanceProblem, ε, r::Resonance, b)
+    u, ω₀ = r.u, r.ω
+    J = dot(b, u) * (transpose(b) * u) / _bilinear_mass(prob, ε, u, u)
+    imag(J / (ω₀^2 - real(ω₀)^2))
+end
+
+"""
+    modal_ldos_gradient(prob, ε, r::Resonance, b; F=nothing, σ=real(r.ω))
+        -> (value, g, gω₀, fallback::Bool)
+
+Value and gradient (`δf = Re(g⋅δε)`) of [`modal_ldos`](@ref), plus the resonance gradient
+`gω₀`. Eigenvector sensitivity costs one *deflated* adjoint solve
+
+    (K − λM + Mu uᵀM) w = ∂J/∂u,    uᵀMw = 0,
+
+which is nonsingular for a simple eigenvalue λ. It is solved by GMRES preconditioned with
+the factorization `F` of `A(σ) = K − σ²M` (computed if not given; pass the one already used
+for the eigensolve), with a sparse bordered-system LU as fallback (`fallback = true`).
+
+The eigenvector derivative scales like 1/(λ − λ'), so near a mode crossing this gradient
+is large and the objective is rough: that is where [`ldos`](@ref) is preferable.
+"""
+function modal_ldos_gradient(prob::AbstractResonanceProblem, ε, r::Resonance, b; F = nothing, σ = real(r.ω))
+    ω₀ = r.ω
+    λ = ω₀^2
+    ωr = real(ω₀)
+    u = r.u ./ sqrt(_bilinear_mass(prob, ε, r.u, r.u))          # uᵀMu = 1
+    Mu = _mass_times(prob, ε, u)
+    β₁, β₂ = dot(b, u), transpose(b) * u
+    J = β₁ * β₂                                                    # holomorphic in u and ε
+    gu = β₂ .* conj.(b) .+ β₁ .* b .- (2J) .* Mu                  # ∂J/∂u, uᵀgu = 0
+    F === nothing && (F = lu(system_matrix(prob, ε, σ)))
+    w, fallback = _deflated_solve(prob, ε, λ, u, Mu, gu, F)
+    gλ = stiffness_vjp(prob, ε, u, u) .- λ .* mass_vjp(prob, ε, u, u)
+    gJ = λ .* mass_vjp(prob, ε, w, u) .- stiffness_vjp(prob, ε, w, u) .- J .* mass_vjp(prob, ε, u, u)
+    gω₀ = gλ ./ (2ω₀)
+    D = 1 / (λ - ωr^2)
+    # h = J·D(λ, ωr):  δh = D δJ − J D² (δλ − 2ωr δωr),  δωr = Re(gω₀⋅δε)
+    c₁ = D .* gJ .- (J * D^2) .* gλ
+    a = imag(2ωr * J * D^2)
+    imag(J * D), -im .* c₁ .+ a .* gω₀, gω₀, fallback
+end
+
+"""
+    refine_resonance(prob, ε, r::Resonance, F; steps=2) -> Resonance
+
+Polish an eigenpair with `steps` shift-invert (inverse) iterations `u ← F \\ (M u)` using an
+existing factorization `F` of `A(σ)` (one triangular solve each) followed by a Rayleigh
+quotient. Each step contracts the error by ≈ |λ − σ²|/|λ' − σ²|. Eigenvalue-only
+objectives do not need it; eigenvector-dependent ones ([`modal_ldos`](@ref)) do.
+"""
+function refine_resonance(prob::AbstractResonanceProblem, ε, r::Resonance, F; steps::Integer = 2)
+    u = r.u
+    for _ in 1:steps
+        u = F \ _mass_times(prob, ε, u)
+        u ./= norm(u)
+    end
+    Resonance(sqrt(_rayleigh(prob, ε, u)), u, r.converged)
+end
+
+function _deflated_solve(prob, ε, λ, u, Mu, r, F; tol = 1e-11, max_refinements = 4)
+    K = stiffness(prob, ε)
+    B(x) = K * x .- λ .* _mass_times(prob, ε, x) .+ Mu .* (transpose(Mu) * x)
+    nr = norm(r)
+    w = zero(r)
+    res = copy(r)
+    for _ in 1:max_refinements
+        norm(res) <= tol * nr && return w, false
+        rhs = F \ res
+        gm = GMRES(; krylovdim = 40, maxiter = 3, tol = 1e-14 * norm(rhs), verbosity = 0)
+        d, _ = linsolve(z -> F \ B(z), rhs, zero(res), gm)
+        w .+= d
+        res = r .- B(w)
+    end
+    norm(res) <= tol * nr && return w, false
+    # bordered system [K − λM  Mu; (Mu)ᵀ 0] [w; s] = [r; 0]
+    n = length(u)
+    A = stiffness(prob, ε) - λ * mass(prob, ε)
+    Mus = sparse(reshape(Mu, n, 1))
+    Bd = [A Mus; transpose(Mus) spzeros(ComplexF64, 1, 1)]
+    (lu(Bd) \ [r; zero(eltype(r))])[1:n], true
+end
+
+# --------------------------------------------------------------------------------------
 # One factorization per design: shifted solves
 
 """

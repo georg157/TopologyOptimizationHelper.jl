@@ -28,6 +28,18 @@ rng = MersenneTwister(10)
         end
     end
 
+    @testset "modal LDOS (eigenvector sensitivity)" begin
+        for b in (b_real, b_cplx)
+            r = resonance(P, ε0, ω; tol = 1e-13)
+            L, gm, _, fallback = modal_ldos_gradient(P, ε0, r, b)
+            @test !fallback
+            fm(ε) = modal_ldos(P, ε, resonance(P, ε, real(r.ω); u_prev = r.u, tol = 1e-13), b)
+            @test L ≈ fm(ε0)
+            @test check_gradient(fm, gm, ε0; rng)
+            @test check_gradient(x -> fm(ε0 .+ x), real.(gm), zeros(n); rng)
+        end
+    end
+
     @testset "resonance ω₀" begin
         r = resonance(P, ε0, ω)
         gω = resonance_gradient(P, ε0, r)
@@ -49,6 +61,30 @@ end
         gp = design_vjp(d, p, c)
         @testset "$(nameof(typeof(proj))) β=$(hasproperty(proj, :β) ? proj.β : "-") r=$R" begin
             @test check_gradient(f, gp, p; rng, h = 1e-7, rtol = 1e-4)
+        end
+    end
+    # symmetry-reduced variables (with filter + subpixel, the hardest combination)
+    gs = Grid((1.6, 1.6); resolution = 10)
+    for sym in ((:mirror_x,), (:mirror_x, :mirror_y), (:c4,))
+        d = DesignRegion(
+            gs,
+            box_mask(gs, (1.0, 1.0));
+            ε_max = 8 + 0.2im,
+            filter_radius = 0.2,
+            projection = SubpixelProjection(8.0),
+            symmetry = sym,
+        )
+        p = 0.2 .+ 0.6rand(rng, length(d))
+        c = randn(rng, ComplexF64, length(gs))
+        @testset "symmetry $sym" begin
+            @test check_gradient(
+                p -> real(sum(c .* permittivity(d, p))),
+                design_vjp(d, p, c),
+                p;
+                rng,
+                h = 1e-7,
+                rtol = 1e-4,
+            )
         end
     end
     # 1D subpixel (no y-gradient)
@@ -74,7 +110,9 @@ end
     b = point_source(g, center(g))
     c = CavityProblem(g, d, b, ω)
     p0 = 0.3 .+ 0.4rand(rng, length(d))
-    for objective in (:ldos, :resonant_ldos, :q), logscale in (false, true)
+    cases = [(o, l) for o in (:ldos, :resonant_ldos, :q) for l in (false, true)]
+    push!(cases, (:modal_ldos, false))    # can be negative on a low-Q start, so no log here
+    for (objective, logscale) in cases
         @testset "$objective log=$logscale" begin
             for mode in (:nearest, :overlap)
                 ev = CavityEvaluator(c; objective, logscale, mode)
