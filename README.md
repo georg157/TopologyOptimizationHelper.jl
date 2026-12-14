@@ -91,7 +91,21 @@ julia --project=test/typecheck test/typecheck/jet.jl              # JET (see tes
 julia -e 'using JuliaFormatter; format(".")'                     # formatting
 ```
 
-Roadmap: Phase 0 (cleanup, bug fixes, tests), Phase 1 (performance & numerical
-stability) and Phase 2 (masks & symmetry, quasi-normal-mode Q/V objective, bandwidth-averaged
-LDOS with continuation, precision-limit handling) are done. Next: Phase 3 (axisymmetric/periodic coordinates, TE
-polarization, acoustics demo), Phase 4 (3D).
+Roadmap. The goal is open-source solver software that beats commercial tools (e.g. Tidy3D) on
+compute cost.
+
+1. **Cleanup**: done.
+2. **2D speed and algorithm**: done: one factorization per step shared by eigensolve and
+   adjoints, augmented Lagrangian with the equality constraint Re ω₀ = ω, bandwidth continuation,
+   LDOS bounds. Open: smoothed projection with the filter radius as the default minimum
+   feature size; checks against Meep in the tests.
+3. **3D solver on any CPU** (GPU later): matrix-free iterative solves instead of direct
+   factorization, multithreaded, warm-started from the previous optimization step, inexact
+   solves where convergence allows; mirror symmetry later. The hard part is converging near
+   sharp high-Q resonances.
+4. **Headline benchmark**: the best Q/V cavity at a small fraction of Tidy3D's compute, on one
+   machine.
+5. **New fields**: superconducting microwave/RF resonators (Maxwell solver + a surface-loss
+   objective + the 3D solver; target: beat a published qubit design that took about 340 HFSS
+   runs, in tens of solves) and mechanical resonators (new elasticity solver; optimizer,
+   filters and augmented Lagrangian carry over). Acoustics only as a later demo.
