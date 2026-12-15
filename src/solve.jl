@@ -171,6 +171,24 @@ function resonance(
     _polished(prob, ε, σ, θs[k], us[k], info.converged >= min(k, howmany))
 end
 
+# The `howmany` resonances nearest ω_guess from one Arnoldi run on the factorization `F` of
+# A(ω_guess); each is Rayleigh-polished, `converged` per Arnoldi.
+function _resonances(prob, ε, ω_guess; F, howmany = 3, tol = 1e-8, x0 = nothing)
+    σ = ω_guess^2
+    n = system_size(prob)
+    op = if mass_matrix_is_diagonal(prob)
+        m = mass_diagonal(prob, ε)
+        z -> F \ (m .* z)
+    else
+        M = mass(prob, ε)
+        z -> F \ (M * z)
+    end
+    start = ComplexF64.(something(x0, _default_start(n)))
+    θs, us, info =
+        eigsolve(op, start, howmany, :LM, Arnoldi(; tol, krylovdim = 3howmany + 4, maxiter = 500, verbosity = 0))
+    [_polished(prob, ε, σ, θs[k], us[k], k <= info.converged) for k in 1:min(howmany, length(θs))]
+end
+
 function _polished(prob, ε, σ, θ, u, converged)
     u = u / norm(u)
     λ = _rayleigh(prob, ε, u)
