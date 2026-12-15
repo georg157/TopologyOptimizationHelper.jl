@@ -19,6 +19,7 @@ using StaticArrays: SVector
 
 include("grid.jl")
 include("physics.jl")
+include("elasticity.jl")
 include("design.jl")
 include("solve.jl")
 include("evaluator.jl")
@@ -35,6 +36,8 @@ export AbstractResonanceProblem,
     TEHelmholtz,
     ScalarWave,
     AcousticHelmholtz,
+    Elasticity2D,
+    point_force,
     stiffness,
     mass,
     stiffness_vjp,
