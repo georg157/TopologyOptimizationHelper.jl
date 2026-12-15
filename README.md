@@ -13,9 +13,9 @@ interface that is not tied to optics.
 
 This is the code behind
 
-* **Optics Express 34(5), 7629 (2026)** —
+* **Eigenvalue-accelerated LDOS optimization of high-Q optical resonances**, Optics Express 34(5), 7629 (2026), arXiv:2511.16643 —
   [opg.optica.org/oe/fulltext.cfm?uri=oe-34-5-7629](https://opg.optica.org/oe/fulltext.cfm?uri=oe-34-5-7629)
-* **Photonic gearboxes**, [arXiv:2610.42003](https://arxiv.org/abs/2610.42003)
+* **Gearbox cavities: Ultrahigh wave confinement via broken rotational symmetry**, [arXiv:2610.42003](https://arxiv.org/abs/2610.42003)
 
 See [`CITATION.bib`](CITATION.bib). The exact code used for the Optics Express paper is
 frozen at the git tag [`paper-v1`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/paper-v1).
