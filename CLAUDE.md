@@ -6,7 +6,7 @@ Child guides: [src/](src/CLAUDE.md) · [test/](test/CLAUDE.md) · [examples/](ex
 
 ## What this is
 A Julia package for topology optimization of resonant cavities (LDOS / Q maximization with a
-resonance-frequency constraint). It backs Optics Express 34(5), 7629 and arXiv:2610.42003
+resonance-frequency constraint). It backs Optics Express 34(5), 7629 (preprint arXiv:2511.16643) and arXiv:2610.42003 (Gearbox cavities)
 (see `CITATION.bib`). Tag `paper-v1` is the frozen paper code: never move or delete it.
 
 ## Commands

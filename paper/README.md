@@ -2,9 +2,9 @@
 
 ↑ [Repository root](../README.md)
 
-* **Optics Express 34(5), 7629 (2026)**: [article](https://opg.optica.org/oe/fulltext.cfm?uri=oe-34-5-7629).
+* **Eigenvalue-accelerated LDOS optimization of high-Q optical resonances**, Optics Express 34(5), 7629 (2026): [article](https://opg.optica.org/oe/fulltext.cfm?uri=oe-34-5-7629).
   Original code: tag [`paper-v1`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/paper-v1).
-* **Photonic gearboxes**: [arXiv:2610.42003](https://arxiv.org/abs/2610.42003).
+* **Gearbox cavities: Ultrahigh wave confinement via broken rotational symmetry**: [arXiv:2610.42003](https://arxiv.org/abs/2610.42003).
 
 ```bash
 julia --project=paper -e 'using Pkg; Pkg.develop(path="."); Pkg.instantiate()'
