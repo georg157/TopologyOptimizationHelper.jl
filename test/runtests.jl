@@ -15,5 +15,6 @@ include("fd_utils.jl")
     @testset "solvers" include("test_solvers.jl")
     @testset "optimization" include("test_optimize.jl")
     @testset "bounds" include("test_bounds.jl")
+    @testset "architecture" include("test_architecture.jl")
     @testset "lint" include("test_quality.jl")
 end

@@ -20,6 +20,16 @@ jobs:
         run: |
           julia -e 'using Pkg; Pkg.add(name="JuliaFormatter", version="1")'
           julia -e 'using JuliaFormatter; format("."; overwrite=false) || (println("Run `using JuliaFormatter; format(\".\")` and commit."); exit(1))'
+  architecture:
+    name: Architecture (layering, docs tree)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+      - name: Check architecture rules
+        run: julia --startup-file=no test/architecture.jl
   typecheck:
     name: Typecheck (JET) - Julia ${{ matrix.version }}
     runs-on: ubuntu-latest
