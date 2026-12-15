@@ -20,7 +20,8 @@ struct CavityProblem{P <: AbstractResonanceProblem, D <: DesignRegion}
 end
 function CavityProblem(physics::AbstractResonanceProblem, design::DesignRegion, b, ω::Real; normalize::Bool = true)
     b = ComplexF64.(vec(b))
-    length(b) == parameter_length(physics) || throw(DimensionMismatch("source length ≠ number of grid nodes"))
+    nb = physics isa SymmetryReduced ? parameter_length(physics) : system_size(physics)
+    length(b) == nb || throw(DimensionMismatch("source length $(length(b)) ≠ $nb unknowns"))
     if physics isa SymmetryReduced
         _reduce_symmetric(physics, b) === nothing &&
             throw(ArgumentError("the source is not invariant under the symmetry of the reduced problem"))
