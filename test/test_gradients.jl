@@ -135,7 +135,34 @@ end
                 fc(p) = (ev.last = nothing; evaluate!(ev, p).constraint)
                 @test check_gradient(f, e.objective_gradient, p0; rng, h = 1e-6, rtol = 1e-4)
                 @test check_gradient(fc, e.constraint_gradient, p0; rng, h = 1e-6, rtol = 1e-4)
+                fw(p) = (ev.last = nothing; evaluate!(ev, p).linewidth)
+                @test check_gradient(fw, e.linewidth_gradient, p0; rng, h = 1e-6, rtol = 1e-4)
             end
         end
+    end
+end
+
+@testset "Purcell mode selection" begin
+    # pure function of p: objective, constraint and linewidth gradients match finite differences
+    rngp = MersenneTwister(21)          # own stream: leaves the shared one untouched
+    g = Grid((1.6, 1.6); resolution = 10)
+    d = DesignRegion(
+        g,
+        box_mask(g, (1.0, 1.0));
+        ε_max = 6 + 0.01im,
+        filter_radius = 0.15,
+        projection = TanhProjection(4.0),
+    )
+    c = CavityProblem(g, d, point_source(g, center(g)), ω)
+    p0 = 0.3 .+ 0.4rand(rngp, length(d))
+    for logscale in (false, true)
+        ev = CavityEvaluator(c; objective = :resonant_ldos, logscale, mode = :purcell)
+        e = evaluate!(ev, p0)
+        f(p) = (ev.last = nothing; evaluate!(ev, p).objective)
+        fc(p) = (ev.last = nothing; evaluate!(ev, p).constraint)
+        fw(p) = (ev.last = nothing; evaluate!(ev, p).linewidth)
+        @test check_gradient(f, e.objective_gradient, p0; rng = rngp, h = 1e-6, rtol = 1e-4)
+        @test check_gradient(fc, e.constraint_gradient, p0; rng = rngp, h = 1e-6, rtol = 1e-4)
+        @test check_gradient(fw, e.linewidth_gradient, p0; rng = rngp, h = 1e-6, rtol = 1e-4)
     end
 end

@@ -96,8 +96,11 @@ Constraint choices (`constraint=` keyword); all are normalized as c = (Re ω₀ 
 - `:equality` — Re ω₀ = ω (default)
 - `:above` — Re ω₀ ≥ ω  (paper-v1 default, `sgn=1`)
 - `:below` — Re ω₀ ≤ ω  (paper-v1 `sgn=-1`)
+- `:linewidth` — |Re ω₀ − ω| ≤ −Im ω₀: the target lies within the resonance's half-width at
+  half maximum. Scale-free (it tightens by itself as Q grows) and has no tolerance to choose;
+  `constraint_tol` is not used. Two smooth inequalities, so use a direct algorithm (`:CCSAQ`, `:MMA`).
 """
-const CONSTRAINTS = (:none, :equality, :above, :below)
+const CONSTRAINTS = (:none, :equality, :above, :below, :linewidth)
 
 """
 Mode selection (`mode=` keyword). Both rules are *functions of the design alone* while an
@@ -109,6 +112,13 @@ Mode selection (`mode=` keyword). Both rules are *functions of the design alone*
   during each augmented-Lagrangian subproblem and refreshed between subproblems, so the
   same physical mode is followed across mode crossings and large frequency excursions.
 
+- `:purcell` — among the 3 resonances nearest ω, the one with the largest single-mode peak
+  LDOS, |(bᵀu)²/(uᵀMu)| / (|ω₀| |Im ω₀|) ∝ coupling × Q/V: the mode that would give the most
+  LDOS once tuned to ω. Unlike `:nearest` (complex distance |ω₀² − ω²|), it does not confuse a
+  sharp, slightly detuned mode with a broad one at the same distance, and since it ranks
+  modes by (an estimate of) the objective, switching modes barely changes the objective.
+  Costs no extra factorization (one Arnoldi run for 3 modes instead of 1).
+
 `:nearest` is the default for the equality constraint and for none. Measured on the 2D emitter problem (8 starts, 1500 evaluations):
 with `:overlap` the tracked frequency jumped by more than 2 % 40–118 times per run, the
 penalty climbed to its maximum and most runs stalled at Q ≈ 50–150 (geometric-mean LDOS 230).
@@ -118,7 +128,7 @@ constraint the nearest mode is the one the constraint is about, and with
 `:overlap` remains the default under the inequality constraints `:above`/`:below`: there the
 mode may legitimately sit far from ω, and the mode nearest ω can be a different one.
 """
-const MODE_SELECTIONS = (:nearest, :overlap)
+const MODE_SELECTIONS = (:nearest, :overlap, :purcell)
 
 _default_mode(constraint) = constraint in (:above, :below) ? :overlap : :nearest
 
@@ -158,6 +168,8 @@ struct Evaluation
     resonance::Union{Nothing, Resonance}
     constraint::Float64          # (Re ω₀ − ω)/ω, NaN when not computed
     constraint_gradient::Vector{Float64}
+    linewidth::Float64           # −Im ω₀/ω: the resonance's half-width at half maximum
+    linewidth_gradient::Vector{Float64}
 end
 
 """
@@ -244,7 +256,12 @@ end
 
 function _select_resonance(ev::CavityEvaluator, ε, S::ShiftedSolver)
     c = ev.problem
-    if ev.mode == :nearest || ev.u_ref === nothing
+    if ev.mode == :purcell
+        rs = filter(r -> r.converged && imag(r.ω) < 0, _resonances(c.physics, ε, S.σ; F = S.F, x0 = c.source))
+        isempty(rs) && return resonance(c.physics, ε, S.σ; x0 = c.source, F = S.F)
+        strength(r) = abs(sum(c.source .* r.u)^2 / _bilinear_mass(c.physics, ε, r.u, r.u)) / (abs(r.ω) * -imag(r.ω))
+        return rs[argmax(strength.(rs))]
+    elseif ev.mode == :nearest || ev.u_ref === nothing
         resonance(c.physics, ε, S.σ; x0 = something(ev.u_ref, c.source), F = S.F)
     else
         resonance(c.physics, ε, S.σ; u_prev = ev.u_ref, F = S.F)
@@ -278,6 +295,7 @@ function evaluate!(ev::CavityEvaluator, p::AbstractVector)
         L, g, _, _ = ldos_gradient(prob, ε, complex_frequency(ω, ev.q_bandwidth), b; solver = S)
         L / c.ldos_scale, g ./ c.ldos_scale
     elseif ev.objective == :resonant_ldos
+        S.mode = (res.ω^2, res.u, _bilinear_mass(prob, ε, res.u, res.u))
         L, g, dLdω, _ = ldos_gradient(prob, ε, real(res.ω), b; solver = S)
         L / c.ldos_scale, (g .+ dLdω .* gω₀) ./ c.ldos_scale
     else # :modal_ldos
@@ -294,8 +312,10 @@ function evaluate!(ev::CavityEvaluator, p::AbstractVector)
     f, gf = ev.logscale ? (log(value), gε ./ value) : (value, gε)
     gp = design_vjp(design, p, gf)
     cval, gc = res === nothing ? (NaN, Float64[]) : ((real(res.ω) - ω) / ω, design_vjp(design, p, gω₀) ./ ω)
+    # −Im ω₀ = Re(i Σ gω₀ δε) to first order
+    wval, gw = res === nothing ? (NaN, Float64[]) : (-imag(res.ω) / ω, design_vjp(design, p, im .* gω₀) ./ ω)
 
-    e = Evaluation(copy(p), ε, f, gp, value, res, cval, gc)
+    e = Evaluation(copy(p), ε, f, gp, value, res, cval, gc, wval, gw)
     ev.last = e
     push!(ev.history_value, value)
     push!(ev.history_ω, res === nothing ? complex(NaN, NaN) : res.ω)
@@ -396,6 +416,11 @@ outer iteration; set `outer_ftol_rel=0` to always use the full `maxeval` budget.
 `verbose`, `callback(evaluation, n)` after each new evaluation, `u0` (initial reference
 eigenvector), `mode` (see `MODE_SELECTIONS`; defaults to `:nearest`, `:overlap` under inequalities), `q_bandwidth` (for `objective=:averaged_ldos`).
 
+**Stage control:** `leave(evaluation) -> Bool` (or `leave(value, n)`) is checked at every new
+feasible evaluation of a direct run (and every feasible outer step of `:AUGLAG`); returning
+`true` stops the run with return code `:LEFT`. It is how multi-stage schedules end a stage on
+a condition rather than an iteration count.
+
 **Escapes** (`escape=true`): when a run converges, stalls or slows down (marginal gain per
 evaluation below half its average, a knob-free marginal-value rule) before `maxeval`, the rest of the
 budget goes to escaping the local optimum by **re-broadening**: from the best design, maximize
@@ -405,8 +430,13 @@ design found; `history` and `evaluations` cover every stage. `escape=false` give
 """
 function optimize_cavity(c::CavityProblem, p0::AbstractVector; escape::Bool = true, kwargs...)
     escape || return _optimize_once(c, p0; kwargs...)
-    _escape(c, _optimize_once(c, p0; kwargs..., leave = _leave_rule()); kwargs...)
+    _escape(c, _optimize_once(c, p0; kwargs..., leave = _default_leave(kwargs)); kwargs...)
 end
+
+# The marginal-value rule is calibrated on augmented-Lagrangian outer steps (each a whole
+# subproblem); checked on every evaluation of a direct run it fires on CCSA's early plateaus.
+# Direct runs therefore leave only when the caller passes a `leave` of their own.
+_default_leave(kwargs) = get(kwargs, :algorithm, :AUGLAG) == :AUGLAG ? _leave_rule() : get(kwargs, :leave, nothing)
 
 function _optimize_once(
     c::CavityProblem,
@@ -434,6 +464,9 @@ function _optimize_once(
     q_bandwidth::Real = Inf,
 )
     constraint in CONSTRAINTS || throw(ArgumentError("constraint must be one of $CONSTRAINTS"))
+    constraint == :linewidth &&
+        algorithm == :AUGLAG &&
+        throw(ArgumentError("constraint=:linewidth needs a direct algorithm such as :CCSAQ or :MMA"))
     n = length(c.design)
     length(p0) == n || throw(DimensionMismatch("p0 has length $(length(p0)), design has $n variables"))
     constraint == :equality &&
@@ -462,7 +495,10 @@ function _optimize_once(
     end
     count = Ref(0)
     s = _constraint_sign(constraint)
-    infeas(e) = constraint == :none ? 0.0 : constraint == :equality ? abs(e.constraint) : max(s * e.constraint, 0.0)
+    infeas(e) =
+        constraint == :none ? 0.0 :
+        constraint == :equality ? abs(e.constraint) :
+        constraint == :linewidth ? max(abs(e.constraint) - e.linewidth, 0.0) : max(s * e.constraint, 0.0)
     best = Ref{Union{Nothing, Evaluation}}(nothing)     # fallback if precision runs out
     best_feasible = Ref{Union{Nothing, Evaluation}}(nothing)
     function observe(e)
@@ -596,9 +632,17 @@ function _escape(
         )
         record!(b)
         maxeval - used >= _MIN_ESCAPE_EVALS || break
-        x = once(b.p, maxeval - used; leave = _leave_rule())
+        x = once(b.p, maxeval - used; leave = _default_leave(kwargs))
         record!(x)
-        better(x, best) || break
+        if !better(x, best)
+            # the escape found nothing better: go back to the best design and keep climbing
+            # with whatever budget is left (no further leaving)
+            maxeval - used >= _MIN_ESCAPE_EVALS || break
+            x = once(best.p, maxeval - used; u0 = best.resonance.u)
+            record!(x)
+            better(x, best) && (best = x)
+            break
+        end
         best = x
     end
     code = maxeval - used < _MIN_ESCAPE_EVALS ? :MAXEVAL_REACHED : best.return_code
@@ -660,6 +704,7 @@ function _run!(
             xtol_rel,
             constraint_tol,
             subproblem_ftol_rel,
+            leave,
         )
     end
 end
@@ -689,20 +734,38 @@ function _direct!(
     xtol_rel,
     constraint_tol,
     subproblem_ftol_rel,
+    leave = nothing,
 )
     n = length(p)
+    left = Ref(false)
+    nev = Ref(0)
+    vbest = Ref(-Inf)        # leave rules see the best value so far: CCSA trial points need not improve
     opt = _new_opt(algorithm, n; maxeval, ftol_rel, xtol_rel)
     if algorithm == :NLOPT_AUGLAG
         opt.local_optimizer = _new_opt(local_algorithm, n; maxeval = 0, ftol_rel = subproblem_ftol_rel, xtol_rel = 0)
     end
     seen = Ref{Any}(nothing)
+    feasible(e) =
+        constraint == :none || (
+            constraint == :linewidth ? abs(e.constraint) <= e.linewidth :
+            constraint == :equality ? abs(e.constraint) <= constraint_tol : s * e.constraint <= constraint_tol
+        )
+    s = _constraint_sign(constraint)
     function fobj(x, grad)
         e = evaluate!(ev, x)
-        e === seen[] || (observe(e); seen[] = e)
+        if e !== seen[]
+            observe(e)
+            seen[] = e
+            nev[] += 1
+            feasible(e) && (vbest[] = max(vbest[], e.value))
+            if leave !== nothing && feasible(e) && (applicable(leave, e) ? leave(e) : leave(vbest[], nev[]))
+                left[] = true
+                NLopt.force_stop!(opt)
+            end
+        end
         isempty(grad) || (grad .= e.objective_gradient)
         e.objective
     end
-    s = _constraint_sign(constraint)
     function fcon(x, grad)
         e = evaluate!(ev, x)
         isempty(grad) || (grad .= s .* e.constraint_gradient)
@@ -713,9 +776,17 @@ function _direct!(
         equality_constraint!(opt, fcon, constraint_tol)
     elseif constraint in (:above, :below)
         inequality_constraint!(opt, fcon, constraint_tol)
+    elseif constraint == :linewidth     # target inside the resonance's linewidth: |Re ω₀ − ω| ≤ −Im ω₀
+        function side(x, g, σ)
+            e = evaluate!(ev, x)
+            isempty(g) || (g .= σ .* e.constraint_gradient .- e.linewidth_gradient)
+            σ * e.constraint - e.linewidth
+        end
+        inequality_constraint!(opt, (x, g) -> side(x, g, 1.0), 0.0)
+        inequality_constraint!(opt, (x, g) -> side(x, g, -1.0), 0.0)
     end
     _, pbest, ret = NLopt.optimize(opt, p)
-    pbest, ret
+    pbest, left[] ? :LEFT : ret
 end
 
 # Augmented Lagrangian for   max f(p)  s.t.  h(p) = 0  or  g(p) ≤ 0,   p ∈ [0,1]ⁿ
