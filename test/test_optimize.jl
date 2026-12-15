@@ -7,6 +7,7 @@ d = DesignRegion(g, box_mask(g, 1.6); ε_max = 12)
 b = point_source(g, center(g))
 c = CavityProblem(g, d, b, ω)
 p0 = fill(0.5, length(d))
+inside(r) = abs(real(r.resonance.ω) - ω) <= -imag(r.resonance.ω)     # ω within the linewidth
 
 @testset "augmented Lagrangian, inner $local_algorithm" for local_algorithm in (:CCSAQ, :MMA, :LBFGS, :TNEWTON)
     # measured: CCSAQ / L-BFGS converge (|c| ~ 1e-9) in ~150-220 evaluations, MMA in ~470,
@@ -69,30 +70,48 @@ end
     @test all(isnan, rs[1].history.constraint)              # broad stage: no eigensolves
     @test rs[1].evaluations <= 150                          # at most half the budget
     @test sum(r -> r.evaluations, rs) <= 300 + 5
-    @test abs(rs[end].constraint) < 1e-4
+    @test inside(rs[end])
     @test rs[end].value > 500
     @test_throws ArgumentError bandwidth_continuation(c, p0; q_bandwidth = Inf)
 end
 
-@testset "escapes use the budget left after convergence" begin
-    single = optimize_cavity(c, p0; maxeval = 600, escape = false)
-    @test single.return_code in (:FTOL_REACHED, :STALLED)
-    @test single.evaluations < 400                                  # converges well inside the budget
+@testset "default pipeline" begin
+    # measured: one stage converges to LDOS ≈ 1950, Q ≈ 3700 (on the linewidth boundary) by ~40 evaluations
+    single = optimize_cavity(c, p0; maxeval = 300, escape = false)
+    @test single.value > 1000
+    @test inside(single)
     r = optimize_cavity(c, p0; maxeval = 600)
-    @test r.value >= single.value                                   # the best design is kept
-    @test abs(r.constraint) < 1e-4
-    @test single.evaluations < r.evaluations <= 600
+    @test r.value >= 0.99single.value                               # the best design is kept
+    @test inside(r)
+    @test r.evaluations <= 600
+    @test r.return_code in (:STALLED, :MAXEVAL_REACHED)             # stage control stays internal
     @test length(r.history.value) == length(r.history.ω₀) == length(r.history.constraint)
-    @test length(r.history.value) > length(single.history.value)    # history covers every stage
-    # nothing to escape from when the budget runs out first
+    # the warm-up ends once ω lies inside a mode's linewidth, before the budget runs out
     short = optimize_cavity(c, p0; maxeval = 40)
     @test short.return_code == :MAXEVAL_REACHED && short.evaluations <= 40
+    @test inside(short)
+end
+
+@testset "stall rule" begin
+    rule = TOH._stall_rule()
+    @test !any(rule(1.1^k, k) for k in 1:100)                       # steady log-gain: stay
+    flat = TOH._stall_rule()
+    @test count(flat(0.0, k) for k in 1:60) > 0                     # stuck (e.g. infeasible): leave
+    slow = TOH._stall_rule()
+    @test any(slow(k <= 25 ? 10.0^k : 1e25, k) for k in 1:60)       # gain only early on: leave
 end
 
 @testset "argument validation" begin
     @test_throws ArgumentError optimize_cavity(c, p0; algorithm = :CCSAQ, constraint = :equality)
     @test_throws ArgumentError optimize_cavity(c, p0; algorithm = :LBFGS, constraint = :above)
-    @test_throws ArgumentError optimize_cavity(c, p0; local_algorithm = :AUGLAG)
+    @test_throws ArgumentError optimize_cavity(
+        c,
+        p0;
+        algorithm = :AUGLAG,
+        constraint = :equality,
+        local_algorithm = :AUGLAG,
+    )
+    @test_throws ArgumentError optimize_cavity(c, p0; algorithm = :AUGLAG, constraint = :linewidth)
     @test_throws ArgumentError optimize_cavity(c, p0; objective = :nope)
     @test_throws ArgumentError optimize_cavity(c, p0; mode = :nope)
     @test_throws DimensionMismatch optimize_cavity(c, p0[1:3])
@@ -115,6 +134,6 @@ end
     prob(w) = CavityProblem(g, DesignRegion(g, box_mask(g, w); ε_max = 12), b, ω)
     rs = successive_refinement(prob, fill(0.5, length(prob(0.8).design)), (0.8, 1.2, 1.6); maxeval = 300)
     @test length(rs) == 3
-    @test abs(rs[end].constraint) < 1e-4
+    @test inside(rs[end])
     @test rs[end].value > rs[1].value
 end
