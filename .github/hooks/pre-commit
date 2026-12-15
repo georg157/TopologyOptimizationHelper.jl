@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Pre-commit checks. Enable once per clone:   git config core.hooksPath .github/hooks
+# Skip in an emergency with `git commit --no-verify` (CI runs the same checks).
+#   1. paper-v1 verbatim copies are never edited
+#   2. staged Julia files are formatted (JuliaFormatter, .JuliaFormatter.toml)
+#   3. architecture rules (test/architecture.jl): src layering and the docs tree
+# Set TOH_HOOK_TESTS=1 to also run the full test suite.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+JULIA=${JULIA:-julia}
+fail=0
+
+frozen=$(git diff --cached --name-only --diff-filter=DMR -- benchmark/legacy.jl test/legacy_reference.jl)
+if [ -n "$frozen" ]; then
+    echo "pre-commit: these are verbatim paper-v1 copies and must not change:" >&2
+    echo "$frozen" >&2
+    fail=1
+fi
+
+mapfile -t jl < <(git diff --cached --name-only --diff-filter=ACMR -- '*.jl' |
+    grep -v -e '^benchmark/legacy.jl$' -e '^test/legacy_reference.jl$' || true)
+if [ ${#jl[@]} -gt 0 ]; then
+    if "$JULIA" --startup-file=no -e 'Base.find_package("JuliaFormatter") === nothing && exit(2)'; then
+        if ! "$JULIA" --startup-file=no -e 'using JuliaFormatter; exit(format(ARGS; overwrite=false) ? 0 : 1)' "${jl[@]}"; then
+            echo "pre-commit: unformatted files. Run: julia -e 'using JuliaFormatter; format(\".\")'" >&2
+            fail=1
+        fi
+    else
+        echo "pre-commit: JuliaFormatter not installed in the default environment; format check skipped" >&2
+        echo "            (install: julia -e 'using Pkg; Pkg.add(name=\"JuliaFormatter\", version=\"1\")')" >&2
+    fi
+fi
+
+"$JULIA" --startup-file=no test/architecture.jl || fail=1
+
+if [ "${TOH_HOOK_TESTS:-0}" = 1 ] && [ $fail = 0 ]; then
+    "$JULIA" --project -e 'using Pkg; Pkg.test()' || fail=1
+fi
+exit $fail
