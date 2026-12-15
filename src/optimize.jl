@@ -395,8 +395,17 @@ outer iteration; set `outer_ftol_rel=0` to always use the full `maxeval` budget.
 **Common keywords:** `maxeval` (total evaluations), `ftol_rel`, `xtol_rel`,
 `verbose`, `callback(evaluation, n)` after each new evaluation, `u0` (initial reference
 eigenvector), `mode` (see `MODE_SELECTIONS`; defaults to `:nearest`, `:overlap` under inequalities), `q_bandwidth` (for `objective=:averaged_ldos`).
+
+**Escapes** (`escape=true`): when a run converges or stalls before `maxeval`, the rest of the
+budget goes to escaping the local optimum, see [`ESCAPES`](@ref). The result is the best
+design found; `history` and `evaluations` cover every stage. `escape=false` gives a single run.
 """
-function optimize_cavity(
+function optimize_cavity(c::CavityProblem, p0::AbstractVector; escape::Bool = true, kwargs...)
+    r = _optimize_once(c, p0; kwargs...)
+    escape ? _escape(c, r; kwargs...) : r
+end
+
+function _optimize_once(
     c::CavityProblem,
     p0::AbstractVector;
     objective::Symbol = :resonant_ldos,
@@ -502,6 +511,87 @@ function optimize_cavity(
         ret,
         count[],
     )
+end
+
+"""
+    ESCAPES
+
+Local-optimum escapes that [`optimize_cavity`](@ref) (`escape=true`) runs once a single run
+converges or stalls with budget left. Both start from the best design so far:
+
+- `:rebroaden` — maximize the bandwidth-averaged LDOS (`q_bandwidth = 30`, no frequency
+  constraint) until it converges, then re-run the original problem from there. Relaxing the
+  resonance smooths the landscape: the continuation of [`bandwidth_continuation`](@ref),
+  repeated at every stall instead of once at the start.
+- `:penalty_reset` — re-run the original problem from the best design with a fresh multiplier
+  and penalty. A stalled augmented Lagrangian has its penalty at the cap, where the
+  multiplier update overshoots and steps are tiny.
+
+Selection has no parameters: each escape is tried once, then the one with the larger gain in
+log(objective) per evaluation is used; an escape that fails to improve is dropped, and the
+search ends when both are dropped or the budget is spent.
+
+Measured (2D cavity, ε = 6 + 10⁻⁴i, 3 source placements × 4 random starts, 4500
+evaluations, res 30): over a single run, ~1.8× (source outside the design region), ~2.4×
+(centred), ~22× (off-centre); the centred starts end within 5% of each other. Single escape
+types each lose on some placement (re-broadening gains nothing with the source outside;
+penalty resets reach only a third of re-broadening off-centre); fresh random restarts were
+worse than either everywhere.
+"""
+const ESCAPES = (:rebroaden, :penalty_reset)
+const _ESCAPE_Q_BANDWIDTH = 30
+const _MIN_ESCAPE_EVALS = 50          # not worth starting an escape with less budget left
+
+function _escape(
+    c::CavityProblem,
+    r::CavityResult;
+    maxeval::Integer = 500,
+    constraint::Symbol = :equality,
+    constraint_tol::Real = 1e-5,
+    u0 = nothing,
+    kwargs...,
+)
+    r.return_code in (:FTOL_REACHED, :STALLED) || return r
+    s = _constraint_sign(constraint)
+    infeas(x) = constraint == :none ? 0.0 : constraint == :equality ? abs(x.constraint) : max(s * x.constraint, 0.0)
+    ok(x) = infeas(x) <= _BEST_TOL_FACTOR * constraint_tol
+    better(x, b) = ok(x) && (!ok(b) || x.value > b.value)
+    gain(x, v) = !better(x, best) ? 0.0 : x.value > 0 && v > 0 ? log(x.value / v) : (x.value - v) / abs(v)
+    best, used = r, r.evaluations
+    hv, hw, hc = copy(r.history.value), copy(r.history.ω₀), copy(r.history.constraint)
+    function record!(x)
+        append!(hv, x.history.value)
+        append!(hw, x.history.ω₀)
+        append!(hc, x.history.constraint)
+        used += x.evaluations
+    end
+    once(p, budget; kw...) = _optimize_once(c, p; kwargs..., constraint, constraint_tol, maxeval = budget, kw...)
+    rate = fill(Inf, length(ESCAPES))   # untried escapes go first
+    while maxeval - used >= _MIN_ESCAPE_EVALS
+        k = argmax(rate)
+        rate[k] > 0 || break
+        v0, u_start = best.value, used
+        if ESCAPES[k] == :rebroaden
+            b = once(
+                best.p,
+                (maxeval - used) ÷ 2;
+                objective = :averaged_ldos,
+                q_bandwidth = _ESCAPE_Q_BANDWIDTH,
+                constraint = :none,
+            )
+            record!(b)
+            maxeval - used >= _MIN_ESCAPE_EVALS || break
+            x = once(b.p, maxeval - used)
+        else
+            x = once(best.p, maxeval - used; u0 = best.resonance.u)
+        end
+        record!(x)
+        rate[k] = gain(x, v0) / (used - u_start)
+        better(x, best) && (best = x)
+    end
+    code = maxeval - used < _MIN_ESCAPE_EVALS ? :MAXEVAL_REACHED : best.return_code
+    hist = (value = hv, ω₀ = hw, constraint = hc)
+    CavityResult(best.p, best.ε, best.value, best.resonance, best.Q, best.constraint, hist, code, used)
 end
 
 # Dispatch to the augmented Lagrangian or a direct NLopt solve.
@@ -708,6 +798,13 @@ function _auglag!(
             ret = :FTOL_REACHED
             break
         end
+        # At the penalty cap the multiplier update overshoots (λ flips sign every step) and
+        # the design barely moves: stop instead of burning the budget (measured: 0.1% gain
+        # over 3700 further evaluations).
+        if ex_infeas <= constraint_tol && μ >= max_penalty && max(ftol_rel, outer_ftol_rel) > 0
+            ret = :STALLED
+            break
+        end
     end
     p, ret
 end
@@ -765,6 +862,7 @@ function bandwidth_continuation(
         c,
         p0;
         kwargs...,
+        escape = false,
         objective = :averaged_ldos,
         q_bandwidth,
         constraint = :none,

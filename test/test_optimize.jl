@@ -74,6 +74,21 @@ end
     @test_throws ArgumentError bandwidth_continuation(c, p0; q_bandwidth = Inf)
 end
 
+@testset "escapes use the budget left after convergence" begin
+    single = optimize_cavity(c, p0; maxeval = 600, escape = false)
+    @test single.return_code in (:FTOL_REACHED, :STALLED)
+    @test single.evaluations < 400                                  # converges well inside the budget
+    r = optimize_cavity(c, p0; maxeval = 600)
+    @test r.value >= single.value                                   # the best design is kept
+    @test abs(r.constraint) < 1e-4
+    @test single.evaluations < r.evaluations <= 600
+    @test length(r.history.value) == length(r.history.ω₀) == length(r.history.constraint)
+    @test length(r.history.value) > length(single.history.value)    # history covers every stage
+    # nothing to escape from when the budget runs out first
+    short = optimize_cavity(c, p0; maxeval = 40)
+    @test short.return_code == :MAXEVAL_REACHED && short.evaluations <= 40
+end
+
 @testset "argument validation" begin
     @test_throws ArgumentError optimize_cavity(c, p0; algorithm = :CCSAQ, constraint = :equality)
     @test_throws ArgumentError optimize_cavity(c, p0; algorithm = :LBFGS, constraint = :above)
