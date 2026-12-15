@@ -31,7 +31,16 @@ include("references.jl")
 export Grid, coordinates, cell_volume, center, nearest_index, box_mask, ball_mask, annulus_mask, pml_mask, point_source
 # physics interface
 export AbstractResonanceProblem,
-    ScalarHelmholtz, stiffness, mass, stiffness_vjp, mass_vjp, parameter_length, system_matrix, laplacian, pml_strength
+    ScalarHelmholtz,
+    TEHelmholtz,
+    stiffness,
+    mass,
+    stiffness_vjp,
+    mass_vjp,
+    parameter_length,
+    system_matrix,
+    laplacian,
+    pml_strength
 export SymmetryReduced, system_size, expand_field
 # design parameterization
 export DesignRegion,

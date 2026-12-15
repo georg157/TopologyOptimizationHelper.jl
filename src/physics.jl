@@ -208,3 +208,65 @@ function _reduce_symmetric(p::SymmetryReduced, x)
     xr = (transpose(p.P) * x) ./ p.multiplicity
     norm(p.P * xr - x) <= 1e-12 * norm(x) ? xr : nothing
 end
+
+# --------------------------------------------------------------------------------------
+# Design in the stiffness: TE (H_z) polarization  −∇·(ε⁻¹∇)u − ω² u = b
+
+# Symmetrized PML first difference along one axis: G = S′^{1/2} D S^{1/2} ((n+1) × n), so
+# that −∂ₓ(c ∂ₓ) with face coefficients c is Gᵀ diag(c) G (complex symmetric). Also returns
+# the face ← node averaging matrix (a wall face sees only its one neighbour).
+function _first_difference(g::Grid, axis::Integer, ω_pml::Real)
+    n, h = g.n[axis], g.h[axis]
+    Ltot = g.L[axis] + 2g.dpml
+    o = fill(1 / h, n)
+    D = spdiagm(n + 1, n, -1 => -o, 0 => o)
+    s(ξ) = inv(1 + im * _pml_sigma(ξ, Ltot, g) / ω_pml)
+    x = (1:n) .* h
+    x′ = ((0:n) .+ 0.5) .* h
+    G = spdiagm(sqrt.(s.(x′))) * D * spdiagm(sqrt.(s.(x)))
+    av = spdiagm(n + 1, n, -1 => fill(0.5, n), 0 => fill(0.5, n))
+    av[1, 1] = 1.0
+    av[n + 1, n] = 1.0
+    G, av
+end
+
+function _gradient_and_average(g::Grid{1}, ω_pml)
+    G, av = _first_difference(g, 1, ω_pml)
+    G, sparse(av)
+end
+function _gradient_and_average(g::Grid{2}, ω_pml)
+    nx, ny = g.n
+    Gx, ax = _first_difference(g, 1, ω_pml)
+    Gy, ay = _first_difference(g, 2, ω_pml)
+    Ix, Iy = sparse(I, nx, nx), sparse(I, ny, ny)
+    [kron(Iy, Gx); kron(Gy, Ix)], [kron(Iy, ax); kron(ay, Ix)]
+end
+
+"""
+    TEHelmholtz(grid; ω_pml)
+
+In-plane-electric (TE, H_z) polarization in 2D, or the H field of a layered stack in 1D:
+`−∇·(ε⁻¹∇)u − ω²u = b` (c = 1). The design enters the stiffness: on each cell face the
+coefficient is the mean of `1/ε` over its two nodes (the effective medium for a field
+normal to an interface), so `K(ε) = Gᵀ diag(c(ε)) G` with the symmetrized PML difference
+`G`, and `M = I`. Both are complex symmetric. A point source is a magnetic dipole: its LDOS
+is the magnetic LDOS.
+"""
+struct TEHelmholtz{N} <: AbstractResonanceProblem
+    grid::Grid{N}
+    ω_pml::Float64
+    G::SparseMatrixCSC{ComplexF64, Int}       # faces × nodes
+    average::SparseMatrixCSC{Float64, Int}    # faces × nodes
+end
+
+TEHelmholtz(g::Grid; ω_pml::Real) = TEHelmholtz(g, Float64(ω_pml), _gradient_and_average(g, ω_pml)...)
+
+parameter_length(p::TEHelmholtz) = length(p.grid)
+_face_coefficient(p::TEHelmholtz, ε) = p.average * (1 ./ vec(ε))
+stiffness(p::TEHelmholtz, ε) = transpose(p.G) * spdiagm(0 => _face_coefficient(p, ε)) * p.G
+mass(p::TEHelmholtz, ε) = sparse(ComplexF64(1) * I, length(p.grid), length(p.grid))
+mass_matrix_is_diagonal(::TEHelmholtz) = true
+mass_diagonal(p::TEHelmholtz, ε) = ones(ComplexF64, length(p.grid))
+mass_vjp(p::TEHelmholtz, ε, a, c) = zeros(ComplexF64, length(ε))
+# aᵀKc = Σ_f c_f (Ga)_f (Gc)_f,  ∂c_f/∂ε_k = −average[f,k] / ε_k²
+stiffness_vjp(p::TEHelmholtz, ε, a, c) = -(transpose(p.average) * ((p.G * a) .* (p.G * c))) ./ vec(ε) .^ 2
