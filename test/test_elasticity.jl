@@ -7,6 +7,10 @@
     P = Elasticity2D(g; ω_pml = ωm, modulus = (e -> e^3, e -> 3e^2), density = (e -> e, e -> one(e)))
     N, n = parameter_length(P), system_size(P)
     @test n == 2N
+    # the system matrix keeps one sparsity pattern for every design: a uniform material makes
+    # neighbouring element contributions cancel exactly, and those zeros must stay stored
+    A1, A2 = system_matrix(P, ones(N), ωm), system_matrix(P, 0.2 .+ 0.8rand(MersenneTwister(1), N), ωm)
+    @test A1.colptr == A2.colptr && A1.rowval == A2.rowval
     ε = ComplexF64.(0.2 .+ 0.8rand(rng, N)) .+ 0.01im
     K, M = stiffness(P, ε), mass(P, ε)
     @test norm(K - transpose(K)) <= 1e-12 * norm(K)
