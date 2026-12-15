@@ -328,6 +328,7 @@ mutable struct ShiftedSolver{P <: AbstractResonanceProblem, FT}
     backward_tol::Float64
     max_refinements::Int
     stats::Dict{Symbol, Int}
+    mode::Any       # nothing, or (λ₀, u, uᵀMu) of a resonance near σ: deflated preconditioner
 end
 
 function ShiftedSolver(
@@ -348,6 +349,7 @@ function ShiftedSolver(
         Float64(backward_tol),
         Int(max_refinements),
         Dict(:direct => 0, :gmres => 0, :refactor => 0),
+        nothing,
     )
 end
 
@@ -356,6 +358,16 @@ _normest1(A::SparseMatrixCSC) = maximum(sum(abs, view(A.nzval, nzrange(A, j))) f
 function _backward_error(A, x, r, nA)
     res = norm(A * x - r, 1)
     res / (nA * norm(x, 1) + norm(r, 1))
+end
+
+# A(σ)⁻¹, plus, with a known resonance (λ₀ = ω₀², u) near σ, the change of its pole term
+# u uᵀ/((λ₀ − z²) uᵀMu) from σ to ω: the near-singular direction of A(ω) at high Q is then
+# exact and the refinement converges in a few solves (one solve per application, as before).
+function _preconditioner(S::ShiftedSolver, ω)
+    S.mode === nothing && return r -> S.F \ r
+    λ₀, u, uMu = S.mode
+    γ = (1 / (λ₀ - ω^2) - 1 / (λ₀ - S.σ^2)) / uMu
+    r -> (S.F \ r) .+ (γ * (transpose(u) * r)) .* u
 end
 
 """
@@ -368,14 +380,16 @@ function solve(S::ShiftedSolver, ω::Number, r::AbstractVector)
     end
     A = system_matrix(S.prob, S.ε, ω)
     nA = _normest1(A)
-    x = S.F \ r
+    pc = _preconditioner(S, ω)
+    x = pc(r)
     for _ in 1:(S.max_refinements)
         _backward_error(A, x, r, nA) <= S.backward_tol && (S.stats[:gmres] += 1; return x)
         res = r - A * x
-        rhs = S.F \ res
+        rhs = pc(res)
+        # each correction only needs a few digits: the outer loop re-checks the backward error.
         # KrylovKit's `tol` is absolute: make it relative to this correction's rhs
-        gm = GMRES(; krylovdim = 30, maxiter = 2, tol = 1e-14 * norm(rhs), verbosity = 0)
-        d, _ = linsolve(z -> S.F \ (A * z), rhs, zero(res), gm)
+        gm = GMRES(; krylovdim = 30, maxiter = 2, tol = 1e-4 * norm(rhs), verbosity = 0)
+        d, _ = linsolve(z -> pc(A * z), rhs, zero(res), gm)
         x .+= d
     end
     _backward_error(A, x, r, nA) <= S.backward_tol && (S.stats[:gmres] += 1; return x)
