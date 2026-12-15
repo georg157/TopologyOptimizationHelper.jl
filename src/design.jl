@@ -13,7 +13,7 @@ abstract type AbstractProjection end
 Identity projection: ρ̂ = ρ̃.
 """
 struct NoProjection <: AbstractProjection end
-_project(::NoProjection, x̃, gx, gy) = x̃
+_project(::NoProjection, x̃, h2) = x̃
 
 """
     TanhProjection(β, η=0.5)
@@ -27,7 +27,7 @@ struct TanhProjection <: AbstractProjection
     η::Float64
 end
 TanhProjection(β; η = 0.5) = TanhProjection(β, η)
-_project(P::TanhProjection, x̃, gx, gy) = threshold(x̃, P.β, P.η)
+_project(P::TanhProjection, x̃, h2) = threshold(x̃, P.β, P.η)
 
 """
     threshold(x, β, η)
@@ -54,10 +54,10 @@ struct SubpixelProjection <: AbstractProjection
 end
 SubpixelProjection(β; η = 0.5, radius_factor = 0.55) = SubpixelProjection(β, η, radius_factor)
 
-# Per-pixel smoothed projection. `R` (the pixel radius) is folded in at construction of
-# the design region; here it is passed through the struct via a closure.
-function _subpixel(x̃, gx, gy, β, η, R)
-    helper = gx^2 + gy^2
+# Per-pixel smoothed projection. `h2 = |∇ρ̃|²` (any dimension). `R` (the pixel radius) is
+# folded in at construction of the design region; here it is passed through a closure.
+function _subpixel(x̃, h2, β, η, R)
+    helper = h2
     nonzero = helper > 0
     gnorm = sqrt(nonzero ? helper : one(helper))
     d = (η - x̃) / gnorm
@@ -103,8 +103,7 @@ struct DesignRegion{N, P <: AbstractProjection}
     ε_max::ComplexF64
     W::SparseMatrixCSC{Float64, Int}
     projection::P
-    Gx::SparseMatrixCSC{Float64, Int}
-    Gy::SparseMatrixCSC{Float64, Int}
+    G::Vector{SparseMatrixCSC{Float64, Int}}     # spatial-gradient operators, one per axis (subpixel only)
     pixel_radius::Float64
     S::SparseMatrixCSC{Float64, Int}
     symmetry::Tuple{Vararg{Symbol}}
@@ -137,7 +136,7 @@ function DesignRegion(
     symmetry = symmetry isa Symbol ? (symmetry,) : Tuple(Symbol.(symmetry))
     S = symmetry_map(g, mask, symmetry)
     W = filter_radius > 0 ? conic_filter_matrix(g, mask, filter_radius) : sparse(1.0I, length(idx), length(idx))
-    Gx, Gy = uses_spatial_gradient(projection) ? gradient_matrices(g, mask) : (spzeros(0, 0), spzeros(0, 0))
+    G = uses_spatial_gradient(projection) ? collect(gradient_matrices(g, mask)) : SparseMatrixCSC{Float64, Int}[]
     R = projection isa SubpixelProjection ? projection.radius_factor * minimum(g.h) : 0.0
     DesignRegion{N, typeof(projection)}(
         g,
@@ -148,8 +147,7 @@ function DesignRegion(
         ComplexF64(ε_max),
         W,
         projection,
-        Gx,
-        Gy,
+        G,
         R,
         S,
         symmetry,
@@ -170,7 +168,7 @@ Base.length(d::DesignRegion) = size(d.S, 2)
 Copy of `design` with a different projection (e.g. for β-continuation). The filter is reused.
 """
 function with_projection(d::DesignRegion{N}, P::AbstractProjection) where {N}
-    Gx, Gy = uses_spatial_gradient(P) && size(d.Gx, 1) == 0 ? gradient_matrices(d.grid, d.mask) : (d.Gx, d.Gy)
+    G = uses_spatial_gradient(P) && isempty(d.G) ? collect(gradient_matrices(d.grid, d.mask)) : d.G
     R = P isa SubpixelProjection ? P.radius_factor * minimum(d.grid.h) : 0.0
     DesignRegion{N, typeof(P)}(
         d.grid,
@@ -181,8 +179,7 @@ function with_projection(d::DesignRegion{N}, P::AbstractProjection) where {N}
         d.ε_max,
         d.W,
         P,
-        Gx,
-        Gy,
+        G,
         R,
         d.S,
         d.symmetry,
@@ -299,11 +296,11 @@ function conic_filter_matrix(g::Grid{N}, mask::AbstractArray{Bool}, radius::Real
 end
 
 """
-    gradient_matrices(grid, mask) -> (Gx, Gy)
+    gradient_matrices(grid, mask) -> (G₁, …, G_N)
 
 Finite-difference spatial-gradient operators on the design nodes: central differences
 where both neighbors are in the mask, one-sided otherwise, zero for isolated nodes.
-`Gy` is empty in 1D.
+One operator per axis (`(Gx,)` in 1D, `(Gx, Gy)` in 2D, `(Gx, Gy, Gz)` in 3D).
 """
 function gradient_matrices(g::Grid{N}, mask::AbstractArray{Bool}) where {N}
     cart = CartesianIndices(size(g))
@@ -336,17 +333,17 @@ function gradient_matrices(g::Grid{N}, mask::AbstractArray{Bool}) where {N}
         end
         sparse(rows, cols, vals, n, n)
     end
-    Gx = build(1)
-    Gy = N >= 2 ? build(2) : spzeros(n, n)
-    Gx, Gy
+    ntuple(build, N)
 end
 
 # --------------------------------------------------------------------------------------
 # forward / backward
 
 _pixel_fun(d::DesignRegion{N, SubpixelProjection}) where {N} =
-    (x, gx, gy) -> _subpixel(x, gx, gy, d.projection.β, d.projection.η, d.pixel_radius)
-_pixel_fun(d::DesignRegion) = (x, gx, gy) -> _project(d.projection, x, gx, gy)
+    (x, h2) -> _subpixel(x, h2, d.projection.β, d.projection.η, d.pixel_radius)
+_pixel_fun(d::DesignRegion) = (x, h2) -> _project(d.projection, x, h2)
+
+_gradient_norm2(d::DesignRegion, x̃) = sum(abs2.(G * x̃) for G in d.G)
 
 """
     filtered_density(design, p) -> ρ̃
@@ -359,10 +356,9 @@ function projected_density(d::DesignRegion, p)
     d.projection isa NoProjection && return x̃
     f = _pixel_fun(d)
     if uses_spatial_gradient(d.projection)
-        gx, gy = d.Gx * x̃, d.Gy * x̃
-        return f.(x̃, gx, gy)
+        return f.(x̃, _gradient_norm2(d, x̃))
     end
-    f.(x̃, 0.0, 0.0)
+    f.(x̃, 0.0)
 end
 
 """
@@ -391,11 +387,12 @@ function design_vjp(d::DesignRegion, p, gε)
         x̃ = filtered_density(d, p)
         f = _pixel_fun(d)
         if uses_spatial_gradient(d.projection)
-            gx, gy = d.Gx * x̃, d.Gy * x̃
-            J = [ForwardDiff.gradient(v -> f(v[1], v[2], v[3]), SVector(x̃[i], gx[i], gy[i])) for i in eachindex(x̃)]
-            getindex.(J, 1) .* gρ̂ .+ d.Gx' * (getindex.(J, 2) .* gρ̂) .+ d.Gy' * (getindex.(J, 3) .* gρ̂)
+            h2 = _gradient_norm2(d, x̃)
+            J = [ForwardDiff.gradient(v -> f(v[1], v[2]), SVector(x̃[i], h2[i])) for i in eachindex(x̃)]
+            w = 2 .* getindex.(J, 2) .* gρ̂            # ∂ρ̂/∂|∇ρ̃|² · 2∇ρ̃ per axis
+            getindex.(J, 1) .* gρ̂ .+ sum(G' * (w .* (G * x̃)) for G in d.G)
         else
-            ForwardDiff.derivative.(x -> f(x, 0.0, 0.0), x̃) .* gρ̂
+            ForwardDiff.derivative.(x -> f(x, 0.0), x̃) .* gρ̂
         end
     end
     d.S' * (d.W' * gx̃)
