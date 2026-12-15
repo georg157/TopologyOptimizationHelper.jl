@@ -28,8 +28,21 @@ abstract type AbstractResonanceProblem end
 
 """
     system_matrix(prob, ε, ω) = K(ε) - ω² M(ε)
+
+The sparsity pattern is that of `K` for every design: a diagonal mass is subtracted in place,
+so entries that happen to cancel (e.g. in a uniform material) stay stored and a reused
+symbolic factorization remains valid.
 """
-system_matrix(prob::AbstractResonanceProblem, ε, ω) = stiffness(prob, ε) - ω^2 * mass(prob, ε)
+function system_matrix(prob::AbstractResonanceProblem, ε, ω)
+    K = stiffness(prob, ε)
+    mass_matrix_is_diagonal(prob) || return K - ω^2 * mass(prob, ε)
+    A = SparseMatrixCSC{ComplexF64, Int}(K)
+    m = mass_diagonal(prob, ε)
+    @inbounds for (j, k) in enumerate(_diagonal_positions(A))
+        A.nzval[k] -= ω^2 * m[j]
+    end
+    A
+end
 
 # --------------------------------------------------------------------------------------
 # PML
