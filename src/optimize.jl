@@ -397,7 +397,9 @@ outer iteration; set `outer_ftol_rel=0` to always use the full `maxeval` budget.
 eigenvector), `mode` (see `MODE_SELECTIONS`; defaults to `:nearest`, `:overlap` under inequalities), `q_bandwidth` (for `objective=:averaged_ldos`).
 
 **Escapes** (`escape=true`): when a run converges or stalls before `maxeval`, the rest of the
-budget goes to escaping the local optimum, see [`ESCAPES`](@ref). The result is the best
+budget goes to escaping the local optimum by **re-broadening**: from the best design, maximize
+the bandwidth-averaged LDOS (`q_bandwidth = 30`, no frequency constraint) until it converges,
+then re-run the original problem from there; repeat while it improves. The result is the best
 design found; `history` and `evaluations` cover every stage. `escape=false` gives a single run.
 """
 function optimize_cavity(c::CavityProblem, p0::AbstractVector; escape::Bool = true, kwargs...)
@@ -460,10 +462,14 @@ function _optimize_once(
     s = _constraint_sign(constraint)
     infeas(e) = constraint == :none ? 0.0 : constraint == :equality ? abs(e.constraint) : max(s * e.constraint, 0.0)
     best = Ref{Union{Nothing, Evaluation}}(nothing)     # fallback if precision runs out
+    best_feasible = Ref{Union{Nothing, Evaluation}}(nothing)
     function observe(e)
         count[] += 1
         b = best[]
         best[] = b === nothing ? e : _better(b, e, infeas, _BEST_TOL_FACTOR * constraint_tol)
+        if infeas(e) <= constraint_tol && (best_feasible[] === nothing || e.objective > best_feasible[].objective)
+            best_feasible[] = e
+        end
         verbose && @info "eval $(count[])" value = e.value ω₀ = (e.resonance === nothing ? missing : e.resonance.ω) c =
             e.constraint
         callback === nothing || callback(e, count[])
@@ -498,6 +504,11 @@ function _optimize_once(
     end
 
     final = evaluate!(ev, p)
+    # out of budget mid-step: return the best feasible iterate rather than an infeasible one
+    if ret == :MAXEVAL_REACHED && infeas(final) > constraint_tol && best_feasible[] !== nothing
+        p = copy(best_feasible[].p)
+        final = evaluate!(ev, p)
+    end
     res = something(final.resonance, resonance(c.physics, final.ε, c.ω; x0 = c.source))
     hist = (value = ev.history_value, ω₀ = ev.history_ω, constraint = ev.history_constraint)
     CavityResult(
@@ -513,32 +524,18 @@ function _optimize_once(
     )
 end
 
-"""
-    ESCAPES
-
-Local-optimum escapes that [`optimize_cavity`](@ref) (`escape=true`) runs once a single run
-converges or stalls with budget left. Both start from the best design so far:
-
-- `:rebroaden` — maximize the bandwidth-averaged LDOS (`q_bandwidth = 30`, no frequency
-  constraint) until it converges, then re-run the original problem from there. Relaxing the
-  resonance smooths the landscape: the continuation of [`bandwidth_continuation`](@ref),
-  repeated at every stall instead of once at the start.
-- `:penalty_reset` — re-run the original problem from the best design with a fresh multiplier
-  and penalty. A stalled augmented Lagrangian has its penalty at the cap, where the
-  multiplier update overshoots and steps are tiny.
-
-Selection has no parameters: each escape is tried once, then the one with the larger gain in
-log(objective) per evaluation is used; an escape that fails to improve is dropped, and the
-search ends when both are dropped or the budget is spent.
-
-Measured (2D cavity, ε = 6 + 10⁻⁴i, 3 source placements × 4 random starts, 4500
-evaluations, res 30): over a single run, ~1.8× (source outside the design region), ~2.4×
-(centred), ~22× (off-centre); the centred starts end within 5% of each other. Single escape
-types each lose on some placement (re-broadening gains nothing with the source outside;
-penalty resets reach only a third of re-broadening off-centre); fresh random restarts were
-worse than either everywhere.
-"""
-const ESCAPES = (:rebroaden, :penalty_reset)
+# Escape by re-broadening (optimize_cavity, escape = true).
+# When a run converges or stalls before `maxeval`, [`optimize_cavity`](@ref) spends the rest of
+# the budget escaping the local optimum by **re-broadening**: from the best design so far,
+# maximize the bandwidth-averaged LDOS (`q_bandwidth = 30`, no frequency constraint) until it
+# converges, then re-run the original problem from there; repeat while it improves. Relaxing
+# the resonance smooths the landscape (no eigensolve, no mode to track, no constraint): the
+# continuation of [`bandwidth_continuation`](@ref), repeated at every stall, in the spirit of
+# relaxation/continuation methods for resonant topology optimization.
+#
+# Measured (2D cavity, ε = 6 + 10⁻⁴i, 3 source placements × 4 random starts, 4500
+# evaluations, res 30): see `src/README.md`. Fresh random restarts and perturbations were worse
+# than re-broadening everywhere.
 const _ESCAPE_Q_BANDWIDTH = 30
 const _MIN_ESCAPE_EVALS = 50          # not worth starting an escape with less budget left
 
@@ -556,7 +553,6 @@ function _escape(
     infeas(x) = constraint == :none ? 0.0 : constraint == :equality ? abs(x.constraint) : max(s * x.constraint, 0.0)
     ok(x) = infeas(x) <= _BEST_TOL_FACTOR * constraint_tol
     better(x, b) = ok(x) && (!ok(b) || x.value > b.value)
-    gain(x, v) = !better(x, best) ? 0.0 : x.value > 0 && v > 0 ? log(x.value / v) : (x.value - v) / abs(v)
     best, used = r, r.evaluations
     hv, hw, hc = copy(r.history.value), copy(r.history.ω₀), copy(r.history.constraint)
     function record!(x)
@@ -566,28 +562,20 @@ function _escape(
         used += x.evaluations
     end
     once(p, budget; kw...) = _optimize_once(c, p; kwargs..., constraint, constraint_tol, maxeval = budget, kw...)
-    rate = fill(Inf, length(ESCAPES))   # untried escapes go first
     while maxeval - used >= _MIN_ESCAPE_EVALS
-        k = argmax(rate)
-        rate[k] > 0 || break
-        v0, u_start = best.value, used
-        if ESCAPES[k] == :rebroaden
-            b = once(
-                best.p,
-                (maxeval - used) ÷ 2;
-                objective = :averaged_ldos,
-                q_bandwidth = _ESCAPE_Q_BANDWIDTH,
-                constraint = :none,
-            )
-            record!(b)
-            maxeval - used >= _MIN_ESCAPE_EVALS || break
-            x = once(b.p, maxeval - used)
-        else
-            x = once(best.p, maxeval - used; u0 = best.resonance.u)
-        end
+        b = once(
+            best.p,
+            (maxeval - used) ÷ 2;
+            objective = :averaged_ldos,
+            q_bandwidth = _ESCAPE_Q_BANDWIDTH,
+            constraint = :none,
+        )
+        record!(b)
+        maxeval - used >= _MIN_ESCAPE_EVALS || break
+        x = once(b.p, maxeval - used)
         record!(x)
-        rate[k] = gain(x, v0) / (used - u_start)
-        better(x, best) && (best = x)
+        better(x, best) || break
+        best = x
     end
     code = maxeval - used < _MIN_ESCAPE_EVALS ? :MAXEVAL_REACHED : best.return_code
     hist = (value = hv, ω₀ = hw, constraint = hc)
@@ -750,6 +738,7 @@ function _auglag!(
     end
     ret = :MAXEVAL_REACHED
     f_prev = e.objective
+    prev_c = e.constraint
     while used < maxeval
         λk, μk = λ, μ
         function Φ(x, grad)
@@ -783,14 +772,23 @@ function _auglag!(
         e.resonance === nothing || set_reference!(ev, e.resonance)
         e = evaluate!(ev, p)
         ex_infeas = infeas(e)
+        flipped = eq && sign(e.constraint) != sign(prev_c) && prev_c != 0
         if eq
             λ += μ * e.constraint
         elseif constraint != :none
             λ = max(0.0, λ + μ * s * e.constraint)
         end
+        # Adaptive penalty: grow it while the infeasibility does not drop 4×; lower it when
+        # the run is feasible and the constraint changes sign, i.e. the multiplier update
+        # overshoots. A monotone penalty ends at the cap with λ flip-flopping and the design
+        # frozen (measured: 2–5× lower LDOS on three 2D placements; bounding λ, as ALGENCAN
+        # does, made no difference).
         if ex_infeas > 0.25 * prev_infeas && ex_infeas > constraint_tol
             μ = min(μ * penalty_growth, max_penalty)
+        elseif flipped && ex_infeas <= constraint_tol
+            μ = max(μ / penalty_growth, Float64(penalty))
         end
+        prev_c = e.constraint
         verbose && @info "AL outer step" evaluations = used value = e.value c = e.constraint λ μ
         converged_f = abs(e.objective - f_prev) <= max(ftol_rel, outer_ftol_rel) * abs(e.objective)
         prev_infeas, f_prev = ex_infeas, e.objective
