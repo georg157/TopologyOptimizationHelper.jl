@@ -63,3 +63,13 @@ end
         @test check_gradient(fc, e.constraint_gradient, p0; rng, h = 1e-6, rtol = 1e-4)
     end
 end
+
+@testset "3D scalar Helmholtz: exact free-space LDOS" begin
+    # unit nodal source ≈ a point source of strength h³: LDOS → h³ Im G(0) = h³ k/4π
+    g = Grid((1.5, 1.5, 1.5); resolution = 8, dpml = 0.75)
+    P = ScalarHelmholtz(g; ω_pml = ω)
+    K = stiffness(P, nothing)
+    @test norm(K - transpose(K)) <= 1e-12 * norm(K)
+    L = ldos(P, ones(ComplexF64, length(g)), ω, point_source(g, center(g)))
+    @test L ≈ prod(g.h) * ω / 4π rtol = 0.1
+end

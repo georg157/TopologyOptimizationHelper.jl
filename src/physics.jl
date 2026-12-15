@@ -70,11 +70,15 @@ end
 Discrete −∇² with PMLs on all sides (complex symmetric), acting on `vec` of an array of
 `size(grid)` (x fastest).
 """
-laplacian(g::Grid{1}, ω_pml::Real) = second_derivative(g, 1, ω_pml)
-function laplacian(g::Grid{2}, ω_pml::Real)
-    nx, ny = g.n
-    kron(sparse(I, ny, ny), second_derivative(g, 1, ω_pml)) + kron(second_derivative(g, 2, ω_pml), sparse(I, nx, nx))
+# Σ_axes I ⊗ … ⊗ D_axis ⊗ … ⊗ I with x fastest (the last Kronecker factor), any dimension
+function _axis_sum(g::Grid{N}, op) where {N}
+    Is = [sparse(1.0I, n, n) for n in g.n]
+    sum(1:N) do axis
+        factors = [a == axis ? op(axis) : Is[a] for a in N:-1:1]
+        reduce(kron, factors)
+    end
 end
+laplacian(g::Grid, ω_pml::Real) = _axis_sum(g, axis -> second_derivative(g, axis, ω_pml))
 
 # --------------------------------------------------------------------------------------
 # Scalar Helmholtz:  −∇²u − ω² ε u = b   (out-of-plane E_z / TM in 2D; any 1D slab)
@@ -230,16 +234,15 @@ function _first_difference(g::Grid, axis::Integer, ω_pml::Real)
     G, av
 end
 
-function _gradient_and_average(g::Grid{1}, ω_pml)
-    G, av = _first_difference(g, 1, ω_pml)
-    G, sparse(av)
-end
-function _gradient_and_average(g::Grid{2}, ω_pml)
-    nx, ny = g.n
-    Gx, ax = _first_difference(g, 1, ω_pml)
-    Gy, ay = _first_difference(g, 2, ω_pml)
-    Ix, Iy = sparse(I, nx, nx), sparse(I, ny, ny)
-    [kron(Iy, Gx); kron(Gy, Ix)], [kron(Iy, ax); kron(ay, Ix)]
+function _gradient_and_average(g::Grid{N}, ω_pml) where {N}
+    # stack the per-axis differences (faces of each axis) with x fastest in every block
+    blocks = map(1:N) do axis
+        G1, a1 = _first_difference(g, axis, ω_pml)
+        Is = [sparse(1.0I, n, n) for n in g.n]
+        reduce(kron, [a == axis ? G1 : Is[a] for a in N:-1:1]),
+        reduce(kron, [a == axis ? sparse(a1) : Is[a] for a in N:-1:1])
+    end
+    reduce(vcat, first.(blocks)), reduce(vcat, last.(blocks))
 end
 
 """
