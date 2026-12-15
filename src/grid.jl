@@ -120,8 +120,9 @@ function pml_mask(g::Grid{N}) where {N}
     .!_outer_and(inner)
 end
 
-_outer_and(v::Tuple{AbstractVector}) = BitArray(v[1])
-_outer_and(v::Tuple{AbstractVector, AbstractVector}) = BitArray(v[1] .& v[2]')
+# Outer product under `&` of one Bool vector per axis (x fastest), in any dimension.
+_outer_and(v::NTuple{N, AbstractVector}) where {N} =
+    BitArray([all(v[d][I[d]] for d in 1:N) for I in CartesianIndices(length.(v))])
 
 """
     point_source(grid, point; amplitude=1) -> Vector

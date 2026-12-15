@@ -78,6 +78,21 @@ end
             )
         end
     end
+    # 3D subpixel: the interface normal has a z component
+    g3 = Grid((0.8, 0.8, 0.8); resolution = 8)
+    d3 = DesignRegion(g3, box_mask(g3, (0.6, 0.6, 0.6)); filter_radius = 0.2, projection = SubpixelProjection(8.0))
+    @test length(d3.G) == 3
+    rng3 = MersenneTwister(3)       # own stream: leaves the shared one (and later tests) untouched
+    p3 = 0.2 .+ 0.6rand(rng3, length(d3))
+    c3 = randn(rng3, ComplexF64, length(g3))
+    @test check_gradient(
+        p -> real(sum(c3 .* permittivity(d3, p))),
+        design_vjp(d3, p3, c3),
+        p3;
+        rng = rng3,
+        h = 1e-7,
+        rtol = 1e-4,
+    )
     # 1D subpixel (no y-gradient)
     g1 = Grid(3.0; resolution = 20)
     d1 = DesignRegion(g1, box_mask(g1, 2.0); filter_radius = 0.1, projection = SubpixelProjection(10.0))
