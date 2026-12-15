@@ -33,6 +33,8 @@ export Grid, coordinates, cell_volume, center, nearest_index, box_mask, ball_mas
 export AbstractResonanceProblem,
     ScalarHelmholtz,
     TEHelmholtz,
+    ScalarWave,
+    AcousticHelmholtz,
     stiffness,
     mass,
     stiffness_vjp,

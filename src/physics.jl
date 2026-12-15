@@ -243,30 +243,60 @@ function _gradient_and_average(g::Grid{2}, ω_pml)
 end
 
 """
-    TEHelmholtz(grid; ω_pml)
+    ScalarWave(grid; ω_pml, coefficient, mass)
 
-In-plane-electric (TE, H_z) polarization in 2D, or the H field of a layered stack in 1D:
-`−∇·(ε⁻¹∇)u − ω²u = b` (c = 1). The design enters the stiffness: on each cell face the
-coefficient is the mean of `1/ε` over its two nodes (the effective medium for a field
-normal to an interface), so `K(ε) = Gᵀ diag(c(ε)) G` with the symmetrized PML difference
-`G`, and `M = I`. Both are complex symmetric. A point source is a magnetic dipole: its LDOS
-is the magnetic LDOS.
+Scalar wave equation with the material field `ε` in both terms:
+`−∇·(c(ε)∇)u − ω² m(ε) u = b`. `coefficient` and `mass` are `(f, f′)` pairs of functions of
+one (complex) node value; `c` is averaged over the two nodes of each cell face. Then
+`K(ε) = Gᵀ diag(c̄(ε)) G` with the symmetrized PML difference `G`, and `M = diag(m(ε))`, both
+complex symmetric. Special cases: [`TEHelmholtz`](@ref) (c = 1/ε, m = 1) and
+[`AcousticHelmholtz`](@ref) (c = 1/ρ, m = 1/κ); `c = 1, m = ε` is the same operator as
+[`ScalarHelmholtz`](@ref).
 """
-struct TEHelmholtz{N} <: AbstractResonanceProblem
+struct ScalarWave{N, C, M} <: AbstractResonanceProblem
     grid::Grid{N}
     ω_pml::Float64
     G::SparseMatrixCSC{ComplexF64, Int}       # faces × nodes
     average::SparseMatrixCSC{Float64, Int}    # faces × nodes
+    coefficient::C
+    massfun::M
 end
 
-TEHelmholtz(g::Grid; ω_pml::Real) = TEHelmholtz(g, Float64(ω_pml), _gradient_and_average(g, ω_pml)...)
+ScalarWave(g::Grid; ω_pml::Real, coefficient, mass) =
+    ScalarWave(g, Float64(ω_pml), _gradient_and_average(g, ω_pml)..., coefficient, mass)
 
-parameter_length(p::TEHelmholtz) = length(p.grid)
-_face_coefficient(p::TEHelmholtz, ε) = p.average * (1 ./ vec(ε))
-stiffness(p::TEHelmholtz, ε) = transpose(p.G) * spdiagm(0 => _face_coefficient(p, ε)) * p.G
-mass(p::TEHelmholtz, ε) = sparse(ComplexF64(1) * I, length(p.grid), length(p.grid))
-mass_matrix_is_diagonal(::TEHelmholtz) = true
-mass_diagonal(p::TEHelmholtz, ε) = ones(ComplexF64, length(p.grid))
-mass_vjp(p::TEHelmholtz, ε, a, c) = zeros(ComplexF64, length(ε))
-# aᵀKc = Σ_f c_f (Ga)_f (Gc)_f,  ∂c_f/∂ε_k = −average[f,k] / ε_k²
-stiffness_vjp(p::TEHelmholtz, ε, a, c) = -(transpose(p.average) * ((p.G * a) .* (p.G * c))) ./ vec(ε) .^ 2
+parameter_length(p::ScalarWave) = length(p.grid)
+_face_coefficient(p::ScalarWave, ε) = p.average * p.coefficient[1].(vec(ε))
+stiffness(p::ScalarWave, ε) = transpose(p.G) * spdiagm(0 => _face_coefficient(p, ε)) * p.G
+mass(p::ScalarWave, ε) = spdiagm(0 => mass_diagonal(p, ε))
+mass_matrix_is_diagonal(::ScalarWave) = true
+mass_diagonal(p::ScalarWave, ε) = ComplexF64.(p.massfun[1].(vec(ε)))
+mass_vjp(p::ScalarWave, ε, a, c) = a .* c .* p.massfun[2].(vec(ε))
+# aᵀKc = Σ_f c̄_f (Ga)_f (Gc)_f,  ∂c̄_f/∂ε_k = average[f,k] c′(ε_k)
+stiffness_vjp(p::ScalarWave, ε, a, c) = (transpose(p.average) * ((p.G * a) .* (p.G * c))) .* p.coefficient[2].(vec(ε))
+
+"""
+    TEHelmholtz(grid; ω_pml)
+
+In-plane-electric (TE, H_z) polarization in 2D, or the H field of a layered stack in 1D:
+`−∇·(ε⁻¹∇)u − ω²u = b` (c = 1), a [`ScalarWave`](@ref). The design enters the stiffness: on
+each cell face the coefficient is the mean of `1/ε` over its two nodes (the effective medium
+for a field normal to an interface). A point source is a magnetic dipole: its LDOS is the
+magnetic LDOS.
+"""
+TEHelmholtz(g::Grid; ω_pml::Real) =
+    ScalarWave(g; ω_pml, coefficient = (e -> inv(e), e -> -inv(e)^2), mass = (e -> one(e), e -> zero(e)))
+
+"""
+    AcousticHelmholtz(grid; ω_pml, ρ_solid, κ_solid)
+
+Pressure acoustics `−∇·(ρ⁻¹∇)p − ω²κ⁻¹p = b` in units where air has ρ = κ = 1 (so the speed
+of sound is 1 and ω = 2π/λ), a [`ScalarWave`](@ref). The material field `ε` is the relative
+compressibility `κ⁻¹`: air is 1 and the solid is `1/κ_solid`, so a [`DesignRegion`](@ref)
+with `ε_max = 1/κ_solid` interpolates between them, and `ρ⁻¹` follows the same linear
+interpolation from 1 to `1/ρ_solid`. A point source is a monopole (volume velocity).
+"""
+function AcousticHelmholtz(g::Grid; ω_pml::Real, ρ_solid::Real, κ_solid::Real)
+    s = (1 / ρ_solid - 1) / (1 / κ_solid - 1)           # dρ⁻¹/dκ⁻¹ along the interpolation
+    ScalarWave(g; ω_pml, coefficient = (e -> 1 + s * (e - 1), e -> s * one(e)), mass = (e -> e, e -> one(e)))
+end
