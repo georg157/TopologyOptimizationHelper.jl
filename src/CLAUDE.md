@@ -35,15 +35,20 @@
   is still correct, only loose. Never return a value from an infeasible κ (H not negative
   definite). The linear term is `conj(-im*ω̃^2) .* conj.(w)`: the sign was once wrong and the
   "bound" then fell below optimized designs, so `test/test_bounds.jl` checks it against designs.
-- No schedules: continuation stages end on convergence, and budget splits follow fixed rules
-  (a stage takes at most half of what is left). Don't add knobs for stage counts, windows per
-  stage or penalties. The least-squares initial multiplier in `_auglag!` replaces a stiff
-  initial penalty.
+- No schedules: stages end on conditions (ω inside a linewidth, the half-stage stall rule
+  `_stall_rule`, convergence), never on counts; `bandwidth_continuation` gives its broad stage
+  at most half the budget. Don't add knobs for stage counts, windows per stage or penalties.
+  The least-squares initial multiplier in `_auglag!` replaces a stiff initial penalty.
 - `SymmetryReduced` (physics.jl): `ε` keeps its full-grid length (`parameter_length`), while
   fields, sources and systems have `system_size`. Use `system_size` for anything that sizes a
   field vector. `CavityProblem` stores the source reduced, and `CavityResult.resonance.u` is
   expanded back to the full grid. A new physics that wants the reduction needs the same
   `PᵀKP` construction; it must stay complex symmetric.
-- Mode selection defaults to `:nearest` (`:overlap` only under inequality constraints).
-  `:overlap` with its reference refresh between subproblems made most runs stall; see the
+- Mode selection defaults to `:purcell` under `:linewidth`, `:nearest` under `:equality`/`:none`,
+  `:overlap` under `:above`/`:below`. Measured (2D, res 30, 12 runs): complex-distance `:nearest`
+  ties a sharp detuned mode with a broad one and stalls; following one mode (`:overlap` as a
+  default) collapsed runs; "best covering" (detuning/linewidth) was worse everywhere. See the
   `MODE_SELECTIONS` docstring before changing this.
+- Under `:linewidth` the linewidth is the tolerance (`constraint_tol` is ignored). A finite
+  objective below the round-off floor (−Im ω₀ < 100 eps |ω₀|) still raises
+  `PrecisionLimitError`: with a linear objective nothing else would catch it.
