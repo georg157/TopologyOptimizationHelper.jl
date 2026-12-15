@@ -396,15 +396,16 @@ outer iteration; set `outer_ftol_rel=0` to always use the full `maxeval` budget.
 `verbose`, `callback(evaluation, n)` after each new evaluation, `u0` (initial reference
 eigenvector), `mode` (see `MODE_SELECTIONS`; defaults to `:nearest`, `:overlap` under inequalities), `q_bandwidth` (for `objective=:averaged_ldos`).
 
-**Escapes** (`escape=true`): when a run converges or stalls before `maxeval`, the rest of the
+**Escapes** (`escape=true`): when a run converges, stalls or slows down (marginal gain per
+evaluation below half its average, a knob-free marginal-value rule) before `maxeval`, the rest of the
 budget goes to escaping the local optimum by **re-broadening**: from the best design, maximize
 the bandwidth-averaged LDOS (`q_bandwidth = 30`, no frequency constraint) until it converges,
 then re-run the original problem from there; repeat while it improves. The result is the best
 design found; `history` and `evaluations` cover every stage. `escape=false` gives a single run.
 """
 function optimize_cavity(c::CavityProblem, p0::AbstractVector; escape::Bool = true, kwargs...)
-    r = _optimize_once(c, p0; kwargs...)
-    escape ? _escape(c, r; kwargs...) : r
+    escape || return _optimize_once(c, p0; kwargs...)
+    _escape(c, _optimize_once(c, p0; kwargs..., leave = _leave_rule()); kwargs...)
 end
 
 function _optimize_once(
@@ -426,6 +427,7 @@ function _optimize_once(
     subproblem_maxeval::Integer = 50,
     subproblem_ftol_rel::Real = 1e-6,
     outer_ftol_rel::Real = 1e-7,
+    leave = nothing,
     verbose::Bool = false,
     callback = nothing,
     u0 = nothing,
@@ -495,6 +497,7 @@ function _optimize_once(
             subproblem_ftol_rel,
             verbose,
             outer_ftol_rel,
+            leave,
         )
     catch err
         cause = err isa CapturedException ? err.ex : err          # NLopt wraps callback errors
@@ -537,6 +540,27 @@ end
 # evaluations, res 30): see `src/README.md`. Fresh random restarts and perturbations were worse
 # than re-broadening everywhere.
 const _ESCAPE_Q_BANDWIDTH = 30
+
+# When to leave a stage for an escape, checked at every feasible augmented-Lagrangian outer
+# step: the marginal value theorem of optimal foraging (Charnov 1976) says leave a patch when
+# its marginal yield drops to the average yield including the travel to the next one. Yield =
+# gain in log(objective) per evaluation since the stage's first feasible step; the travel cost
+# (an escape) is taken equal to the stage's own cost so far, which halves the average. Leaves
+# both stalls and slow creeping (where a non-decreasing penalty never stalls).
+function _leave_rule()
+    first, last = Ref((NaN, 0)), Ref((NaN, 0))
+    function leave(v, n)
+        v > 0 || return false
+        if isnan(first[][1])
+            first[] = last[] = (v, n)
+            return false
+        end
+        (v1, n1), (vl, nl) = first[], last[]
+        last[] = (v, n)
+        n > nl || return false
+        log(v / vl) / (n - nl) < log(v / v1) / (2 * (n - n1))
+    end
+end
 const _MIN_ESCAPE_EVALS = 50          # not worth starting an escape with less budget left
 
 function _escape(
@@ -548,7 +572,7 @@ function _escape(
     u0 = nothing,
     kwargs...,
 )
-    r.return_code in (:FTOL_REACHED, :STALLED) || return r
+    r.return_code in (:FTOL_REACHED, :STALLED, :LEFT) || return r
     s = _constraint_sign(constraint)
     infeas(x) = constraint == :none ? 0.0 : constraint == :equality ? abs(x.constraint) : max(s * x.constraint, 0.0)
     ok(x) = infeas(x) <= _BEST_TOL_FACTOR * constraint_tol
@@ -572,7 +596,7 @@ function _escape(
         )
         record!(b)
         maxeval - used >= _MIN_ESCAPE_EVALS || break
-        x = once(b.p, maxeval - used)
+        x = once(b.p, maxeval - used; leave = _leave_rule())
         record!(x)
         better(x, best) || break
         best = x
@@ -601,6 +625,7 @@ function _run!(
     subproblem_ftol_rel,
     verbose,
     outer_ftol_rel,
+    leave = nothing,
 )
     if algorithm == :AUGLAG
         _auglag!(
@@ -620,6 +645,7 @@ function _run!(
             subproblem_ftol_rel,
             verbose,
             outer_ftol_rel,
+            leave,
         )
     else
         _direct!(
@@ -712,6 +738,7 @@ function _auglag!(
     subproblem_ftol_rel,
     verbose,
     outer_ftol_rel,
+    leave = nothing,
 )
     n = length(p)
     eq = constraint == :equality
@@ -801,6 +828,10 @@ function _auglag!(
         # over 3700 further evaluations).
         if ex_infeas <= constraint_tol && μ >= max_penalty && max(ftol_rel, outer_ftol_rel) > 0
             ret = :STALLED
+            break
+        end
+        if leave !== nothing && ex_infeas <= constraint_tol && leave(e.value, used)
+            ret = :LEFT
             break
         end
     end
