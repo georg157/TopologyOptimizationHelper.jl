@@ -407,12 +407,18 @@ target ω kept within the resonance's linewidth.
    `:CCSAQ` and `:purcell` mode selection) until it stalls: the second half of the stage
    brought under a quarter of its log-gain, or nothing (which also ends a stage stuck
    infeasible). The linewidth constraint tightens by itself as Q grows.
+   *Binary step-up* (`binarize`, default for a `TanhProjection` design): when the main
+   stage first stalls, the design switches to the exact step `SubpixelProjection(Inf)`
+   (binary ε, differentiable through subpixel averaging at interfaces) and the main stage
+   continues from there; every later stage is binary. This replaces a β schedule. A run
+   whose budget ends before the first stall stays gray.
 3. *Escapes*: from the best design, re-broaden (maximize the LDOS averaged over a broad
    band, `q_bandwidth = 30`, no constraint) until that stalls, then run the main stage
    again. Repeat while it improves; once an escape finds nothing better, resume from the
    best design with the rest of the budget.
 
-The result is the best feasible design; `history` and `evaluations` cover every stage.
+The result is the best feasible design (after the step-up, the best binary one);
+`history` and `evaluations` cover every stage.
 Benchmarks against the paper's pipeline (Opt. Express 34(5), 7629): `benchmark/README.md`.
 `escape=false` runs the main stage alone.
 
@@ -644,7 +650,22 @@ end
 # Warm-up condition: the target lies within the half-width at half maximum of a mode.
 _inside_linewidth(ω) = e -> e.resonance !== nothing && abs(real(e.resonance.ω) - ω) <= -imag(e.resonance.ω)
 
-function _pipeline(c::CavityProblem, p0::AbstractVector; maxeval::Integer = 500, kwargs...)
+# Same problem with an exactly binary design: the step function (β = ∞), kept differentiable
+# by subpixel averaging at interfaces.
+function _binary(c::CavityProblem)
+    P = c.design.projection
+    η = P isa NoProjection ? 0.5 : P.η
+    CavityProblem(c.physics, with_projection(c.design, SubpixelProjection(Inf; η)), c.source, c.ω, c.ldos_scale)
+end
+
+function _pipeline(
+    c0::CavityProblem,
+    p0::AbstractVector;
+    maxeval::Integer = 500,
+    binarize::Bool = c0.design.projection isa TanhProjection,
+    kwargs...,
+)
+    c = c0
     constraint = get(kwargs, :constraint, :linewidth)
     objective = get(kwargs, :objective, :resonant_ldos)
     tol = get(kwargs, :constraint_tol, 1e-5)
@@ -665,7 +686,8 @@ function _pipeline(c::CavityProblem, p0::AbstractVector; maxeval::Integer = 500,
         x
     end
     left() = maxeval - used
-    once(p, budget; kw...) = _optimize_once(c, p; kwargs..., maxeval = budget, kw...)
+    cur = Ref{CavityProblem}(c0)   # becomes the binary problem at the step-up
+    once(p, budget; kw...) = _optimize_once(cur[], p; kwargs..., maxeval = budget, kw...)
 
     # 1. warm-up: LDOS at ω until ω lies within some mode's linewidth (usually at once)
     p = p0
@@ -687,6 +709,11 @@ function _pipeline(c::CavityProblem, p0::AbstractVector; maxeval::Integer = 500,
     end
     # 2. the problem itself, until it stalls
     best = record!(once(p, left(); leave = _default_leave(kwargs)))
+    # step-up to an exactly binary design when the main stage first stalls (no β schedule)
+    if binarize && left() >= _MIN_ESCAPE_EVALS && best.return_code == :LEFT
+        cur[] = _binary(c0)
+        best = record!(once(best.p, left(); leave = _default_leave(kwargs), u0 = best.resonance.u))
+    end
     # 3. escapes: re-broaden from the best design, then climb again; once an escape finds
     #    nothing better, resume from the best design with the rest of the budget
     # (nothing to escape at the round-off floor: more Q is not resolvable)

@@ -40,6 +40,11 @@
   `_stall_rule`, convergence), never on counts; `bandwidth_continuation` gives its broad stage
   at most half the budget. Don't add knobs for stage counts, windows per stage or penalties.
   The least-squares initial multiplier in `_auglag!` replaces a stiff initial penalty.
+  The binary step-up (`binarize`, `_binary`) is also a condition: the first stall of the
+  main stage switches to `SubpixelProjection(Inf)`; there is no β schedule. Measured (2D,
+  res 20, 2 seeds): thresholding the final gray design pushed the mode out of its linewidth
+  (score 0); stepping up at the first stall gave binary designs at or above the gray value;
+  stepping up only once escapes stop helping never triggered on a short budget.
 - `SymmetryReduced` (physics.jl): `ε` keeps its full-grid length (`parameter_length`), while
   fields, sources and systems have `system_size`. Use `system_size` for anything that sizes a
   field vector. `CavityProblem` stores the source reduced, and `CavityResult.resonance.u` is
