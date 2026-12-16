@@ -280,20 +280,41 @@ function modal_ldos_gradient(prob::AbstractResonanceProblem, ε, r::Resonance, b
 end
 
 """
-    refine_resonance(prob, ε, r::Resonance, F; steps=2) -> Resonance
+    refine_resonance(prob, ε, r::Resonance, F; steps=2, newton=2) -> Resonance
 
-Polish an eigenpair with `steps` shift-invert (inverse) iterations `u ← F \\ (M u)` using an
-existing factorization `F` of `A(σ)` (one triangular solve each) followed by a Rayleigh
-quotient. Each step contracts the error by ≈ |λ − σ²|/|λ' − σ²|. Eigenvalue-only
-objectives do not need it; eigenvector-dependent ones ([`modal_ldos`](@ref)) do.
+Polish an eigenpair to round-off using an existing factorization `F` of `A(σ)`: `steps`
+shift-invert (inverse) iterations `u ← F \\ (M u)`, then up to `newton` Newton corrections
+
+    (K − λM + Mu uᵀM) δ = −(K − λM) u,    u ← u + δ,    λ ← uᵀKu / uᵀMu,
+
+solved like the adjoint of [`modal_ldos_gradient`](@ref) (GMRES preconditioned by `F`). Inverse
+iteration alone contracts by ≈ |λ − σ²|/|λ' − σ²| per step and stalls when another mode λ' is
+closer to the shift than λ (σ = target ω under `:nearest`). The Newton step converges
+quadratically from any shift. It stops once the relative residual is below 1e-13.
+Eigenvalue-only objectives do not need this; eigenvector-dependent ones
+([`modal_ldos`](@ref)) do: an eigenvector accurate to 1e-8 makes the objective noisy at the
+1e-8 level, which finite differences amplify to 1e-4.
 """
-function refine_resonance(prob::AbstractResonanceProblem, ε, r::Resonance, F; steps::Integer = 2)
+function refine_resonance(prob::AbstractResonanceProblem, ε, r::Resonance, F; steps::Integer = 2, newton::Integer = 2)
     u = r.u
     for _ in 1:steps
         u = F \ _mass_times(prob, ε, u)
         u ./= norm(u)
     end
-    Resonance(sqrt(_rayleigh(prob, ε, u)), u, r.converged)
+    λ = _rayleigh(prob, ε, u)
+    newton > 0 || return Resonance(sqrt(λ), u, r.converged)
+    K = stiffness(prob, ε)
+    for _ in 1:newton
+        Mu = _mass_times(prob, ε, u)
+        res = K * u .- λ .* Mu
+        norm(res) <= 1e-13 * norm(K * u) && break
+        s = sqrt(transpose(u) * Mu)                     # uᵀMu = 1 for the deflation
+        δ, _ = _deflated_solve(prob, ε, λ, u ./ s, Mu ./ s, .-res ./ s, F)
+        u = u ./ s .+ δ
+        u ./= norm(u)
+        λ = _rayleigh(prob, ε, u)
+    end
+    Resonance(sqrt(λ), u, r.converged)
 end
 
 function _deflated_solve(prob, ε, λ, u, Mu, r, F; tol = 1e-11, max_refinements = 4)

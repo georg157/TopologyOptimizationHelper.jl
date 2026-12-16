@@ -122,3 +122,24 @@ end
     @test 5 < hi / lo < 15                         # ∝ q_bandwidth, not ∝ Q ≈ 4e7
     @test averaged_ldos(P, εhi, real(r.ω), b; q_bandwidth = 1e3) < 1e-3 * ldos(P, εhi, real(r.ω), b)
 end
+
+@testset "refine_resonance reaches round-off from a far shift" begin
+    # 2D, random design: under :nearest the shift is the target ω, and another mode is closer
+    # to it than the selected one, so inverse iteration alone stalls near 1e-10
+    g = Grid((1.6, 1.6); resolution = 10)
+    d = DesignRegion(
+        g,
+        box_mask(g, (1.0, 1.0));
+        ε_max = 6 + 0.01im,
+        filter_radius = 0.15,
+        projection = TanhProjection(4.0),
+    )
+    P = ScalarHelmholtz(g; ω_pml = 2π)
+    ε = permittivity(d, 0.3 .+ 0.4rand(MersenneTwister(5), length(d)))
+    r = resonance(P, ε, 2π)
+    F = lu(system_matrix(P, ε, 2π))
+    K = stiffness(P, ε)
+    rel(x) = norm(K * x.u - x.ω^2 * (mass(P, ε) * x.u)) / norm(K * x.u)
+    @test rel(TopologyOptimizationHelper.refine_resonance(P, ε, r, F; newton = 0)) > 1e-11
+    @test rel(TopologyOptimizationHelper.refine_resonance(P, ε, r, F)) < 1e-13
+end
