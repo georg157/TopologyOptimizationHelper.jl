@@ -28,7 +28,7 @@ resonance-frequency constraint). It backs Optics Express 34(5), 7629 (preprint a
    formulas rely on it. Test it for every new physics.
 4. **Objectives must be pure functions of `p`** while an optimizer (sub)problem runs. Mode
    references change only through `set_reference!`, never inside `evaluate!`. Violating
-   this stalls CCSA/MMA (measured; see git history of `src/optimize.jl`).
+   this stalls CCSA/MMA (measured; see git history of `src/optimize.jl`, now split into evaluator/algorithms/pipeline).
 5. `benchmark/legacy.jl` and `test/legacy_reference.jl` are verbatim paper-v1 copies. Never
    edit or format them.
 6. Plotting stays out of the core dependencies.
@@ -37,9 +37,10 @@ resonance-frequency constraint). It backs Optics Express 34(5), 7629 (preprint a
 1. **`src/` files form a dependency graph with no cycles.** File f depends on g when f uses a
    name first defined in g (adding methods to g's function counts). Any direction is fine; a
    cycle is not. Types used in signatures or fields must still be included before their use.
-2. **Layer roles:** grid (geometry, no physics) · physics (operators K, M, sources) · design
-   (p → ε maps) · solve (LDOS, resonances, adjoints) · optimize (objectives, constraints,
-   pipeline) · bounds (dual bounds, reads solve) · references (analytic reference structures, top only).
+2. **File roles:** grid (geometry, no physics) · physics (operators K, M, sources) · design
+   (p → ε maps) · solve (LDOS, resonances, adjoints) · evaluator (objectives, constraints,
+   `evaluate!`) · algorithms (NLopt and augmented-Lagrangian steps) · pipeline (`optimize_cavity`,
+   stages) · bounds (dual bounds) · references (analytic reference structures).
 3. **Docs tree:** every documented directory has a README.md (humans) and CLAUDE.md (agents).
    Each CLAUDE.md links ↑ to its parent's only, and the parent links ↓ to it. All relative links
    resolve.

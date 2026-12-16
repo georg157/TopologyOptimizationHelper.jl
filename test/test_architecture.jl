@@ -24,9 +24,9 @@ end
         open(io -> println(io, "_probe1() = fabry_perot_permittivity(1.0, 0.5)"), joinpath(dir, "bounds.jl"), "a")
         @test "references.jl" in Architecture.dependency_graph(; dir)["bounds.jl"]
         @test isempty(Architecture.cycle_violations(; dir))
-        # grid.jl → optimize.jl closes a cycle (optimize.jl already depends on grid.jl)
+        # grid.jl → pipeline.jl closes a cycle (pipeline.jl already depends on grid.jl via design.jl)
         open(io -> println(io, "_probe2() = optimize_cavity(nothing, nothing)"), joinpath(dir, "grid.jl"), "a")
         v = Architecture.cycle_violations(; dir)
-        @test length(v) >= 1 && all(x -> occursin("src/grid.jl", x) && occursin("src/optimize.jl", x), v)
+        @test length(v) >= 1 && all(x -> occursin("src/grid.jl", x) && occursin("src/pipeline.jl", x), v)
     end
 end
