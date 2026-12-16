@@ -1,11 +1,9 @@
-# Layering of src/ (no upward references, hence no cycles) and the README/CLAUDE.md tree.
+# src/ file dependencies form a graph with no cycles; the README/CLAUDE.md tree.
 # The rules are in test/architecture.jl, which also runs standalone in the pre-commit hook.
 include(joinpath(@__DIR__, "architecture.jl"))
 
-@testset "src layering (include order is a strict stack)" begin
-    @test Architecture.include_order() ==
-          ["grid.jl", "physics.jl", "design.jl", "solve.jl", "optimize.jl", "bounds.jl", "references.jl"]
-    @test isempty(Architecture.layering_violations())
+@testset "src dependencies have no cycles" begin
+    @test isempty(Architecture.cycle_violations())
 end
 
 @testset "docs tree (README + CLAUDE.md per directory, ↑/↓ links form a tree)" begin
@@ -16,13 +14,19 @@ end
     @test isempty(Architecture.boundary_violations())
 end
 
-@testset "checker catches an upward reference" begin
+@testset "checker: forward references are fine, cycles are caught" begin
     mktempdir() do dir
-        for f in Architecture.include_order()
+        files = Architecture.include_order()
+        for f in files
             cp(joinpath(Architecture.SRC, f), joinpath(dir, f))
         end
-        open(io -> println(io, "_probe() = optimize_cavity(nothing, nothing)"), joinpath(dir, "grid.jl"), "a")
-        v = Architecture.layering_violations(; dir)
-        @test v == ["src/grid.jl uses `optimize_cavity`, defined later in src/optimize.jl"]
+        # bounds.jl → references.jl: a forward reference, no cycle
+        open(io -> println(io, "_probe1() = fabry_perot_permittivity(1.0, 0.5)"), joinpath(dir, "bounds.jl"), "a")
+        @test "references.jl" in Architecture.dependency_graph(; dir)["bounds.jl"]
+        @test isempty(Architecture.cycle_violations(; dir))
+        # grid.jl → optimize.jl closes a cycle (optimize.jl already depends on grid.jl)
+        open(io -> println(io, "_probe2() = optimize_cavity(nothing, nothing)"), joinpath(dir, "grid.jl"), "a")
+        v = Architecture.cycle_violations(; dir)
+        @test length(v) >= 1 && all(x -> occursin("src/grid.jl", x) && occursin("src/optimize.jl", x), v)
     end
 end

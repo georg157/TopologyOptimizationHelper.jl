@@ -2,8 +2,9 @@
 
 ↑ [root CLAUDE.md](../CLAUDE.md) · human docs: [README.md](README.md)
 
-- Include order in `TopologyOptimizationHelper.jl` matters: grid → physics → design → solve
-  → optimize → bounds → references.
+- File dependencies must stay acyclic (checked by `test/architecture.jl`). Include order
+  (grid → physics → design → solve → optimize → bounds → references) matters only for types:
+  a type must be defined before a signature or field uses it.
 - `ScalarHelmholtz.system_matrix` writes into a copy of `K.nzval` at cached diagonal
   positions, which keeps the sparsity pattern fixed. Keep it that way: Phase 1 reuses
   the symbolic LU factorization.
