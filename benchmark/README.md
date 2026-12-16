@@ -52,16 +52,27 @@ its linewidth, |Re ω₀ − ω| ≤ −Im ω₀. Runs are deterministic (a reru
 | source | method | seed 1 | seed 2 | seed 3 | seed 4 | geometric mean |
 |---|---|---:|---:|---:|---:|---:|
 | centre | paper | 3.9e4 | 3.2e4 | 3.4e4 | 2.8e4 | 3.3e4 |
-| centre | default | 9.4e4 | 6.0e4 | 9.3e4 | 8.4e4 | **8.1e4** |
+| centre | default, gray | 9.4e4 | 6.0e4 | 9.3e4 | 8.4e4 | 8.1e4 |
+| centre | default, binary | 9.6e4 | 9.8e4 | 6.5e4 | 1.0e5 | **8.9e4** |
 | off-centre | paper | 2.7e4 | 2.6e4 | 2.1e4 | 2.1e4 | 2.4e4 |
-| off-centre | default | 6.8e4 | 6.5e4 | 5.2e4 | 6.9e4 | **6.3e4** |
+| off-centre | default, gray | 6.8e4 | 6.5e4 | 5.2e4 | 6.9e4 | 6.3e4 |
+| off-centre | default, binary | 4.9e4 | 7.2e4 | 6.6e4 | 7.3e4 | **6.4e4** |
 | outside | paper | 180 | 200 | 170 | 210 | 190 |
-| outside | default | 229 | 294 | 233 | 266 | **253** |
+| outside | default, gray | 229 | 294 | 233 | 266 | 253 |
+| outside | default, binary | 214 | 133 | 76 | 218 | **147** |
 
 "paper": ≤ 1000 fixed-frequency log-LDOS steps, then CCSAQ on log LDOS with Re ω₀ ≥ ω and
 nearest-mode selection (Opt. Express 34(5), 7629); these rows were run with the same method
-from an earlier harness, before `pipeline.jl` existed. "default": `optimize_cavity` defaults
-before the binary step-up (commit 432d997). Wall time ≈ 15–30 min per run on one core.
+from an earlier harness, before `pipeline.jl` existed. "default, gray": `optimize_cavity`
+defaults before the binary step-up (commit 432d997); "default, binary": with the step-up at
+the first stall (commit b2639b1), which returns an exactly binary design. Wall time ≈ 15–30 min
+per run on one core.
+
+Gray scores are not reachable by binary designs. The four gray outside designs, thresholded,
+score 1–13; after a further 500-evaluation binary polish, 1.2–309 (geometric mean ≈ 24),
+against 147 for the step-up. The paper rows are gray (tanh β = 8) too. Stepping up later, at
+the first escape that finds nothing better, did not help on the 12 runs (centre 9.2e4 with
+one run never stepping up and ending gray, off-centre 6.1e4, outside 136).
 
 Budget: at 3000 of 4500 evaluations the default has 80–98% of its final value; no run had
 plateaued, so a smaller budget costs quality.
