@@ -137,3 +137,19 @@ end
     @test inside(rs[end])
     @test rs[end].value > rs[1].value
 end
+
+@testset "binary step-up at the first stall" begin
+    g2 = Grid((1.6, 1.6); resolution = 10)
+    d2 = DesignRegion(g2, box_mask(g2, (1.0, 1.0)); ε_max = 12, filter_radius = 0.15, projection = TanhProjection(4.0))
+    c2 = CavityProblem(g2, d2, point_source(g2, center(g2)), 2π)
+    p2 = 0.4 .+ 0.2rand(MersenneTwister(4), length(d2))
+    r = optimize_cavity(c2, p2; maxeval = 200)
+    # the result is the exact-step (subpixel) design, not the tanh-projected one
+    @test vec(r.ε) ≈ permittivity(TOH._binary(c2).design, r.p)
+    @test !(vec(r.ε) ≈ permittivity(d2, r.p))
+    @test abs(real(r.resonance.ω) - 2π) <= -imag(r.resonance.ω)
+    @test r.value > 10
+    # opting out keeps the tanh projection
+    r0 = optimize_cavity(c2, p2; maxeval = 200, binarize = false)
+    @test vec(r0.ε) ≈ permittivity(d2, r0.p)
+end
