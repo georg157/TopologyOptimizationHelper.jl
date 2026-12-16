@@ -9,7 +9,9 @@
 | [`physics.jl`](physics.jl) | `AbstractResonanceProblem` interface; PML-stretched Laplacian; `ScalarHelmholtz` |
 | [`design.jl`](design.jl) | `DesignRegion`: symmetry reduction (mirror / C2 / C4), fixed solid/void regions, mask-aware conic filter, tanh / sub-pixel projections, interpolation, adjoints |
 | [`solve.jl`](solve.jl) | LDOS (also bandwidth-averaged, at a complex frequency) and its adjoint gradient; shift-invert resonances with fast mode tracking, eigen-sensitivities; modal (quasinormal-mode) LDOS = Purcell Q/V with a deflated adjoint for the eigenvector; `ShiftedSolver` (one LU serves every nearby frequency) |
-| [`optimize.jl`](optimize.jl) | `CavityProblem`, `CavityEvaluator`, `optimize_cavity` (augmented Lagrangian + NLopt, graceful stop at the precision limit), `bandwidth_continuation`, successive refinement, threaded `optimize_multistart`; the augmented Lagrangian starts from the least-squares multiplier |
+| [`evaluator.jl`](evaluator.jl) | `CavityProblem`, objectives and constraints, mode selection, `CavityEvaluator` and `evaluate!` (one factorization per evaluation), `PrecisionLimitError` |
+| [`algorithms.jl`](algorithms.jl) | dispatch to NLopt (CCSAQ, MMA, SLSQP, L-BFGS, …) and this package's augmented Lagrangian (least-squares initial multiplier, adaptive penalty) |
+| [`pipeline.jl`](pipeline.jl) | `optimize_cavity` and its stage pipeline (warm-up, main stage, binary step-up, escapes, stall rule), `CavityResult`, `bandwidth_continuation`, successive refinement, threaded `optimize_multistart` |
 | [`physics.jl`](physics.jl) | the physics interface; scalar Helmholtz with PML; `SymmetryReduced`, the exact restriction to symmetric fields (used automatically) |
 | [`bounds.jl`](bounds.jl) | `ldos_bound`: upper bound on the (bandwidth-averaged) LDOS by the Lagrange dual of the power-conservation relaxation (Newton on the multipliers), and a starting design from its optimal polarization |
 | [`references.jl`](references.jl) | analytic reference designs (quarter-wave Fabry–Pérot) |
@@ -20,14 +22,14 @@
 p ──S──▶ x ──W──▶ ρ̃ ──P──▶ ρ̂ ──interp──▶ ε ──▶ A(ω)=K−ω²M(ε) ──▶ LDOS, ω₀, Q
                 design.jl                 physics.jl          solve.jl
 ◀───────────────────── design_vjp ◀──── complex gradients ◀───────┘
-                                   optimize.jl orchestrates
+              evaluator.jl evaluates · algorithms.jl steps · pipeline.jl orchestrates
 ```
 
 ## Adding a new physics
 
 Subtype `AbstractResonanceProblem` and implement `stiffness`, `mass`, `stiffness_vjp`,
 `mass_vjp` and `parameter_length` (see the docstring in `physics.jl`). Everything in
-`solve.jl` and `optimize.jl` then works unchanged. The method follows Optics Express
+`solve.jl`, `evaluator.jl` and the optimizers then works unchanged. The method follows Optics Express
 34(5), 7629; the physics-agnostic form is what makes it transferable (acoustics, elasticity,
 quantum wells; see the roadmap in the root README).
 
@@ -76,7 +78,7 @@ fixed frequency. A mode of quality factor Q counts with Q_eff = (1/Q + 1/Q_bw)�
   never arises;
 - no eigensolve or frequency constraint is needed, because maximizing it at ω pulls a mode onto ω.
 
-**Bandwidth continuation** ([`bandwidth_continuation`](optimize.jl)) maximizes the averaged
+**Bandwidth continuation** ([`bandwidth_continuation`](pipeline.jl)) maximizes the averaged
 LDOS over one broad window (Q_bw = 30), then switches to `:resonant_ldos` under Re ω₀ = ω. A broad
 window blurs the narrow resonance peaks that make the landscape rugged, so the optimizer first
 finds a resonator topology; the true objective then lets Q grow. There is no schedule. Each stage
