@@ -5,6 +5,7 @@
 | file | contents |
 |---|---|
 | [`legacy.jl`](legacy.jl) | verbatim copy of `src/` at tag `paper-v1` (module `Legacy`, PyPlot removed), so old and new can run side by side |
+| [`pipeline.jl`](pipeline.jl) | end-to-end optimizer benchmark: 3 source placements × 4 seeds, equal budget; one summary line per run and the full history as CSV in `benchmark/results/` |
 | [`per_evaluation.jl`](per_evaluation.jl) | seconds per objective + constraint evaluation, paper-v1 vs. now, on the paper's 2D problem |
 
 ```bash
