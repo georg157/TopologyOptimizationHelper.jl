@@ -8,6 +8,7 @@
 #           paper    : the paper's pipeline: ≤1000 fixed-frequency log-LDOS steps, then CCSAQ on
 #                      log LDOS with Re ω₀ ≥ ω and nearest-mode selection
 #           al_lbfgs : the default pipeline with the augmented Lagrangian + L-BFGS (log LDOS)
+#           rescont  : resolution_continuation over RES/2 and RES (same random start, transferred)
 #   CASE    cen (source at the centre, C2v symmetry) · off (off-centre, no symmetry) ·
 #           out (source outside the design region, mirror symmetry)
 #
@@ -28,7 +29,7 @@ sym, src =
     case == "out" ? (:mirror_x, (0.0, -1.7)) :
     case == "cen" ? ((:mirror_x, :mirror_y), (0.0, 0.0)) :
     case == "off" ? ((), (0.6, -0.4)) : error("CASE must be cen, off or out")
-design = DesignRegion(
+_design(g) = DesignRegion(
     g,
     box_mask(g, (3.0, 3.0));
     ε_max = 6 + 1e-4im,
@@ -36,6 +37,11 @@ design = DesignRegion(
     projection = TanhProjection(8.0),
     symmetry = sym,
 )
+design = _design(g)
+function problem_at(r)
+    gr = Grid((4.0, 4.0); resolution = r)
+    CavityProblem(gr, _design(gr), point_source(gr, center(gr) .+ src), ω)
+end
 c = CavityProblem(g, design, point_source(g, center(g) .+ src), ω)
 p0 = 0.4 .+ 0.2rand(MersenneTwister(100 + seed), length(c.design))
 
@@ -64,6 +70,10 @@ function run_method()
             escape = false,
         )
         return [r1, r2]
+    elseif method == "rescont"     # resolution continuation: RES/2, then RES
+        cs = [problem_at(res / 2), problem_at(res)]
+        pc = transfer_design(c.design, cs[1].design, p0)
+        return resolution_continuation(cs, pc; maxeval = budget)
     elseif method == "al_lbfgs"
         return [
             optimize_cavity(c, p0; maxeval = budget, algorithm = :AUGLAG, local_algorithm = :LBFGS, logscale = true),

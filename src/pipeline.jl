@@ -315,6 +315,7 @@ function _pipeline(
     p0::AbstractVector;
     maxeval::Integer = 500,
     binarize::Bool = c0.design.projection isa TanhProjection,
+    final::Bool = true,
     kwargs...,
 )
     c = c0
@@ -361,6 +362,9 @@ function _pipeline(
     end
     # 2. the problem itself, until it stalls
     best = record!(once(p, left(); leave = _default_leave(kwargs)))
+    # a coarse level of a resolution continuation ends at its first stall
+    final || return CavityResult(best.p, best.ε, best.value, best.resonance, best.Q, best.constraint,
+        (value = hv, ω₀ = hw, constraint = hc), best.return_code == :LEFT ? :STALLED : best.return_code, used)
     # step-up to an exactly binary design when the main stage first stalls (no β schedule)
     if binarize && left() >= _MIN_ESCAPE_EVALS && best.return_code == :LEFT
         cur[] = _binary(c0)
@@ -389,8 +393,17 @@ function _pipeline(
             break
         end
         if !better(x, best)
+            # the escape found nothing better: resume from the best design until that stalls
+            # too. If the resume improves, escape again from the new best (a new start, so
+            # not a repeat); only when neither helps, continue to the end of the budget.
             left() >= _MIN_ESCAPE_EVALS || break
-            x = record!(once(best.p, left(); u0 = best.resonance.u))
+            x = record!(once(best.p, left(); u0 = best.resonance.u, leave = _default_leave(kwargs)))
+            if better(x, best)
+                best = x
+                continue
+            end
+            left() >= _MIN_ESCAPE_EVALS || break
+            x = record!(once(x.p, left(); u0 = x.resonance.u))
             better(x, best) && (best = x)
             break
         end
@@ -493,4 +506,37 @@ oversubscription (the sparse LU calls BLAS for its dense fronts).
 function optimize_multistart(c::CavityProblem, starts::AbstractVector{<:AbstractVector}; kwargs...)
     tasks = [Threads.@spawn optimize_cavity(c, p0; kwargs...) for p0 in starts]
     CavityResult[fetch(t) for t in tasks]
+end
+
+"""
+    resolution_continuation(problems, p0; maxeval=500, kwargs...) -> Vector{CavityResult}
+
+Optimize on a sequence of grids, coarse to fine, without a schedule. `problems` are
+`CavityProblem`s of the same cavity at increasing resolution (same physical size, PML and
+filter radius); `p0` is a design for the first. Each coarse level runs the warm-up and the main
+stage until its first stall (the same condition as the binary step-up); the best design then
+moves to the next level with [`transfer_design`](@ref). The last level runs the full pipeline, including the binary
+step-up, with the rest of the budget. `maxeval` counts evaluations at every level, although a
+coarse evaluation costs less. Returns one result per level, the final design last.
+"""
+function resolution_continuation(
+    problems::AbstractVector{<:CavityProblem},
+    p0::AbstractVector;
+    maxeval::Integer = 500,
+    kwargs...,
+)
+    isempty(problems) && throw(ArgumentError("give at least one problem"))
+    results = CavityResult[]
+    p = p0
+    for (k, c) in enumerate(problems)
+        k > 1 && (p = transfer_design(problems[k - 1].design, c.design, results[end].p))
+        left = maxeval - sum(r -> r.evaluations, results; init = 0)
+        left > 0 || break
+        last = k == length(problems)
+        r =
+            last ? _pipeline(c, p; maxeval = left, kwargs...) :
+            _pipeline(c, p; maxeval = left, final = false, binarize = false, kwargs...)
+        push!(results, r)
+    end
+    results
 end
