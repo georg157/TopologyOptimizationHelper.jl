@@ -46,6 +46,17 @@
   res 20, 2 seeds): thresholding the final gray design pushed the mode out of its linewidth
   (score 0); stepping up at the first stall gave binary designs at or above the gray value;
   stepping up only once escapes stop helping never triggered on a short budget.
+- `evaluate!` may keep solver state that does not change the result beyond solver tolerance:
+  the LU (symbolic reuse) and `eig_start`, the `:purcell` Arnoldi start built from the last
+  evaluation's modes (measured, 2D res 30: 28 → 18 operator applications, same three modes
+  in 39/39 steps). Optimizer trajectories are chaotic, so runs with and without it differ.
+- Tried and measured negative (don't redo without a new idea): resolution continuation
+  (coarse level to its first stall, then `transfer_design`: −7% at equal evaluations, not
+  faster); CCSAQ with an L-BFGS preconditioner (NLopt then solves each subproblem with a
+  nested CCSA in all n variables: >30× slower); a gentler CCSA ρ decrease than NLopt's
+  hard-coded 0.1 (custom build; 0.3 and 0.5 accept more steps but end lower over 4 seeds:
+  the ~50% rejected trial steps do useful step-size probing); re-escaping after a resumed
+  main stage improves (centred seed 2 and two outside seeds, res 30: no gain).
 - `SymmetryReduced` (physics.jl): `ε` keeps its full-grid length (`parameter_length`), while
   fields, sources and systems have `system_size`. Use `system_size` for anything that sizes a
   field vector. `CavityProblem` stores the source reduced, and `CavityResult.resonance.u` is

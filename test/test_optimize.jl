@@ -84,7 +84,7 @@ end
     @test r.value >= 0.99single.value                               # the best design is kept
     @test inside(r)
     @test r.evaluations <= 600
-    @test r.return_code in (:STALLED, :MAXEVAL_REACHED)             # stage control stays internal
+    @test r.return_code in (:STALLED, :MAXEVAL_REACHED, :PRECISION_LIMIT)   # stage control stays internal
     @test length(r.history.value) == length(r.history.ω₀) == length(r.history.constraint)
     # the warm-up ends once ω lies inside a mode's linewidth, before the budget runs out
     short = optimize_cavity(c, p0; maxeval = 40)

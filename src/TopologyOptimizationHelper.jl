@@ -74,7 +74,6 @@ export CavityProblem,
     set_reference!,
     optimize_cavity,
     successive_refinement,
-    resolution_continuation,
     bandwidth_continuation,
     ldos_bound,
     optimize_multistart
