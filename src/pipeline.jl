@@ -363,8 +363,17 @@ function _pipeline(
     # 2. the problem itself, until it stalls
     best = record!(once(p, left(); leave = _default_leave(kwargs)))
     # a coarse level of a resolution continuation ends at its first stall
-    final || return CavityResult(best.p, best.ε, best.value, best.resonance, best.Q, best.constraint,
-        (value = hv, ω₀ = hw, constraint = hc), best.return_code == :LEFT ? :STALLED : best.return_code, used)
+    final || return CavityResult(
+        best.p,
+        best.ε,
+        best.value,
+        best.resonance,
+        best.Q,
+        best.constraint,
+        (value = hv, ω₀ = hw, constraint = hc),
+        best.return_code == :LEFT ? :STALLED : best.return_code,
+        used,
+    )
     # step-up to an exactly binary design when the main stage first stalls (no β schedule)
     if binarize && left() >= _MIN_ESCAPE_EVALS && best.return_code == :LEFT
         cur[] = _binary(c0)
