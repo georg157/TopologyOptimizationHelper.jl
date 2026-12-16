@@ -41,3 +41,28 @@ but its triangular solves are ~1.7× slower than UMFPACK's, and an evaluation ne
 sequential solves, so overall it broke even at these sizes. It becomes worthwhile for
 larger 2D/3D problems where factorization dominates, and is planned as an optional
 package extension.
+
+## Results: end-to-end pipeline (`pipeline.jl`)
+
+2D paper geometry (4λ × 4λ, 3λ × 3λ design, ε = 6 + 10⁻⁴i, filter radius 0.1λ, tanh β = 8),
+resolution 30, 4500 evaluations per run, random starts `0.4 + 0.2·rand(MersenneTwister(100 + seed))`.
+Score: LDOS at Re ω₀ (vacuum-normalized) of the returned design, which has the target within
+its linewidth, |Re ω₀ − ω| ≤ −Im ω₀. Runs are deterministic (a rerun reproduced every value).
+
+| source | method | seed 1 | seed 2 | seed 3 | seed 4 | geometric mean |
+|---|---|---:|---:|---:|---:|---:|
+| centre | paper | 3.9e4 | 3.2e4 | 3.4e4 | 2.8e4 | 3.3e4 |
+| centre | default | 9.4e4 | 6.0e4 | 9.3e4 | 8.4e4 | **8.1e4** |
+| off-centre | paper | 2.7e4 | 2.6e4 | 2.1e4 | 2.1e4 | 2.4e4 |
+| off-centre | default | 6.8e4 | 6.5e4 | 5.2e4 | 6.9e4 | **6.3e4** |
+| outside | paper | 180 | 200 | 170 | 210 | 190 |
+| outside | default | 229 | 294 | 233 | 266 | **253** |
+
+"paper": ≤ 1000 fixed-frequency log-LDOS steps, then CCSAQ on log LDOS with Re ω₀ ≥ ω and
+nearest-mode selection (Opt. Express 34(5), 7629); these rows were run with the same method
+from an earlier harness, before `pipeline.jl` existed. "default": `optimize_cavity` defaults
+before the binary step-up (commit 432d997). Wall time ≈ 15–30 min per run on one core.
+
+Budget: at 3000 of 4500 evaluations the default has 80–98% of its final value; no run had
+plateaued, so a smaller budget costs quality.
+
