@@ -80,3 +80,23 @@ df = DesignRegion(gs, ms; ε_max = 9, fixed_solid = core, fixed_void = gap, symm
 @test count(df.mask) == nd - count(core) - count(gap)
 εf = permittivity(df, rand(MersenneTwister(6), length(df)))
 @test all(εf[vec(core)] .== 9) && all(εf[vec(gap)] .== 1)
+
+@testset "transfer_design between resolutions" begin
+    mk(res) = (g = Grid((4.0, 4.0); resolution = res);
+    DesignRegion(g, box_mask(g, (3.0, 3.0)); ε_max = 6, filter_radius = 0.1))
+    dc, df = mk(15), mk(30)
+    lin(x, y) = 0.3 + 0.03 * (x + y) + 0.005 * x * y       # bilinear: reproduced exactly
+    field(g) = vec([lin(x, y) for x in coordinates(g)[1], y in coordinates(g)[2]])
+    pc = field(dc.grid)[dc.indices]
+    pf = transfer_design(dc, df, pc)
+    @test length(pf) == length(df)
+    # exact away from the region's edge (one coarse cell), close at the edge
+    C = CartesianIndices(df.grid.n)[df.indices]
+    cx = center(df.grid)
+    interior = [all(abs(coordinates(df.grid)[k][c[k]] - cx[k]) < 1.5 - 2dc.grid.h[1] for k in 1:2) for c in C]
+    err = abs.(pf .- field(df.grid)[df.indices])
+    @test maximum(err[interior]) < 1e-12
+    @test maximum(err) < 1e-2
+    # and back: a smooth design survives the round trip
+    @test maximum(abs.(transfer_design(df, dc, pf) .- pc)) < 1e-2
+end
