@@ -21,7 +21,7 @@ jobs:
           julia -e 'using Pkg; Pkg.add(name="JuliaFormatter", version="1")'
           julia -e 'using JuliaFormatter; format("."; overwrite=false) || (println("Run `using JuliaFormatter; format(\".\")` and commit."); exit(1))'
   architecture:
-    name: Architecture (layering, docs tree)
+    name: Architecture (no dependency cycles, docs tree)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

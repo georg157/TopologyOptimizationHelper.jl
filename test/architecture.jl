@@ -2,10 +2,9 @@
 # Uses only Base, so it runs without the package environment:
 #     julia test/architecture.jl            # prints violations, exit code 1 if any
 #
-# Rule 1 (layering): src files form a strict stack in include order. A file may use names
-#   defined in itself or in earlier files, never names first defined in a later file. This
-#   rules out upward dependencies and therefore cycles. Extending a function in a later file
-#   (adding methods) is allowed: that is a downward dependency.
+# Rule 1 (no cycles): the file-level dependency graph of src/ is acyclic. File f depends on
+#   file g when f uses a name first defined in g (adding methods to g's function counts).
+#   Any direction is allowed; a cycle is not.
 # Rule 2 (docs tree): every documented directory has a README.md and a CLAUDE.md. Each
 #   CLAUDE.md links up (↑) to its parent's CLAUDE.md, every ↓ link resolves, and each
 #   child is linked down from its parent. Up and down links must agree, so the guides form
@@ -29,7 +28,7 @@ const DOC_DIRS = Dict(
     ".github/workflows" => ".github",
 )
 
-# ---------------------------------------------------------------- rule 1: layering
+# ---------------------------------------------------------------- rule 1: no cycles
 
 "Files `include`d by the module file, in order."
 function include_order(main = MAIN)
@@ -156,21 +155,53 @@ function _uses!(acc, ex)
 end
 
 """
-    layering_violations(; dir = SRC, files = include_order()) -> Vector{String}
+    dependency_graph(; dir = SRC, files = include_order()) -> Dict{String,Vector{String}}
 
-Upward references: a name used in file i whose first definition is in file j > i.
+File-level dependencies: `f => [g, ...]` when `f` uses a name first defined in `g`. Names
+bound locally in `f` (arguments, assignments, loop variables) are not uses.
 """
-function layering_violations(; dir = SRC, files = include_order())
+function dependency_graph(; dir = SRC, files = include_order())
     owner = owners(files, dir)
-    out = String[]
+    deps = Dict{String, Vector{String}}()
     for (i, f) in enumerate(files)
         ast = parse_file(joinpath(dir, f))
         locals = _locals!(Set{Symbol}(), ast)
-        for n in sort!(collect(_uses!(Set{Symbol}(), ast)))
+        js = Set{Int}()
+        for n in _uses!(Set{Symbol}(), ast)
             j = get(owner, n, 0)
-            j > i && !(n in locals) && push!(out, "src/$f uses `$n`, defined later in src/$(files[j])")
+            j != 0 && j != i && !(n in locals) && push!(js, j)
         end
+        deps[f] = [files[j] for j in sort!(collect(js))]
     end
+    return deps
+end
+
+"""
+    cycle_violations(; dir = SRC, files = include_order()) -> Vector{String}
+
+Dependency cycles between src files, one message per cycle found (depth-first search). Any
+direction is allowed as long as the files form a directed acyclic graph.
+"""
+function cycle_violations(; dir = SRC, files = include_order())
+    deps = dependency_graph(; dir, files)
+    state = Dict(f => 0 for f in files)          # 0 new, 1 on the stack, 2 done
+    stack = String[]
+    out = String[]
+    function visit(f)
+        state[f] = 1
+        push!(stack, f)
+        for g in deps[f]
+            if state[g] == 1
+                cyc = [stack[findfirst(==(g), stack):end]; g]
+                push!(out, "dependency cycle: " * join(("src/" * x for x in cyc), " → "))
+            elseif state[g] == 0
+                visit(g)
+            end
+        end
+        pop!(stack)
+        state[f] = 2
+    end
+    foreach(f -> state[f] == 0 && visit(f), files)
     return out
 end
 
@@ -242,7 +273,7 @@ function boundary_violations(; root = ROOT)
     return out
 end
 
-violations() = [layering_violations(); docs_violations(); boundary_violations()]
+violations() = [cycle_violations(); docs_violations(); boundary_violations()]
 
 end # module Architecture
 

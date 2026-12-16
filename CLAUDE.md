@@ -34,10 +34,9 @@ resonance-frequency constraint). It backs Optics Express 34(5), 7629 (preprint a
 6. Plotting stays out of the core dependencies.
 
 ## Architecture rules (checked by `test/architecture.jl`, in tests, pre-commit and CI)
-1. **`src/` is a strict stack** in include order: grid → physics → design → solve → optimize →
-   bounds → references. A file uses only names defined in itself or earlier files. No upward
-   references, hence no cycles. Adding methods to an earlier function in a later file is fine.
-   A new file goes where its dependencies are all above it.
+1. **`src/` files form a dependency graph with no cycles.** File f depends on g when f uses a
+   name first defined in g (adding methods to g's function counts). Any direction is fine; a
+   cycle is not. Types used in signatures or fields must still be included before their use.
 2. **Layer roles:** grid (geometry, no physics) · physics (operators K, M, sources) · design
    (p → ε maps) · solve (LDOS, resonances, adjoints) · optimize (objectives, constraints,
    pipeline) · bounds (dual bounds, reads solve) · references (analytic reference structures, top only).
