@@ -133,7 +133,11 @@ end
                 # objective and constraint are pure functions of p for a fixed reference
                 f(p) = (ev.last = nothing; evaluate!(ev, p).objective)
                 fc(p) = (ev.last = nothing; evaluate!(ev, p).constraint)
-                @test check_gradient(f, e.objective_gradient, p0; rng, h = 1e-6, rtol = 1e-4)
+                # :modal_ldos depends on the eigenvector, polished to round-off (Newton step in
+                # refine_resonance); with inverse iteration alone it was noisy at 1e-8 and the
+                # 2D :nearest case missed by up to 3e-3
+                ftol = objective == :modal_ldos ? 1e-7 : 1e-4
+                @test check_gradient(f, e.objective_gradient, p0; rng, h = 1e-6, rtol = ftol)
                 @test check_gradient(fc, e.constraint_gradient, p0; rng, h = 1e-6, rtol = 1e-4)
                 fw(p) = (ev.last = nothing; evaluate!(ev, p).linewidth)
                 @test check_gradient(fw, e.linewidth_gradient, p0; rng, h = 1e-6, rtol = 1e-4)
