@@ -346,3 +346,73 @@ function evaluate!(ev::CavityEvaluator, p::AbstractVector)
     end
     e
 end
+
+# --------------------------------------------------------------------------------------
+# Pole-matched objective (no eigensolve)
+
+"""
+    PoleObjective(problem; q_bandwidth=nothing)
+
+Callable objective `o(p, g) -> f` for [`lbfgs_box`](@ref): `f = log L`, with the gradient
+written into `g`. One factorization of `A(ω)` per call, no eigensolve.
+
+* `q_bandwidth === nothing` (climb): the LDOS at `ω + iW`, `W = |ω̂₀ − ω|`, with ω̂₀ the
+  [`source_pole`](@ref). This is the LDOS averaged over a Lorentzian as wide as the
+  pole's distance from the target: on target (`δ = Re ω̂₀ − ω = 0`) it is the LDOS
+  averaged over the mode's own linewidth, and detuning lowers it smoothly. `W` depends on
+  `δ² + Γ²` only, so the objective is smooth even where the estimate crosses the real axis.
+* `q_bandwidth = Q` (escape): the LDOS averaged over a fixed band of width `ω/Q`,
+  [`averaged_ldos`](@ref).
+
+After each call `o.stiff` holds `(∇δ, a)`: the gradient of the detuning in `p` and the
+single-pole curvature `−∂²f/∂δ² ≈ a = Γ²/(δ² + Γ²)²` along it (`nothing` for the escape).
+`o.pole` holds ω̂₀, and `o.history` the per-call `L` and ω̂₀.
+"""
+mutable struct PoleObjective{C <: CavityProblem}
+    problem::C
+    q_bandwidth::Union{Nothing, Float64}
+    factorization::Any
+    pole::ComplexF64
+    stiff::Any
+    history::NamedTuple{(:value, :ω₀), Tuple{Vector{Float64}, Vector{ComplexF64}}}
+end
+PoleObjective(c::CavityProblem; q_bandwidth = nothing) = PoleObjective(
+    c,
+    q_bandwidth === nothing ? nothing : Float64(q_bandwidth),
+    nothing,
+    complex(NaN, NaN),
+    nothing,
+    (value = Float64[], ω₀ = ComplexF64[]),
+)
+
+function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
+    c = o.problem
+    prob, design, b, ω = c.physics, c.design, c.source, c.ω
+    ε = permittivity(design, p)
+    S = ShiftedSolver(prob, ε, ω; F = o.factorization)
+    o.factorization = S.F
+    if o.q_bandwidth !== nothing
+        L, gε, _, _ = ldos_gradient(prob, ε, complex_frequency(ω, o.q_bandwidth), b; solver = S)
+        ω̂, o.stiff = complex(NaN, NaN), nothing
+    else
+        ω̂, gω̂, x = source_pole(prob, ε, ω, b; solver = S)
+        e = ω̂ - ω
+        W = abs(e)
+        ωc = ω + im * W
+        u = x ./ norm(x)
+        S.mode = (ω̂^2, u, _bilinear_mass(prob, ε, u, u))   # deflates the pole from the GMRES solve at ωc
+        L, gε, _, v = ldos_gradient(prob, ε, ωc, b; solver = S)
+        λ = isreal(b) ? v : solve(S, ωc, conj(b))
+        dz = 2ωc * _bilinear_mass(prob, ε, λ, v)          # ∂z/∂ω at ωc;  ∂L/∂W = Re(∂z/∂ω)
+        gε = gε .+ real(dz) .* ((conj(e) / W) .* gω̂)        # δW = Re(conj(e)/W ⋅ δω̂₀)
+        δ, Γ = real(e), -imag(ω̂)
+        o.stiff = (design_vjp(design, p, gω̂), Γ^2 / (δ^2 + Γ^2)^2)
+    end
+    L /= c.ldos_scale
+    (isfinite(L) && L > 0) || throw(PrecisionLimitError(L, NaN))
+    g .= design_vjp(design, p, gε ./ (c.ldos_scale * L))
+    o.pole = ω̂
+    push!(o.history.value, L)
+    push!(o.history.ω₀, ω̂)
+    log(L)
+end

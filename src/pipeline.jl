@@ -494,3 +494,81 @@ function optimize_multistart(c::CavityProblem, starts::AbstractVector{<:Abstract
     tasks = [Threads.@spawn optimize_cavity(c, p0; kwargs...) for p0 in starts]
     CavityResult[fetch(t) for t in tasks]
 end
+
+# --------------------------------------------------------------------------------------
+# Gray optimizer: pole-matched climbs and broadband escapes, L-BFGS throughout
+
+"""
+    optimize_grey(problem, p0; maxeval=1000, q_bandwidth=30) -> CavityResult
+
+Maximize the LDOS of a resonance at the target ω over gray designs `p ∈ [0,1]ⁿ`, with one
+factorization per evaluation and no eigensolve or constraint until the end.
+
+* **Climb**: [`lbfgs_box`](@ref) on the pole-matched objective ([`PoleObjective`](@ref)):
+  log LDOS at `ω + i|ω̂₀ − ω|`, with the detuning gradient as the known stiff direction,
+  until the half-stage stall rule fires or L-BFGS stops.
+* **Escape**: from the best design, the LDOS averaged over a band of width `ω/q_bandwidth`
+  until it stalls, then climb again. If that does not beat the best design, climb on from
+  the best design with a fresh memory; stop when that does not improve it either.
+
+Every stage ends on a condition. The result is the best climb design, reported with its
+exact resonance (one eigensolve near ω̂₀) and the LDOS at Re ω₀; `history` holds the
+objective's LDOS and ω̂₀ per evaluation (NaN during escapes).
+"""
+function optimize_grey(
+    c::CavityProblem,
+    p0::AbstractVector;
+    maxeval::Integer = 1000,
+    q_bandwidth::Real = _ESCAPE_Q_BANDWIDTH,
+    verbose::Bool = false,
+)
+    up, broad = PoleObjective(c), PoleObjective(c; q_bandwidth)
+    hv, hw = Float64[], ComplexF64[]
+    used = 0
+    left() = maxeval - used
+    function run(o, p; stall = true)
+        k = length(o.history.value)
+        pb, fb, n, code =
+            lbfgs_box(o, p; maxeval = left(), stiff = () -> o.stiff, leave = stall ? _stall_rule() : (v, n) -> false)
+        used += n
+        verbose &&
+            println(o === up ? "climb " : "escape", ": ", n, " evals, ", code, ", L = ", exp(fb), ", ω̂ = ", o.pole)
+        append!(hv, o.history.value[(k + 1):end])
+        append!(hw, o.history.ω₀[(k + 1):end])
+        (p = pb, f = fb, code = code)
+    end
+    best = run(up, p0; stall = false)
+    while left() >= _MIN_ESCAPE_EVALS
+        e = run(broad, best.p)
+        left() >= _MIN_ESCAPE_EVALS || break
+        x = run(up, e.p; stall = false)
+        x.f > best.f && (best = x; continue)
+        left() >= _MIN_ESCAPE_EVALS || break
+        x = run(up, best.p; stall = false)     # resume from the best design, fresh memory
+        x.f > best.f || break                  # converged and nothing escapes it: done
+        best = x
+    end
+    _grey_result(c, best.p, up, (value = hv, ω₀ = hw, constraint = (real.(hw) .- c.ω) ./ c.ω), best.code, used)
+end
+
+# The design with its exact resonance: the eigenvalue nearest the pole estimate.
+function _grey_result(c, p, up, hist, code, used)
+    ε = permittivity(c.design, p)
+    g = zeros(length(p))
+    up(p, g)
+    r = resonance(c.physics, ε, up.pole; x0 = c.source)
+    L = ldos(c.physics, ε, real(r.ω), c.source) / c.ldos_scale
+    code = used >= length(hist.value) && code in (:LEFT, :FAILURE) ? :STALLED : code
+    r = Resonance(r.ω, expand_field(c.physics, r.u), r.converged)   # on the full grid
+    CavityResult(
+        collect(Float64, p),
+        reshape(ε, size(c.design.grid)),
+        L,
+        r,
+        quality_factor(r),
+        (real(r.ω) - c.ω) / c.ω,
+        hist,
+        code,
+        used,
+    )
+end

@@ -83,6 +83,40 @@ function ldos_gradient(prob::AbstractResonanceProblem, ε, ω, b; F = nothing, s
     imag(z), -im .* dz_dε, imag(dz_dω), v
 end
 
+"""
+    source_pole(prob, ε, ω, b; F=lu(A(ω)), solver=nothing) -> (ω̂₀, gω̂₀, x)
+
+The resonance that the source `b` excites near `ω`, without an eigensolve. Two steps of
+inverse iteration from `b`, `x = A⁻¹b` and `y = A⁻¹Mx`, give the Rayleigh quotient
+
+    λ̂₀ = ω² + xᵀMx / xᵀMy,    ω̂₀ = √λ̂₀.
+
+With `G(λ) = bᵀA(λ)⁻¹b` (λ = ω²), `xᵀMx = G′` and `2xᵀMy = G″`, so `λ̂₀ − λ = 2G′/G″`: the
+pole of `G ≈ a + c/(λ₀ − λ)`, exact for one resonance on any smooth background. Each mode
+enters weighted by its coupling to `b` and by its distance from ω, so ω̂₀ is the mode the
+source sees; when no single mode dominates (a gray start) it is an effective, broad pole.
+
+`gω̂₀` is the holomorphic derivative, δω̂₀ = Σ gω̂₀ δε; it costs one more solve, `w = A⁻¹My`.
+`x` is returned for reuse. Three solves in all, on one factorization at ω (`solver`, a
+[`ShiftedSolver`](@ref) at σ = ω, or `F`).
+"""
+function source_pole(prob::AbstractResonanceProblem, ε, ω, b; F = nothing, solver = nothing)
+    solver === nothing && F === nothing && (F = lu(system_matrix(prob, ε, ω)))
+    linsolve_(r) = solver === nothing ? F \ r : solve(solver, ω, r)
+    x = linsolve_(b)
+    y = linsolve_(_mass_times(prob, ε, x))
+    w = linsolve_(_mass_times(prob, ε, y))
+    N = _bilinear_mass(prob, ε, x, x)
+    D = _bilinear_mass(prob, ε, x, y)
+    ω̂ = sqrt(ω^2 + N / D)
+    # aᵀ δA c = δ(aᵀKc) − ω² δ(aᵀMc) and δx = −A⁻¹ δA x:
+    #   δN = xᵀδM x − 2 yᵀδA x,   δD = 2 xᵀδM y − 2 wᵀδA x − yᵀδA y
+    dA(a, c) = stiffness_vjp(prob, ε, a, c) .- ω^2 .* mass_vjp(prob, ε, a, c)
+    dN = mass_vjp(prob, ε, x, x) .- 2 .* dA(y, x)
+    dD = 2 .* mass_vjp(prob, ε, x, y) .- 2 .* dA(w, x) .- dA(y, y)
+    ω̂, ((dN .* D .- N .* dD) ./ D^2) ./ (2ω̂), x
+end
+
 # aᵀ M(ε) c
 _bilinear_mass(prob, ε, a, c) =
     mass_matrix_is_diagonal(prob) ? sum(a .* mass_diagonal(prob, ε) .* c) : transpose(a) * (mass(prob, ε) * c)
