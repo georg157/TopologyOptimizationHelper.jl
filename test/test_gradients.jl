@@ -170,3 +170,60 @@ end
         @test check_gradient(fw, e.linewidth_gradient, p0; rng = rngp, h = 1e-6, rtol = 1e-4)
     end
 end
+
+@testset "source pole and pole-matched objective ($(D)D)" for D in (1, 2)
+    rngp = MersenneTwister(31)          # own stream: leaves the shared one untouched
+    g = D == 1 ? Grid(2.0; resolution = 15) : Grid((1.6, 1.6); resolution = 10)
+    d =
+        D == 1 ? DesignRegion(g, box_mask(g, 1.4); ε_min = 1, ε_max = 12) :
+        DesignRegion(
+            g,
+            box_mask(g, (1.0, 1.0));
+            ε_max = 6 + 0.01im,
+            filter_radius = 0.15,
+            projection = TanhProjection(4.0),
+        )
+    c = CavityProblem(g, d, point_source(g, center(g)), ω)
+    p0 = 0.3 .+ 0.4rand(rngp, length(d))
+    ε0 = permittivity(d, p0)
+    @testset "source_pole (holomorphic)" begin
+        _, gω̂, _ = source_pole(c.physics, ε0, ω, c.source)
+        for w in (1.0, 1.0im)       # Re(w δω̂) checks both the real and the imaginary part
+            f(ε) = real(w * source_pole(c.physics, ε, ω, c.source)[1])
+            @test check_gradient(f, w .* gω̂, ε0; rng = rngp, h = 1e-7, rtol = 1e-5)
+        end
+    end
+    for q in (nothing, 30)
+        @testset "PoleObjective q_bandwidth=$q" begin
+            o = PoleObjective(c; q_bandwidth = q)
+            gp = zeros(length(p0))
+            o(p0, gp)
+            @test check_gradient(p -> o(p, zeros(length(p))), gp, p0; rng = rngp, h = 1e-6, rtol = 1e-5)
+            if q === nothing    # ∇δ, the stiff direction handed to lbfgs_box
+                o(p0, zeros(length(p0)))
+                dδ = copy(o.stiff[1])
+                @test check_gradient(
+                    p -> (o(p, zeros(length(p))); real(o.pole) - ω),
+                    dδ,
+                    p0;
+                    rng = rngp,
+                    h = 1e-6,
+                    rtol = 1e-5,
+                )
+                on = PoleObjective(c; pinned = true)
+                gt = zeros(length(p0))
+                on(p0, gt)
+                @test abs(dot(gt, dδ)) <= 1e-10 * norm(gt) * norm(dδ)     # tangent to δ = 0
+                @test on.stiff === nothing
+            end
+        end
+    end
+    @testset "retract onto δ = 0" begin
+        o = PoleObjective(c; pinned = true)
+        # start from a design whose pole lies within its linewidth of ω
+        r = optimize_grey(c, p0; maxeval = 300, escapes = false)
+        q = retract(o, clamp.(r.p .+ 1e-3 .* randn(rngp, length(p0)), 0, 1))
+        o(q, zeros(length(q)))
+        @test abs(real(o.pole) - ω) <= 1e-6 * abs(imag(o.pole))
+    end
+end
