@@ -473,12 +473,14 @@ Newton's method on the detuning δ(p) = Re ω̂₀ − ω along its own gradient
 pixels free to move (a pixel the step would push past a bound is held at it, so the step
 stays an exact Newton step): the nearest point of the ridge δ = 0 (to `tol` linewidths).
 Each step costs one factorization and the three pole solves; the evaluation at the returned
-point reuses the last of them. Quadratic convergence; at most 20 steps.
+point reuses the last of them. Quadratic convergence; it also stops when a step fails to halve
+|δ| (round-off: at Q ~ 10⁹, 10⁻⁶ linewidths is below double precision); at most 20 steps.
 """
 function retract(o::PoleObjective, p::AbstractVector; tol = 1e-6)
     c = o.problem
     prob, design, b, ω = c.physics, c.design, c.source, c.ω
     q = collect(Float64, p)
+    δprev = Inf
     for _ in 1:20
         ε = permittivity(design, q)
         S = ShiftedSolver(prob, ε, ω; F = o.factorization)
@@ -487,7 +489,10 @@ function retract(o::PoleObjective, p::AbstractVector; tol = 1e-6)
         pole = source_pole(prob, ε, ω, b; solver = S)
         δ, Γ = real(pole[1]) - ω, -imag(pole[1])
         o.last = (copy(q), S, pole)
-        abs(δ) <= tol * abs(Γ) && break
+        # converged, or at round-off: Newton converges quadratically, so a step that does not
+        # halve |δ| means δ is no longer resolved in double precision
+        (abs(δ) <= tol * abs(Γ) || abs(δ) > abs(δprev) / 2) && break
+        δprev = δ
         # minimum-norm Newton step on the free pixels; a pixel the step would push past a
         # bound is held there and the step recomputed without it (exact Newton on the rest)
         d = design_vjp(design, q, pole[2])
