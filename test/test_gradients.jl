@@ -215,6 +215,13 @@ end
                 on(p0, gt)
                 @test abs(dot(gt, dδ)) <= 1e-10 * norm(gt) * norm(dδ)     # tangent to δ = 0
                 @test on.stiff === nothing
+                # with pixels at the bounds: tangent on the free pixels, held ones point outward
+                pb = clamp.(2 .* rand(rngp, length(p0)) .- 0.5, 0, 1)
+                g0 = randn(rngp, length(p0))
+                gb = TopologyOptimizationHelper._tangent!(copy(g0), dδ, pb)
+                held = ((pb .<= 0) .& (gb .<= 0)) .| ((pb .>= 1) .& (gb .>= 0))
+                @test abs(dot(gb .* .!held, dδ .* .!held)) <= 1e-10 * norm(gb) * norm(dδ)
+                @test any(held) && any((pb .<= 0) .& .!held)   # both kinds of bound pixel occur
             end
         end
     end
