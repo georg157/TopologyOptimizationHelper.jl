@@ -46,6 +46,12 @@ resonance-frequency constraint). It backs Optics Express 34(5), 7629 (preprint a
    resolve.
 4. Core code never depends on `examples/`, `benchmark/` or `paper/`, and never on plotting.
 
+## Experimentation philosophy
+Build up by dimension: 1D → 2D → 3D. Get each one excellent before moving up, then carry every
+speed-up, simplification or fix found at a higher dimension back down to the lower ones and
+re-measure there (e.g. the active-set retraction, found in 2D, gave 5× in 1D). Compare at
+equal factorizations and equal wall time, over several seeds. Keep what wins, drop what doesn't.
+
 ## Style
 Explicit adjoints over AD for anything in the inner loop. Docstrings on all exports.
 Physics conventions: e^{-iωt}, c = 1, ω = 2π/λ, Im ω₀ < 0 for leaky modes.
