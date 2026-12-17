@@ -377,6 +377,7 @@ mutable struct PoleObjective{C <: CavityProblem}
     pinned::Bool          # on the ridge δ = 0: gradient projected along it (see `retract`)
     factorizations::Int
     history::NamedTuple{(:value, :ω₀), Tuple{Vector{Float64}, Vector{ComplexF64}}}
+    last::Any             # (p, solver, ω̂, ∇ω̂, x) of the last retraction, reused by the evaluation at p
 end
 PoleObjective(c::CavityProblem; q_bandwidth = nothing, pinned = false) = PoleObjective(
     c,
@@ -387,20 +388,27 @@ PoleObjective(c::CavityProblem; q_bandwidth = nothing, pinned = false) = PoleObj
     pinned,
     0,
     (value = Float64[], ω₀ = ComplexF64[]),
+    nothing,
 )
 
 function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
     c = o.problem
     prob, design, b, ω = c.physics, c.design, c.source, c.ω
     ε = permittivity(design, p)
-    S = ShiftedSolver(prob, ε, ω; F = o.factorization)
-    o.factorization = S.F
-    o.factorizations += 1
+    last, o.last = o.last, nothing
+    reuse = o.q_bandwidth === nothing && last !== nothing && last[1] == p
+    if reuse
+        S = last[2]
+    else
+        S = ShiftedSolver(prob, ε, ω; F = o.factorization)
+        o.factorization = S.F
+        o.factorizations += 1
+    end
     if o.q_bandwidth !== nothing
         L, gε, _, _ = ldos_gradient(prob, ε, complex_frequency(ω, o.q_bandwidth), b; solver = S)
         ω̂, o.stiff = complex(NaN, NaN), nothing
     else
-        ω̂, gω̂, x = source_pole(prob, ε, ω, b; solver = S)
+        ω̂, gω̂, x = reuse ? last[3] : source_pole(prob, ε, ω, b; solver = S)
         e = ω̂ - ω
         W = abs(e)
         ωc = ω + im * W
@@ -431,8 +439,10 @@ end
     retract(o::PoleObjective, p; tol=1e-6) -> p′
 
 Newton's method on the detuning δ(p) = Re ω̂₀ − ω along its own gradient, restricted to the
-pixels free to move: the nearest point of the ridge δ = 0 (to `tol` linewidths). Each step
-costs one factorization and the three pole solves. Quadratic convergence; at most 20 steps.
+pixels free to move (a pixel the step would push past a bound is held at it, so the step
+stays an exact Newton step): the nearest point of the ridge δ = 0 (to `tol` linewidths).
+Each step costs one factorization and the three pole solves; the evaluation at the returned
+point reuses the last of them. Quadratic convergence; at most 20 steps.
 """
 function retract(o::PoleObjective, p::AbstractVector; tol = 1e-6)
     c = o.problem
@@ -443,12 +453,21 @@ function retract(o::PoleObjective, p::AbstractVector; tol = 1e-6)
         S = ShiftedSolver(prob, ε, ω; F = o.factorization)
         o.factorization = S.F
         o.factorizations += 1
-        ω̂, gω̂, _ = source_pole(prob, ε, ω, b; solver = S)
-        δ, Γ = real(ω̂) - ω, -imag(ω̂)
+        pole = source_pole(prob, ε, ω, b; solver = S)
+        δ, Γ = real(pole[1]) - ω, -imag(pole[1])
+        o.last = (copy(q), S, pole)
         abs(δ) <= tol * abs(Γ) && break
-        d = design_vjp(design, q, gω̂)
-        d .*= (q .> 0 .|| d .< 0) .& (q .< 1 .|| d .> 0)
-        q .= clamp.(q .- (δ / dot(d, d)) .* d, 0.0, 1.0)
+        # minimum-norm Newton step on the free pixels; a pixel the step would push past a
+        # bound is held there and the step recomputed without it (exact Newton on the rest)
+        d = design_vjp(design, q, pole[2])
+        free = (q .> 0 .|| δ .* d .> 0) .& (q .< 1 .|| δ .* d .< 0)
+        any(free) || break
+        while any(free)
+            step = q .- (δ / sum(abs2, d[free])) .* (d .* free)
+            out = free .& ((step .< 0) .| (step .> 1))
+            any(out) || (q .= step; break)
+            free .&= .!out
+        end
     end
     q
 end
