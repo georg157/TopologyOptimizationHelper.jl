@@ -305,6 +305,10 @@ Maximize `f(p, g) -> value` (gradient written into `g`) over `p ∈ [0,1]ⁿ`.
 * **Line search**: strong Wolfe (Nocedal & Wright, Alg. 3.5–3.6) on the projected path
   `clamp(p + t d, 0, 1)`, constants 10⁻⁴ and 0.9: each step reaches near the 1D optimum and
   every secant pair carries positive curvature. Steps may grow beyond the quasi-Newton step.
+* **Manifold** (optional): `retract(p)` maps every trial point onto a constraint surface
+  and `f` returns its gradient tangent to it (Riemannian L-BFGS, vector transport by
+  projection). `cost()` counts work other than calls to `f` (for example factorizations
+  in the retraction) against `maxeval`.
 * **Stops**: `leave(best value, evaluations)` returns true (`:LEFT`), the budget (`:MAXEVAL_REACHED`),
   a zero projected gradient (`:SUCCESS`), or a line search that fails twice in a row, the
   second time from a cleared memory (`:FAILURE`).
@@ -318,15 +322,19 @@ function lbfgs_box(
     memory::Integer = 10,
     stiff = () -> nothing,
     leave = (v, n) -> false,
+    retract = identity,
+    cost = nothing,
 )
     n = length(p0)
     nev, best, stop = Ref(0), Ref((-Inf, clamp.(collect(Float64, p0), 0.0, 1.0))), Ref(false)
     more() = nev[] < maxeval && !stop[]
     # minimize φ = −f; each trial carries the stiff data of its own point
+    c0 = cost === nothing ? 0 : cost()
     function trial(z)
+        z = retract(z)
         g = zeros(n)
         v = f(z, g)
-        nev[] += 1
+        nev[] = cost === nothing ? nev[] + 1 : cost() - c0
         isfinite(v) && v > best[][1] && (best[] = (v, copy(z)))
         stop[] = stop[] || leave(exp(best[][1]), nev[])
         (z = z, φ = -v, g = -g, stiff = stiff())

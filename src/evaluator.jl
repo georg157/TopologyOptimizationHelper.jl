@@ -374,14 +374,18 @@ mutable struct PoleObjective{C <: CavityProblem}
     factorization::Any
     pole::ComplexF64
     stiff::Any
+    pinned::Bool          # on the ridge δ = 0: gradient projected along it (see `retract`)
+    factorizations::Int
     history::NamedTuple{(:value, :ω₀), Tuple{Vector{Float64}, Vector{ComplexF64}}}
 end
-PoleObjective(c::CavityProblem; q_bandwidth = nothing) = PoleObjective(
+PoleObjective(c::CavityProblem; q_bandwidth = nothing, pinned = false) = PoleObjective(
     c,
     q_bandwidth === nothing ? nothing : Float64(q_bandwidth),
     nothing,
     complex(NaN, NaN),
     nothing,
+    pinned,
+    0,
     (value = Float64[], ω₀ = ComplexF64[]),
 )
 
@@ -391,6 +395,7 @@ function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
     ε = permittivity(design, p)
     S = ShiftedSolver(prob, ε, ω; F = o.factorization)
     o.factorization = S.F
+    o.factorizations += 1
     if o.q_bandwidth !== nothing
         L, gε, _, _ = ldos_gradient(prob, ε, complex_frequency(ω, o.q_bandwidth), b; solver = S)
         ω̂, o.stiff = complex(NaN, NaN), nothing
@@ -411,8 +416,39 @@ function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
     L /= c.ldos_scale
     (isfinite(L) && L > 0) || throw(PrecisionLimitError(L, NaN))
     g .= design_vjp(design, p, gε ./ (c.ldos_scale * L))
+    if o.pinned && o.stiff !== nothing   # tangent to δ = 0; the stiff direction is then not in the problem
+        d = o.stiff[1]
+        g .-= (dot(g, d) / dot(d, d)) .* d
+        o.stiff = nothing
+    end
     o.pole = ω̂
     push!(o.history.value, L)
     push!(o.history.ω₀, ω̂)
     log(L)
+end
+
+"""
+    retract(o::PoleObjective, p; tol=1e-6) -> p′
+
+Newton's method on the detuning δ(p) = Re ω̂₀ − ω along its own gradient, restricted to the
+pixels free to move: the nearest point of the ridge δ = 0 (to `tol` linewidths). Each step
+costs one factorization and the three pole solves. Quadratic convergence; at most 20 steps.
+"""
+function retract(o::PoleObjective, p::AbstractVector; tol = 1e-6)
+    c = o.problem
+    prob, design, b, ω = c.physics, c.design, c.source, c.ω
+    q = collect(Float64, p)
+    for _ in 1:20
+        ε = permittivity(design, q)
+        S = ShiftedSolver(prob, ε, ω; F = o.factorization)
+        o.factorization = S.F
+        o.factorizations += 1
+        ω̂, gω̂, _ = source_pole(prob, ε, ω, b; solver = S)
+        δ, Γ = real(ω̂) - ω, -imag(ω̂)
+        abs(δ) <= tol * abs(Γ) && break
+        d = design_vjp(design, q, gω̂)
+        d .*= (q .> 0 .|| d .< 0) .& (q .< 1 .|| d .> 0)
+        q .= clamp.(q .- (δ / dot(d, d)) .* d, 0.0, 1.0)
+    end
+    q
 end
