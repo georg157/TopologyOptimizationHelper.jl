@@ -153,3 +153,35 @@ end
     r0 = optimize_cavity(c2, p2; maxeval = 200, binarize = false)
     @test vec(r0.ε) ≈ permittivity(d2, r0.p)
 end
+
+@testset "lbfgs_box" begin
+    # max −½ (p − c)ᵀ H (p − c) on [0,1]ⁿ, stiff along one direction; optimum = clamp(c)
+    rngq = MersenneTwister(41)
+    n = 20
+    v = normalize(randn(rngq, n))
+    H = I + 1e6 * v * v'                     # one stiff direction, known in closed form
+    ctr = 1.4 .* rand(rngq, n) .- 0.2
+    f(p, g) = (r = p .- ctr; g .= -(H * r); -0.5dot(r, H * r))
+    for stiff in (() -> nothing, () -> (v, 1e6))
+        p, fp, n_eval, code = lbfgs_box(f, fill(0.5, n); maxeval = 2000, stiff)
+        # KKT on the box: zero gradient on free coordinates, correct signs on active ones
+        g = zeros(n)
+        f(p, g)
+        free = (p .> 1e-9) .& (p .< 1 - 1e-9)
+        @test norm(g[free]) < 1e-4
+        @test all(g[p .<= 1e-9] .<= 1e-6) && all(g[p .>= 1 - 1e-9] .>= -1e-6)
+        @test fp ≈ f(p, zeros(n))
+    end
+end
+
+@testset "optimize_grey (1D)" begin
+    g = Grid(3.0; resolution = 20)
+    d = DesignRegion(g, box_mask(g, 3.0); ε_min = 1, ε_max = 12)
+    c = CavityProblem(g, d, point_source(g, center(g)), 2π)
+    p0 = 0.4 .+ 0.2rand(MersenneTwister(3), length(d))
+    r = optimize_grey(c, p0; maxeval = 400)
+    @test r.evaluations <= 400 + 25            # a retraction may finish past the budget
+    @test abs(real(r.resonance.ω) - 2π) <= -imag(r.resonance.ω)   # the target lies within the linewidth
+    @test r.value > 100 * ldos(c.physics, permittivity(d, p0), 2π, c.source) / c.ldos_scale
+    @test length(r.history.value) == length(r.history.ω₀)
+end
