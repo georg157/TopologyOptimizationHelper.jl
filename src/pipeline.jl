@@ -499,20 +499,26 @@ end
 # Gray optimizer: pole-matched climbs and broadband escapes, L-BFGS throughout
 
 """
-    optimize_grey(problem, p0; maxeval=1000, q_bandwidth=30) -> CavityResult
+    optimize_grey(problem, p0; maxeval=1000, ridge=true, escapes=true, q_bandwidth=30, verbose=false)
+        -> CavityResult
 
 Maximize the LDOS of a resonance at the target ω over gray designs `p ∈ [0,1]ⁿ`, with one
-factorization per evaluation and no eigensolve or constraint until the end.
+factorization per evaluation and no eigensolve until the end.
 
-* **Climb**: [`lbfgs_box`](@ref) on the pole-matched objective ([`PoleObjective`](@ref)):
-  log LDOS at `ω + i|ω̂₀ − ω|`, with the detuning gradient as the known stiff direction,
-  until the half-stage stall rule fires or L-BFGS stops.
-* **Escape**: from the best design, the LDOS averaged over a band of width `ω/q_bandwidth`
-  until it stalls, then climb again. If that does not beat the best design, climb on from
-  the best design with a fresh memory; stop when that does not improve it either.
+1. **Climb** with [`lbfgs_box`](@ref) on the pole-matched objective ([`PoleObjective`](@ref)),
+   log LDOS at `ω + i|ω̂₀ − ω|`, with the detuning gradient as the known stiff direction,
+   until ω lies within the pole's linewidth (`|δ| ≤ Γ`), or L-BFGS converges.
+2. **Ridge**: then follow the ridge δ = 0. Each trial point is pulled back onto it by
+   Newton's method on δ ([`retract`](@ref), 1–3 factorizations), and the gradient is taken
+   tangent to it. At high Q the ridge is narrower than any useful step (its width in `p` is
+   about `Γ/|∇δ|`), so straight steps fall off it while steps along it stay long.
+3. **Escapes** (`escapes = true`): when a climb converges, re-broaden from the best design
+   (LDOS averaged over a band of width `ω/q_bandwidth`) until that stalls, then climb again.
+   If that does not beat the best design, climb on from the best design with a fresh
+   memory; stop when that does not improve it either.
 
-Every stage ends on a condition. The result is the best climb design, reported with its
-exact resonance (one eigensolve near ω̂₀) and the LDOS at Re ω₀; `history` holds the
+`maxeval` counts factorizations. Every stage ends on a condition. The result is reported
+with its exact resonance (one eigensolve near ω̂₀) and the LDOS at Re ω₀; `history` holds the
 objective's LDOS and ω̂₀ per evaluation (NaN during escapes).
 """
 function optimize_grey(
@@ -520,31 +526,60 @@ function optimize_grey(
     p0::AbstractVector;
     maxeval::Integer = 1000,
     q_bandwidth::Real = _ESCAPE_Q_BANDWIDTH,
+    ridge::Bool = true,
+    escapes::Bool = true,
     verbose::Bool = false,
 )
-    up, broad = PoleObjective(c), PoleObjective(c; q_bandwidth)
+    up, on, broad = PoleObjective(c), PoleObjective(c; pinned = true), PoleObjective(c; q_bandwidth)
     hv, hw = Float64[], ComplexF64[]
     used = 0
     left() = maxeval - used
-    function run(o, p; stall = true)
+    run(o, p; stall = false) = run_leave(o, p, stall ? _stall_rule() : (v, n) -> false)
+    function run_leave(o, p, leave)
         k = length(o.history.value)
-        pb, fb, n, code =
-            lbfgs_box(o, p; maxeval = left(), stiff = () -> o.stiff, leave = stall ? _stall_rule() : (v, n) -> false)
+        pb, fb, n, code = lbfgs_box(
+            o,
+            p;
+            maxeval = left(),
+            stiff = () -> o.stiff,
+            leave = leave,
+            retract = o.pinned ? (z -> retract(o, z)) : identity,
+            cost = () -> o.factorizations,
+        )
         used += n
-        verbose &&
-            println(o === up ? "climb " : "escape", ": ", n, " evals, ", code, ", L = ", exp(fb), ", ω̂ = ", o.pole)
+        verbose && println(
+            o === up ? "climb " : o === on ? "ridge " : "escape",
+            ": ",
+            n,
+            " factorizations, ",
+            code,
+            ", L = ",
+            exp(fb),
+            ", ω̂ = ",
+            o.pole,
+        )
         append!(hv, o.history.value[(k + 1):end])
         append!(hw, o.history.ω₀[(k + 1):end])
         (p = pb, f = fb, code = code)
     end
-    best = run(up, p0; stall = false)
-    while left() >= _MIN_ESCAPE_EVALS
-        e = run(broad, best.p)
+    # climb until ω lies within the pole's linewidth (or L-BFGS converges), then along the
+    # ridge δ = 0 until that converges
+    # the ridge exists once the target lies within the pole's linewidth, |δ| ≤ Γ
+    inside = (v, n) -> abs(real(up.pole) - c.ω) <= -imag(up.pole)
+    function climb(p)
+        x = run_leave(up, p, ridge ? inside : (v, n) -> false)
+        (ridge && left() >= _MIN_ESCAPE_EVALS) || return x
+        y = run(on, x.p)
+        y.f > x.f ? y : x
+    end
+    best = climb(p0)
+    while escapes && left() >= _MIN_ESCAPE_EVALS
+        e = run(broad, best.p; stall = true)
         left() >= _MIN_ESCAPE_EVALS || break
-        x = run(up, e.p; stall = false)
+        x = climb(e.p)
         x.f > best.f && (best = x; continue)
         left() >= _MIN_ESCAPE_EVALS || break
-        x = run(up, best.p; stall = false)     # resume from the best design, fresh memory
+        x = climb(best.p)                      # resume from the best design, fresh memory
         x.f > best.f || break                  # converged and nothing escapes it: done
         best = x
     end
