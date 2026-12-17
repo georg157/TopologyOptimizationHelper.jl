@@ -425,14 +425,45 @@ function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
     (isfinite(L) && L > 0) || throw(PrecisionLimitError(L, NaN))
     g .= design_vjp(design, p, gε ./ (c.ldos_scale * L))
     if o.pinned && o.stiff !== nothing   # tangent to δ = 0; the stiff direction is then not in the problem
-        d = o.stiff[1]
-        g .-= (dot(g, d) / dot(d, d)) .* d
+        _tangent!(g, o.stiff[1], p)
         o.stiff = nothing
     end
     o.pole = ω̂
     push!(o.history.value, L)
     push!(o.history.ω₀, ω̂)
     log(L)
+end
+
+# Tangent gradient on the ridge with bounds: g − μd, where the scalar μ makes the box-clipped
+# direction tangent, Σ dᵢ clip(gᵢ − μdᵢ) = 0 (clip: ≥ 0 at a lower bound, ≤ 0 at an upper
+# one). That sum is monotone in μ, so bisection finds it; μ is then exact on the unclipped
+# set. The optimizer holds exactly the pixels whose entry points outward of their bound, so a
+# step along the rest leaves δ unchanged to first order. Without pixels at bounds this is the
+# orthogonal projection g − (g⋅d / d⋅d) d.
+function _tangent!(g, d, p)
+    lo, up = p .<= 0, p .>= 1
+    clip(μ) = (x = g .- μ .* d; @. ifelse(lo, max(x, 0), ifelse(up, min(x, 0), x)))
+    φ(μ) = dot(d, clip(μ))
+    μ = dot(g, d) / dot(d, d)
+    a, b, h = μ, μ, abs(μ) + 1
+    while φ(a) < 0
+        a -= h
+        h *= 2
+    end
+    while φ(b) > 0
+        b += h
+        h *= 2
+    end
+    for _ in 1:200
+        m = (a + b) / 2
+        (m == a || m == b) && break
+        φ(m) > 0 ? (a = m) : (b = m)
+    end
+    μ = (a + b) / 2
+    free = .!(lo .| up) .| (lo .& (g .- μ .* d .> 0)) .| (up .& (g .- μ .* d .< 0))
+    dd = sum(abs2, d[free])
+    dd > 0 && (μ = dot(g[free], d[free]) / dd)
+    g .-= μ .* d
 end
 
 """
