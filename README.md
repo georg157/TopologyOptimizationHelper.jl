@@ -84,6 +84,7 @@ linked in the same tree as the repository:
 ├── examples/        runnable tutorials           → examples/README.md
 ├── paper/           reproduce the publications   → paper/README.md
 ├── benchmark/       performance + legacy code    → benchmark/README.md
+├── ext/             optional extensions (Pardiso) → ext/README.md
 └── .github/         CI configuration             → .github/README.md
     └── workflows/                                → .github/workflows/README.md
 ```

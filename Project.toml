@@ -11,11 +11,18 @@ NLopt = "76087f3c-5699-56af-9a33-bf431cd00edd"
 SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
 StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
 
+[weakdeps]
+Pardiso = "46dd5b70-b6fb-5a00-ae2d-e8fea33afaf2"
+
+[extensions]
+TopologyOptimizationHelperPardisoExt = "Pardiso"
+
 [compat]
 ForwardDiff = "0.10, 1"
 KrylovKit = "0.8, 0.9, 0.10"
 LinearAlgebra = "1.10"
 NLopt = "1"
+Pardiso = "1"
 SparseArrays = "1.10"
 StaticArrays = "1"
 julia = "1.10"
@@ -25,8 +32,9 @@ Test = "1.10"
 
 [extras]
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+Pardiso = "46dd5b70-b6fb-5a00-ae2d-e8fea33afaf2"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Aqua", "Random", "Test"]
+test = ["Aqua", "Pardiso", "Random", "Test"]

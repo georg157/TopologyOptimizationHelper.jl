@@ -2,7 +2,8 @@
 
 Guidance for coding agents. Human-facing overview: [README.md](README.md).
 Child guides: [src/](src/CLAUDE.md) · [test/](test/CLAUDE.md) · [examples/](examples/CLAUDE.md) ·
-[paper/](paper/CLAUDE.md) · [benchmark/](benchmark/CLAUDE.md) · [.github/](.github/CLAUDE.md)
+[paper/](paper/CLAUDE.md) · [benchmark/](benchmark/CLAUDE.md) · [ext/](ext/CLAUDE.md) ·
+[.github/](.github/CLAUDE.md)
 
 ## What this is
 A Julia package for topology optimization of resonant cavities (LDOS / Q maximization with a
