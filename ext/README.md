@@ -6,7 +6,7 @@ Loaded automatically when the extra package is loaded; the core never depends on
 
 | file | loaded by | what it adds |
 |---|---|---|
-| [`TopologyOptimizationHelperPardisoExt.jl`](TopologyOptimizationHelperPardisoExt.jl) | `import Pardiso` | `set_linear_solver!(:pardiso; threads)`: MKL Pardiso's complex-symmetric LDLᵀ for every factorization |
+| [`TopologyOptimizationHelperPardisoExt.jl`](TopologyOptimizationHelperPardisoExt.jl) | `import Pardiso` | MKL Pardiso's complex-symmetric LDLᵀ for every factorization, selected on load (multi-core machines); `set_linear_solver!` to change |
 
 ```julia
 using TopologyOptimizationHelper; import Pardiso

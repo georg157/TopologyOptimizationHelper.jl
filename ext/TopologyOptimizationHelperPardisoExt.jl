@@ -1,4 +1,5 @@
-# MKL Pardiso as the sparse factorization behind ShiftedSolver: set_linear_solver!(:pardiso)
+# MKL Pardiso as the sparse factorization behind ShiftedSolver: selected when Pardiso is
+# loaded on a multi-core machine; set_linear_solver!(:umfpack) / (:pardiso; threads) to change
 module TopologyOptimizationHelperPardisoExt
 
 using TopologyOptimizationHelper, Pardiso, SparseArrays, LinearAlgebra
@@ -45,5 +46,8 @@ function TOH._factorizer(::Val{:pardiso}, threads::Int)
     BLAS.set_num_threads(1)
     (A, F) -> _factorize(A, F, threads)
 end
+
+# Loading Pardiso selects it on a multi-core machine (single-threaded it is slower than UMFPACK).
+__init__() = Sys.CPU_THREADS > 1 && TOH.set_linear_solver!(:pardiso; threads = Sys.CPU_THREADS)
 
 end

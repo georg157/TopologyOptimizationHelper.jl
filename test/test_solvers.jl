@@ -1,8 +1,6 @@
 # Phase 1 machinery: one factorization per design, shifted solves, fast mode tracking,
 # threaded multistart. Accuracy is always compared against direct sparse LU.
 
-import Pardiso   # loads the extension (`using` would clash: Pardiso exports `solve`)
-
 ω = 2π
 
 @testset "ShiftedSolver accuracy (incl. Q ≈ 4e7)" begin
@@ -146,7 +144,13 @@ end
     @test rel(TopologyOptimizationHelper.refine_resonance(P, ε, r, F)) < 1e-13
 end
 
+import Pardiso   # loads the extension, which selects Pardiso (`using` would clash: Pardiso exports `solve`)
+
 @testset "linear solver backends (UMFPACK, Pardiso extension)" begin
+    # loading Pardiso selected it (multi-core machine)
+    Sys.CPU_THREADS > 1 && @test TopologyOptimizationHelper._FACTORIZE[] !== TopologyOptimizationHelper._umfpack
+    set_linear_solver!(:umfpack)
+    @test TopologyOptimizationHelper._FACTORIZE[] === TopologyOptimizationHelper._umfpack
     @test_throws ArgumentError set_linear_solver!(:nonsense)
     g = Grid((2.0, 2.0); resolution = 12)
     design = DesignRegion(g, box_mask(g, (1.4, 1.4)); ε_max = 6 + 1e-4im, filter_radius = 0.1)
