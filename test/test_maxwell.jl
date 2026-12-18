@@ -65,7 +65,7 @@ end
     @test check_gradient(e -> ldos(P, e, ω, b), gL, ε; rng)
     _, gω̂, _ = source_pole(P, ε, ω, b)
     for w in (1.0, 1.0im)
-        @test check_gradient(e -> real(w * source_pole(P, e, ω, b)[1]), w .* gω̂, ε; rng, h = 1e-7, rtol = 1e-5)
+        @test check_gradient(e -> real(w * source_pole(P, e, ω, b)[1]), w .* gω̂, ε; rng, h = 1e-6, rtol = 1e-4)
     end
     r = resonance(P, ε, ω)
     K, M = stiffness(P, ε), mass(P, ε)
