@@ -308,6 +308,10 @@ function ShiftedSolver(
     )
 end
 
+# Whether solves with a factorization may miss the backward-error target (a backend that
+# perturbs small pivots says so; the solve at σ is then checked and refined)
+_inexact(F) = false
+
 _normest1(A::SparseMatrixCSC) = maximum(sum(abs, view(A.nzval, nzrange(A, j))) for j in 1:size(A, 2))
 
 _backward_error(A, x, r, nA) = last(_residual(A, x, r, nA))
@@ -336,7 +340,8 @@ target; otherwise the refinement starts from it (or from `A(σ)⁻¹r` without o
 function solve(S::ShiftedSolver, ω::Number, r::AbstractVector; x0 = nothing)
     if ω == S.σ
         S.stats[:direct] += 1
-        return S.F \ r
+        _inexact(S.F) || return S.F \ r
+        x0 = S.F \ r       # perturbed pivots: check it and refine like a shifted solve
     end
     A = system_matrix(S.prob, S.ε, ω)
     nA = _normest1(A)

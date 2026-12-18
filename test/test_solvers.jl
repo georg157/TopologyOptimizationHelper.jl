@@ -126,3 +126,30 @@ import Pardiso   # loads the extension, which selects Pardiso (`using` would cla
         set_linear_solver!(:umfpack)
     end
 end
+
+# A backend that perturbs pivots (as MKL Pardiso may) marks its factorization inexact:
+# then even solves at σ are checked against the backward-error target and refined.
+struct PerturbedLU
+    F::Any
+end
+Base.:\(F::PerturbedLU, r::AbstractVector) = F.F \ r
+TOH._inexact(::PerturbedLU) = true
+
+@testset "inexact factorization is refined at σ" begin
+    g = Grid(3.0; resolution = 30)
+    P = ScalarHelmholtz(g; ω_pml = ω)
+    ε = ComplexF64.(1 .+ 3rand(MersenneTwister(4), length(g)))
+    b = ComplexF64.(point_source(g, center(g)))
+    A = system_matrix(P, ε, ω)
+    old = TOH._FACTORIZE[]
+    try
+        TOH._FACTORIZE[] = (A, F) -> PerturbedLU(lu(A + 1e-6 * opnorm(A, 1) * I))
+        S = ShiftedSolver(P, ε, ω)
+        @test TOH._backward_error(A, S.F \ b, b, TOH._normest1(A)) > 1e-10     # the raw solve is off
+        x = solve(S, ω, b)
+        @test TOH._backward_error(A, x, b, TOH._normest1(A)) <= 1e-13
+        @test x ≈ A \ b rtol = 1e-10
+    finally
+        TOH._FACTORIZE[] = old
+    end
+end
