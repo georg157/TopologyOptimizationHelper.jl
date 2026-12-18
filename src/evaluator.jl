@@ -275,12 +275,16 @@ function retract(o::PoleObjective, p::AbstractVector; tol = 0.1)
         d = design_vjp(design, q, pole[2])
         free = (q .> 0 .|| δ .* d .> 0) .& (q .< 1 .|| δ .* d .< 0)
         any(free) || break
+        free0 = copy(free)
         while any(free)
             step = q .- (δ / sum(abs2, d[free])) .* (d .* free)
             out = free .& ((step .< 0) .| (step .> 1))
             any(out) || (q .= step; break)
             free .&= .!out
         end
+        # every pixel hit a bound: take the clamped step over the first free set instead of
+        # leaving q unmoved (the halving test above still guards it)
+        any(free) || (q .= clamp.(q .- (δ / sum(abs2, d[free0])) .* (d .* free0), 0, 1))
     end
     q
 end
