@@ -2,19 +2,18 @@
     TopologyOptimizationHelper
 
 Topology optimization of resonant cavities: maximize the local density of states (LDOS)
-or quality factor of a resonance while constraining its frequency, with adjoint gradients,
-mode tracking, filtering/projection, and pluggable physics.
+of a resonance at a target frequency, with adjoint gradients, filtering/projection and
+pluggable physics.
 
 See the README for a tour; the main entry points are [`Grid`](@ref),
-[`ScalarHelmholtz`](@ref), [`DesignRegion`](@ref), [`CavityProblem`](@ref) and
-[`optimize_cavity`](@ref).
+[`ScalarHelmholtz`](@ref), [`DesignRegion`](@ref), [`CavityProblem`](@ref),
+[`optimize_grey`](@ref) and [`optimize_binary`](@ref).
 """
 module TopologyOptimizationHelper
 
 using LinearAlgebra
 using SparseArrays
 using KrylovKit: eigsolve, linsolve, Arnoldi, GMRES
-using NLopt: NLopt, Opt, equality_constraint!, inequality_constraint!
 using ForwardDiff: ForwardDiff
 using StaticArrays: SVector
 
@@ -58,25 +57,11 @@ export ldos,
     ldos_gradient,
     Resonance,
     resonance,
-    resonance_gradient,
-    modal_ldos,
-    modal_ldos_gradient,
-    refine_resonance,
     quality_factor,
     ShiftedSolver,
     solve
 # optimization
-export CavityProblem,
-    CavityEvaluator,
-    CavityResult,
-    Evaluation,
-    evaluate!,
-    set_reference!,
-    optimize_cavity,
-    successive_refinement,
-    bandwidth_continuation,
-    ldos_bound,
-    optimize_multistart
+export CavityProblem, CavityResult, PrecisionLimitError, ldos_bound
 # references
 export fabry_perot_permittivity
 export source_pole, PoleObjective, retract, lbfgs_box, optimize_grey, optimize_binary

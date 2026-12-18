@@ -38,26 +38,6 @@ rng = MersenneTwister(10)
             @test check_gradient(w -> ldos(P, ε0, w[1] + im * imag(ω̃), b), [dω], [real(ω̃)]; directions = 1, rng)
         end
     end
-
-    @testset "modal LDOS (eigenvector sensitivity)" begin
-        for b in (b_real, b_cplx)
-            r = resonance(P, ε0, ω; tol = 1e-13)
-            L, gm, _, fallback = modal_ldos_gradient(P, ε0, r, b)
-            @test !fallback
-            fm(ε) = modal_ldos(P, ε, resonance(P, ε, real(r.ω); u_prev = r.u, tol = 1e-13), b)
-            @test L ≈ fm(ε0)
-            @test check_gradient(fm, gm, ε0; rng)
-            @test check_gradient(x -> fm(ε0 .+ x), real.(gm), zeros(n); rng)
-        end
-    end
-
-    @testset "resonance ω₀" begin
-        r = resonance(P, ε0, ω)
-        gω = resonance_gradient(P, ε0, r)
-        track(ε) = resonance(P, ε, real(r.ω); u_prev = r.u).ω
-        @test check_gradient(ε -> real(track(ε)), gω, ε0; rng, rtol = 1e-5)
-        @test check_gradient(ε -> imag(track(ε)), -im .* gω, ε0; rng, rtol = 1e-5)
-    end
 end
 
 @testset "design maps" begin
@@ -113,64 +93,6 @@ end
     )
 end
 
-@testset "end-to-end objectives ($(D)D)" for D in (1, 2)
-    g = D == 1 ? Grid(3.0; resolution = 20) : Grid((1.6, 1.6); resolution = 10)
-    mask = D == 1 ? box_mask(g, 2.0) : box_mask(g, (1.0, 1.0))
-    proj = D == 1 ? NoProjection() : TanhProjection(4.0)
-    d = DesignRegion(g, mask; ε_max = 6 + 0.01im, filter_radius = D == 1 ? 0 : 0.15, projection = proj)
-    b = point_source(g, center(g))
-    c = CavityProblem(g, d, b, ω)
-    p0 = 0.3 .+ 0.4rand(rng, length(d))
-    cases = [(o, l) for o in (:fixed_frequency_ldos, :resonant_ldos) for l in (false, true)]
-    push!(cases, (:modal_ldos, false))    # can be negative on a low-Q start, so no log here
-    append!(cases, [(:averaged_ldos, false), (:averaged_ldos, true)])
-    for (objective, logscale) in cases
-        @testset "$objective log=$logscale" begin
-            for mode in (:nearest, :overlap)
-                ev = CavityEvaluator(c; objective, logscale, mode, q_bandwidth = 30)
-                set_reference!(ev, resonance(c.physics, permittivity(d, p0), ω))
-                e = evaluate!(ev, p0)
-                # objective and constraint are pure functions of p for a fixed reference
-                f(p) = (ev.last = nothing; evaluate!(ev, p).objective)
-                fc(p) = (ev.last = nothing; evaluate!(ev, p).constraint)
-                # :modal_ldos depends on the eigenvector, polished to round-off (Newton step in
-                # refine_resonance); with inverse iteration alone it was noisy at 1e-8 and the
-                # 2D :nearest case missed by up to 3e-3
-                ftol = objective == :modal_ldos ? 1e-7 : 1e-4
-                @test check_gradient(f, e.objective_gradient, p0; rng, h = 1e-6, rtol = ftol)
-                @test check_gradient(fc, e.constraint_gradient, p0; rng, h = 1e-6, rtol = 1e-4)
-                fw(p) = (ev.last = nothing; evaluate!(ev, p).linewidth)
-                @test check_gradient(fw, e.linewidth_gradient, p0; rng, h = 1e-6, rtol = 1e-4)
-            end
-        end
-    end
-end
-
-@testset "Purcell mode selection" begin
-    # pure function of p: objective, constraint and linewidth gradients match finite differences
-    rngp = MersenneTwister(21)          # own stream: leaves the shared one untouched
-    g = Grid((1.6, 1.6); resolution = 10)
-    d = DesignRegion(
-        g,
-        box_mask(g, (1.0, 1.0));
-        ε_max = 6 + 0.01im,
-        filter_radius = 0.15,
-        projection = TanhProjection(4.0),
-    )
-    c = CavityProblem(g, d, point_source(g, center(g)), ω)
-    p0 = 0.3 .+ 0.4rand(rngp, length(d))
-    for logscale in (false, true)
-        ev = CavityEvaluator(c; objective = :resonant_ldos, logscale, mode = :purcell)
-        e = evaluate!(ev, p0)
-        f(p) = (ev.last = nothing; evaluate!(ev, p).objective)
-        fc(p) = (ev.last = nothing; evaluate!(ev, p).constraint)
-        fw(p) = (ev.last = nothing; evaluate!(ev, p).linewidth)
-        @test check_gradient(f, e.objective_gradient, p0; rng = rngp, h = 1e-6, rtol = 1e-4)
-        @test check_gradient(fc, e.constraint_gradient, p0; rng = rngp, h = 1e-6, rtol = 1e-4)
-        @test check_gradient(fw, e.linewidth_gradient, p0; rng = rngp, h = 1e-6, rtol = 1e-4)
-    end
-end
-
 @testset "source pole and pole-matched objective ($(D)D)" for D in (1, 2)
     rngp = MersenneTwister(31)          # own stream: leaves the shared one untouched
     g = D == 1 ? Grid(2.0; resolution = 15) : Grid((1.6, 1.6); resolution = 10)
@@ -193,13 +115,15 @@ end
             @test check_gradient(f, w .* gω̂, ε0; rng = rngp, h = 1e-7, rtol = 1e-5)
         end
     end
-    for q in (nothing, 30)
-        @testset "PoleObjective q_bandwidth=$q" begin
-            o = PoleObjective(c; q_bandwidth = q)
+    for binary in (false, true)
+        D == 1 && binary && continue     # binary needs a filtered design (2D case)
+        cc = binary ? TopologyOptimizationHelper._binary(c) : c
+        @testset "PoleObjective binary=$binary" begin
+            o = PoleObjective(cc)
             gp = zeros(length(p0))
             o(p0, gp)
             @test check_gradient(p -> o(p, zeros(length(p))), gp, p0; rng = rngp, h = 1e-6, rtol = 1e-5)
-            if q === nothing    # ∇δ, the stiff direction handed to lbfgs_box
+            if !binary    # ∇δ, the stiff direction handed to lbfgs_box
                 o(p0, zeros(length(p0)))
                 dδ = copy(o.stiff[1])
                 @test check_gradient(

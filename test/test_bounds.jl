@@ -24,15 +24,8 @@ mk(εmax) = CavityProblem(gb, DesignRegion(gb, box_mask(gb, 2.0); ε_max = εmax
         ) / c.ldos_scale
     designs = [zeros(length(d)), ones(length(d)), [rand(MersenneTwister(s), length(d)) for s in 1:20]...]
     @test all(p -> val(p) <= B, designs)
-    r = optimize_cavity(
-        c,
-        fill(0.5, length(d));
-        objective = isfinite(Qbw) ? :averaged_ldos : :fixed_frequency_ldos,
-        q_bandwidth = Qbw,
-        constraint = :none,
-        maxeval = 150,
-    )
-    @test r.value <= B
+    r = optimize_grey(c, fill(0.5, length(d)); maxeval = 150)     # an optimized design
+    @test val(r.p) <= B
 end
 
 @testset "more clusters never loosen the bound" begin

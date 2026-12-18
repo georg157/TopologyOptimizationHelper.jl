@@ -7,9 +7,8 @@
 > the new one is chosen.
 
 Topology optimization of **resonant cavities**. It maximizes the local density of states (LDOS)
-or the quality factor of a resonance while pinning the resonance's frequency. It provides
-exact adjoint gradients, robust mode selection, density filtering/projection, and a physics
-interface that is not tied to optics.
+of a resonance at a target frequency, with exact adjoint gradients, density filtering and
+projection, binary designs, and a physics interface that is not tied to optics.
 
 This is the code behind
 
@@ -23,18 +22,18 @@ frozen at the git tag [`paper-v1`](https://github.com/georg157/TopologyOptimizat
 ## The method in one paragraph
 
 A design `p ∈ [0,1]ⁿ` is mapped (filter → projection → interpolation) to a permittivity
-`ε`. The physics supplies complex-symmetric operators with `A(ω) = K − ω²M(ε)`. The *driven*
-response `A v = b` gives the LDOS `Im(b†A⁻¹b)`. The *resonances* `K u = ω₀²M u` give the
-complex frequency `ω₀` and `Q = Re ω₀ / (−2 Im ω₀)`. The paper's key idea is to
-maximize the LDOS **at the resonance**, `LDOS(Re ω₀(ε))`, instead of at a fixed ω. This version
-keeps the target **within the resonance's linewidth**, |Re ω₀ − ω| ≤ −Im ω₀: a scale-free
-constraint with no tolerance to choose, which tightens by itself as Q grows. The default
-pipeline (CCSAQ, Purcell-ranked mode selection, re-broadening escapes) ends every stage on a
-condition rather than an iteration count. Equality and one-sided constraints remain
-available, with an augmented Lagrangian whose subproblems are solved by CCSAQ, MMA, L-BFGS or
-truncated Newton.
-All gradients come from one adjoint solve plus the eigenvalue sensitivity
-`dλ = uᵀ(dK − λdM)u / uᵀMu`.
+`ε`. The physics supplies complex-symmetric operators with `A(ω) = K − ω²M(ε)`; the LDOS of
+a source `b` is `Im(bᵀA⁻¹b)`. One factorization of `A(ω)` per step gives three solves and from
+them a Padé estimate ω̂₀ of the resonance the source excites, with an exact gradient. The
+objective is the log LDOS at `ω + i|ω̂₀ − ω|`: the LDOS averaged over a window as wide as the
+resonance's distance from the target, which pulls the resonance onto ω by itself — no
+eigensolve, mode tracking or frequency constraint. A bound-constrained L-BFGS climbs until ω
+lies within the resonance's linewidth, then follows the ridge Re ω̂₀ = ω, pulling every trial
+point back by Newton's method. `optimize_binary` alternates gray and exactly binary
+(subpixel-smoothed) stages, each ending on a condition, never on a count.
+
+The paper's method (maximize the LDOS at Re ω₀ under a frequency constraint, with an
+eigensolve per step and CCSA) is on the `master` branch and at tag `paper-v1`.
 
 ## Quick start
 
@@ -44,32 +43,21 @@ using TopologyOptimizationHelper
 grid = Grid(5.0; resolution=50)                # 1D, with PML on both sides
 design = DesignRegion(grid, box_mask(grid, 5.0); ε_min=1, ε_max=12)
 problem = CavityProblem(grid, design, point_source(grid, center(grid)), ω)
-result = optimize_cavity(problem, fill(0.5, length(design)); maxeval=500)
+result = optimize_grey(problem, fill(0.5, length(design)); maxeval=500)
 result.value, result.Q, result.resonance.ω     # LDOS enhancement, Q, ω₀
 ```
 
-2D works the same way with `Grid((Lx, Ly); ...)`; see [`examples/`](examples/README.md).
+2D works the same way with `Grid((Lx, Ly); ...)`; for binary designs give the design a
+filter radius and call `optimize_binary`. See [`examples/`](examples/README.md).
+`import Pardiso` (MKL) makes every factorization multithreaded (`ext/`).
 
-## What changed since `paper-v1`
+## Measured
 
-| | paper-v1 | now |
-|---|---|---|
-| frequency constraint | inequality Re ω₀ ≥ ω (sign hack `sgn`) | ω within the linewidth (default); equality or one-sided via augmented Lagrangian |
-| schedule | fixed iteration counts per stage | knob-free: stages end on conditions; re-broadening escapes |
-| inner optimizers | CCSAQ | CCSAQ, MMA, L-BFGS, TNEWTON (+ SLSQP, NLopt AUGLAG) — all tested |
-| cost per evaluation | 3 LU + 2 Arnoldi (≈ 60 solves); objective and constraint each re-solve | 1 LU (symbolic reuse) + ≈ 15 solves, shared by objective and constraint: **5–6× faster** ([benchmarks](benchmark/README.md)) |
-| parallelism | — | thread-parallel multistart (`optimize_multistart`) |
-| 2D PML | σ₀ missing a dpml² factor (4× too weak at dpml = 0.5) | fixed, tested against continuum Green's functions |
-| 2D gradients | missing ∂ε/∂ρ = ε_max − ε_min (+ loss) | exact; every gradient checked by finite differences |
-| filter | periodic (wraps around the design region), Zygote + FFT | sparse, mask-aware, no wrap-around, analytic adjoint |
-| mode selection | nearest eigenvalue, from scratch every call | nearest or overlap-tracked, pure function of the design per subproblem |
-| design region | rectangle, no symmetry | any mask (box, ball, annulus, ...), fixed solid/void regions, mirror / C2 / C4 symmetry that reduces the variables |
-| high-Q behaviour | `log` of a negative LDOS crashes at Q ≈ 10¹⁴ | `:PRECISION_LIMIT` stop that returns the best design; bandwidth-averaged LDOS (complex frequency) caps Q physically |
-| local optima | one start, one objective | `bandwidth_continuation` (one broad-window averaged-LDOS stage, then the constrained objective; no schedule): **≈ 1000× higher geometric-mean LDOS** with the same budget when the emitter is inside the design region. Starting designs from the bound's optimal polarization: **2.8×** for the paper's outside-source setup ([measurements](src/README.md#objectives-at-high-q-and-escaping-local-optima)) |
-| how good is a design? | — | `ldos_bound`: upper bound on the (averaged) LDOS over *all* structures in the design region, by Lagrange duality |
-| tests | none | 374 tests, Aqua lint, JET type analysis, formatter |
-
-Measured old-vs-new numbers are in [`paper/`](paper/README.md).
+2D paper geometry, resolution 30, 1000 factorizations, binary designs: `optimize_binary`
+matches the previous pipeline with the source at the centre, and gives 1.5–1.8× the LDOS
+off-centre and 2.6–10× with the source outside the design region, in a third to half the
+time ([benchmark/](benchmark/README.md)). 1D (5λ, resolution 50): LDOS ≈ 1.5·10⁹ from every
+random start in about 120 factorizations.
 
 ## Repository map
 
@@ -82,7 +70,7 @@ linked in the same tree as the repository:
 ├── test/            test suite (gradients!)      → test/README.md
 │   └── typecheck/   JET static analysis          → test/typecheck/README.md
 ├── examples/        runnable tutorials           → examples/README.md
-├── paper/           reproduce the publications   → paper/README.md
+├── paper/           pointer to the paper code    → paper/README.md
 ├── benchmark/       performance + legacy code    → benchmark/README.md
 ├── ext/             optional extensions (Pardiso) → ext/README.md
 └── .github/         CI configuration             → .github/README.md
@@ -101,10 +89,9 @@ Roadmap. The goal is open-source solver software that beats commercial tools (e.
 compute cost.
 
 1. **Cleanup**: done.
-2. **2D speed and algorithm**: done: one factorization per step shared by eigensolve and
-   adjoints, linewidth constraint with a knob-free staged pipeline, Purcell-ranked mode
-   selection, augmented Lagrangian for equality constraints, bandwidth continuation, LDOS bounds. Open: smoothed projection with the filter radius as the default minimum
-   feature size; checks against Meep in the tests.
+2. **1D and 2D optimizer**: done: the pole-matched objective with ridge following
+   (`optimize_grey`), scheduleless binary designs (`optimize_binary`), LDOS bounds, optional
+   multithreaded factorization. Open: checks against Meep in the tests.
 3. **3D solver on any CPU** (GPU later): matrix-free iterative solves instead of direct
    factorization, multithreaded, warm-started from the previous optimization step, inexact
    solves where convergence allows; mirror symmetry later. The hard part is converging near
