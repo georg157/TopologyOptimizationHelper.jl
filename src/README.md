@@ -39,7 +39,8 @@ quantum wells; see the roadmap in the root README).
 
 When the design region, the background and the source are symmetric (mirror x/y/z, C2, C4),
 `CavityProblem` solves on the symmetric fields only: `PᵀKP − ω² diag(Pᵀε)`, with `P` the
-orbit-copy matrix. This is exact for the LDOS of the source and for every mode the source can
+orbit-copy matrix (signed for vector fields; for TE, acoustics and elasticity, K(ε) is
+reduced the same way). This is exact for the LDOS of the source and for every mode the source can
 excite. It is again complex symmetric with a diagonal mass matrix, so nothing downstream
 changes. Measured on the 2D emitter (C2v, 75 × 75 nodes): 5625 → 1444 unknowns, an evaluation
 takes 11 ms instead of 40 ms, and a 300-evaluation run 3.1 s instead of 14 s. It also removes

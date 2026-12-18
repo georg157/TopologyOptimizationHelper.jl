@@ -9,10 +9,10 @@ vector `b`, and the target frequency `ω`. With `normalize=true` LDOS values are
 as enhancements over the vacuum LDOS of the same source.
 
 `source` is given on the full grid. For a [`SymmetryReduced`](@ref) `physics` it is stored
-reduced (`Pᵀb`), and it must be symmetric. A [`Maxwell3D`](@ref) problem is reduced
-automatically (`symmetry_reduction=true`) when the design region's mirrors leave the
-background invariant and the source has a parity under each of them (see
-[`edge_symmetry_map`](@ref)); for the scalar physics, use the grid constructor below.
+reduced (`Pᵀb`), and it must be symmetric. Any physics with a diagonal mass (scalar, TE,
+acoustic, elastic, Maxwell) is reduced automatically (`symmetry_reduction=true`) when the
+design region's symmetries leave the background invariant and the source has a parity (±1)
+under each of them; vector fields transform as polar vectors.
 """
 struct CavityProblem{P <: AbstractResonanceProblem, D <: DesignRegion}
     physics::P
@@ -43,25 +43,47 @@ function CavityProblem(
 end
 
 # The physics restricted to the symmetric fields when the design's symmetries leave the
-# background and the source invariant (vector fields: with the parity the source has).
-_symmetry_reduced(physics::AbstractResonanceProblem, design, b) = physics
-function _symmetry_reduced(physics::Maxwell3D, design, b)
+# background invariant and the source has a parity (±1) under each of them.
+function _symmetry_reduced(physics::AbstractResonanceProblem, design, b)
     sym = design.symmetry
-    isempty(sym) && return physics
-    g = physics.grid
+    (isempty(sym) || physics isa SymmetryReduced || !mass_matrix_is_diagonal(physics)) && return physics
+    hasmethod(_orbits, Tuple{typeof(physics), Any, Any}) || return physics
     invariant(P, x) = norm(P * ((transpose(P) * x) ./ vec(sum(abs2, P; dims = 1))) - x) <= 1e-12 * norm(x)
-    Pn = symmetry_map(g, trues(size(g)), sym)
-    εb = ComplexF64.(vec(design.ε_background))
-    invariant(Pn, εb) || return physics
-    parities =
-        map(m -> something(findfirst(χ -> invariant(edge_symmetry_map(physics, (m,), (χ,)), b), (1, -1)), 0), sym)
-    parities = map(k -> k == 0 ? 0 : (1, -1)[k], parities)
-    if any(iszero, parities)
+    g = design.grid
+    invariant(symmetry_map(g, trues(size(g)), sym), ComplexF64.(vec(design.ε_background))) || return physics
+    parity(s) = something(findfirst(χ -> invariant(_orbits(physics, (s,), (χ,)), b), (1, -1)), 0)
+    k = map(parity, sym)
+    if any(iszero, k)
         @info "Solving on the full grid: the source has no parity under $(sym)."
         return physics
     end
-    SymmetryReduced(physics, edge_symmetry_map(physics, sym, parities))
+    SymmetryReduced(physics, _orbits(physics, sym, map(i -> (1, -1)[i], k)))
 end
+
+# Signed orbit maps of the unknowns of each physics under grid symmetries with parities χ.
+# Scalar node fields: x(image) = χ x.
+function _orbits(physics::Union{ScalarHelmholtz, ScalarWave}, sym, χ)
+    g = physics.grid
+    cart, lin = CartesianIndices(size(g)), LinearIndices(size(g))
+    signed_orbit_map(length(g), [i -> (lin[_image(s, cart[i], size(g))], c) for (s, c) in zip(sym, χ)])
+end
+# Displacements (interleaved ux, uy per node) are polar vectors: a mirror flips the normal
+# component, C2 both, and C4 rotates them, (ux, uy) ↦ (−uy, ux) at the image node.
+function _orbits(physics::Elasticity2D, sym, χ)
+    g = physics.grid
+    cart, lin = CartesianIndices(size(g)), LinearIndices(size(g))
+    maps = map(zip(sym, χ)) do (s, c)
+        function (i)
+            node, comp = fld1(i, 2), mod1(i, 2)
+            J = lin[_image(s, cart[node], size(g))]
+            s === :c4 && return (2J - 2 + (3 - comp), c * (comp == 1 ? 1 : -1))
+            flip = s === :c2 || (comp == 1 && s in (:mirror, :mirror_x)) || (comp == 2 && s === :mirror_y)
+            (2J - 2 + comp, c * (flip ? -1 : 1))
+        end
+    end
+    signed_orbit_map(system_size(physics), maps)
+end
+_orbits(physics::Maxwell3D, sym, χ) = edge_symmetry_map(physics, sym, χ)
 
 """
     CavityProblem(grid, design, source, ω; symmetry_reduction=true, kwargs...)
@@ -73,19 +95,8 @@ invariant under them, the problem is solved on the symmetric fields only
 it makes every solve several times cheaper. Set `symmetry_reduction=false` to solve on the
 full grid (same results up to round-off).
 """
-function CavityProblem(g::Grid, design::DesignRegion, b, ω::Real; symmetry_reduction::Bool = true, kw...)
-    prob = ScalarHelmholtz(g; ω_pml = ω)
-    if symmetry_reduction && !isempty(design.symmetry)
-        P = symmetry_map(g, trues(size(g)), design.symmetry)
-        red = SymmetryReduced(prob, P)
-        symmetric_source = _reduce_symmetric(red, ComplexF64.(vec(b))) !== nothing
-        if symmetric_source && _reduce_symmetric(red, design.ε_background) !== nothing
-            return CavityProblem(red, design, b, ω; kw...)
-        end
-        symmetric_source || @info "Solving on the full grid: the source is not symmetric under $(design.symmetry)."
-    end
-    CavityProblem(prob, design, b, ω; kw...)
-end
+CavityProblem(g::Grid, design::DesignRegion, b, ω::Real; kw...) =
+    CavityProblem(ScalarHelmholtz(g; ω_pml = ω), design, b, ω; kw...)
 
 """
     PrecisionLimitError(value, Q)

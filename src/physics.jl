@@ -190,30 +190,94 @@ struct SymmetryReduced{F <: AbstractResonanceProblem} <: AbstractResonanceProble
     multiplicity::Vector{Float64}       # Σ P² per orbit (orbit size)
 end
 
+# Whether K is the same for every design (then the reduced K is formed once).
+fixed_stiffness(::AbstractResonanceProblem) = false
+fixed_stiffness(::ScalarHelmholtz) = true
+
 function SymmetryReduced(prob::AbstractResonanceProblem, P::SparseMatrixCSC)
     size(P, 1) == system_size(prob) || throw(DimensionMismatch("P must have one row per unknown"))
     mass_matrix_is_diagonal(prob) || throw(ArgumentError("symmetry reduction needs a diagonal mass matrix"))
     P = sparse(Float64.(P))
-    K = sparse(transpose(P) * stiffness(prob, nothing) * P)
+    # with a design-dependent K this is only its sparsity pattern
+    K = sparse(transpose(P) * stiffness(prob, ones(ComplexF64, parameter_length(prob))) * P)
     SymmetryReduced(prob, P, P .^ 2, K, _diagonal_positions(K), vec(sum(abs2, P; dims = 1)))
 end
 
 parameter_length(p::SymmetryReduced) = parameter_length(p.full)
 system_size(p::SymmetryReduced) = size(p.P, 2)
-stiffness(p::SymmetryReduced, ε) = p.K
+fixed_stiffness(p::SymmetryReduced) = fixed_stiffness(p.full)
+stiffness(p::SymmetryReduced, ε) = fixed_stiffness(p) ? p.K : _reduced_stiffness(p, ε)
 mass(p::SymmetryReduced, ε) = spdiagm(0 => mass_diagonal(p, ε))
 mass_diagonal(p::SymmetryReduced, ε) = transpose(p.P2) * mass_diagonal(p.full, ε)
 mass_matrix_is_diagonal(::SymmetryReduced) = true
-stiffness_vjp(p::SymmetryReduced, ε, a, c) = zeros(ComplexF64, length(ε))
+stiffness_vjp(p::SymmetryReduced, ε, a, c) =
+    fixed_stiffness(p) ? zeros(ComplexF64, length(ε)) : stiffness_vjp(p.full, ε, p.P * a, p.P * c)
 mass_vjp(p::SymmetryReduced, ε, a, c) = mass_vjp(p.full, ε, p.P * a, p.P * c)
 
+# PᵀK(ε)P written into the fixed pattern p.K (a product could drop entries that cancel)
+function _reduced_stiffness(p::SymmetryReduced, ε)
+    Kr = transpose(p.P) * stiffness(p.full, ε) * p.P
+    Kr.colptr == p.K.colptr && rowvals(Kr) == rowvals(p.K) && return Kr
+    K = copy(p.K)
+    fill!(K.nzval, 0)
+    rows = rowvals(Kr)
+    for j in 1:size(Kr, 2), k in nzrange(Kr, j)
+        K[rows[k], j] = nonzeros(Kr)[k]
+    end
+    K
+end
+
 function system_matrix(p::SymmetryReduced, ε, ω)
-    A = copy(p.K)
+    A = SparseMatrixCSC{ComplexF64, Int}(stiffness(p, ε))
     m = mass_diagonal(p, ε)
     @inbounds for (k, j) in enumerate(p.diag_idx)
         A.nzval[j] -= ω^2 * m[k]
     end
     A
+end
+
+"""
+    signed_orbit_map(n, maps) -> P (n × orbits, entries ±1)
+
+Orbit map of the vectors `x` (length `n`) invariant under the given linear maps. Each map is a
+function `i -> (j, s)`: it sends unknown `i` to unknown `j` with sign `s` (`x_j = s x_i` for
+an invariant `x`). Unknowns forced to zero (`x_i = −x_i` around an orbit) belong to no orbit.
+Used for [`SymmetryReduced`](@ref) problems with mirror parities and vector fields.
+"""
+function signed_orbit_map(n::Integer, maps)
+    parent, sgn, zero_ = collect(1:n), ones(Int, n), falses(n)
+    function find(i)
+        s = 1
+        while parent[i] != i
+            s *= sgn[i]
+            i = parent[i]
+        end
+        i, s
+    end
+    for m in maps, i in 1:n
+        j, s = m(i)
+        (ri, si), (rj, sj) = find(i), find(j)
+        if ri == rj
+            si * s != sj && (zero_[ri] = true)            # x = −x: the orbit vanishes
+        else
+            lo, hi = min(ri, rj), max(ri, rj)
+            # x_j = s x_i, x_i = si x_ri, x_j = sj x_rj  ⇒  x_rj = si s sj x_ri
+            parent[hi] = lo
+            sgn[hi] = si * s * sj
+            zero_[lo] |= zero_[hi]
+        end
+    end
+    roots = [find(i) for i in 1:n]
+    col = zeros(Int, n)
+    norb = 0
+    for i in 1:n
+        if roots[i][1] == i && !zero_[i]
+            norb += 1
+            col[i] = norb
+        end
+    end
+    rows = [i for i in 1:n if col[roots[i][1]] > 0]
+    sparse(rows, [col[roots[i][1]] for i in rows], Float64[roots[i][2] for i in rows], n, norb)
 end
 
 """
