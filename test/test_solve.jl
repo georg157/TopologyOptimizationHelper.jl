@@ -40,3 +40,14 @@
         end
     end
 end
+
+@testset "solve: the grid and PML arguments reach every operator" begin
+    ω, L, res = 2π, 2.0, 15
+    n = round(Int, (L + 2 * 2) * res)          # dpml = 2 (the default of these helpers)
+    ε = ComplexF64[abs(x - L / 2) < 0.4 ? 6.0 : 1.0 for x in ((1:n) ./ (n + 1) .* (L + 4) .- 2)]
+    b = zeros(n)
+    b[n ÷ 2] = 1
+    ω₀ = Maxwell_omega(L, ε, ω, b; resolution = res)
+    A₀, _ = Maxwell1d(L, ε, real(ω₀); resolution = res, dpml = 2, ω_pml = ω)
+    @test Just_Improved_LDOS(L, ε, ω, b; resolution = res) ≈ ∇_ε_LDOS(A₀, real(ω₀), b)[1]
+end
