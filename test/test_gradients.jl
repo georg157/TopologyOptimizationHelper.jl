@@ -233,4 +233,18 @@ end
         o(q, zeros(length(q)))
         @test abs(real(o.pole) - ω) <= 1e-6 * abs(imag(o.pole))
     end
+    @testset "optimize_grey leave, optimize_binary" begin
+        r = optimize_grey(c, p0; maxeval = 300)
+        rl = optimize_grey(c, p0; maxeval = 300, leave = (v, n) -> true)   # leaves on reaching the ridge
+        @test rl.evaluations < r.evaluations && abs(rl.constraint) < 1 / rl.Q    # within the linewidth
+        if D == 1       # unfiltered pixels: the binary map has no gradient
+            @test_throws ArgumentError optimize_binary(c, p0)
+        else
+            b = optimize_binary(c, p0; maxeval = 300)
+            @test 300 <= b.evaluations <= 320 && b.return_code == :MAXEVAL_REACHED   # may finish a retraction
+            ρ = TopologyOptimizationHelper.projected_density(TopologyOptimizationHelper._binary(c).design, b.p)
+            @test count(x -> 0 < x < 1, ρ) < length(ρ) / 2     # binary up to interface pixels
+            @test b.value > 0 && abs(b.constraint) < 1e-3
+        end
+    end
 end

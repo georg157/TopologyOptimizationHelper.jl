@@ -79,7 +79,7 @@ export CavityProblem,
     optimize_multistart
 # references
 export fabry_perot_permittivity
-export source_pole, PoleObjective, retract, lbfgs_box, optimize_grey
+export source_pole, PoleObjective, retract, lbfgs_box, optimize_grey, optimize_binary
 export set_linear_solver!
 
 end # module
