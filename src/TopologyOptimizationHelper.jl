@@ -86,4 +86,10 @@ export fabry_perot_permittivity
 export source_pole, PoleObjective, retract, lbfgs_box, optimize_grey, optimize_binary
 export set_linear_solver!
 
+# The solvers' BLAS work is level-1 (Krylov orthogonalization, n ~ 1e4–1e6): extra BLAS
+# threads only add synchronization, up to 30× slower on a loaded machine (measured), and
+# they would oversubscribe a threaded sparse factorization. Call `BLAS.set_num_threads`
+# after loading the package to override.
+__init__() = BLAS.set_num_threads(1)
+
 end # module

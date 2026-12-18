@@ -50,5 +50,12 @@
   reduced as PᵀK(ε)P into a fixed pattern on every call. Vector fields use a signed P
   (`signed_orbit_map`); `_orbits` gives each physics' orbits, and `_symmetry_reduced` picks
   the parity off the source, or solves on the full grid when the source has none.
+- Design-dependent stiffness (ScalarWave, Elasticity2D) is a `LinearStiffness`: K(ε) = Σθ_f K_f
+  with nzval = Φθ, built once. Assembly is a mat-vec, and VJPs go through Φᵀ. Gradients of
+  several bilinear terms go through `_bilinear_vjp` in one pass (diagonal M needs only a.*c).
+  A new physics with such a K implements `_linear_stiffness`, `_stiffness_coefficients`,
+  `_coefficients_vjp`, and gets symmetry reduction and the fast path for free.
+- Loading the package sets BLAS to 1 thread (`__init__`): the BLAS work is level-1 Krylov
+  orthogonalization, where threads only cost (measured up to 30× on a loaded machine).
 - `Maxwell3D` (maxwell.jl): the PML is UPML material tensors around an unstretched curl, so
   K = Cᵀdiag(μ̃⁻¹)C is symmetric by construction. Stretching the curl instead breaks symmetry.
