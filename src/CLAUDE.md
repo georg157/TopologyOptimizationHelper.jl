@@ -46,7 +46,9 @@
   fields, sources and systems have `system_size`. Use `system_size` for anything that sizes a
   field vector. `CavityProblem` stores the source reduced, and `CavityResult.resonance.u` is
   expanded back to the full grid. `SymmetryReduced(prob, P)` works for any physics with a
-  design-independent K and a diagonal mass (ScalarHelmholtz, Maxwell3D); vector fields use a
-  signed P (`edge_symmetry_map`, parity read off the source in `_symmetry_reduced`).
+  diagonal mass. With `fixed_stiffness(prob) == false` (TE, acoustics, elasticity) K(ε) is
+  reduced as PᵀK(ε)P into a fixed pattern on every call. Vector fields use a signed P
+  (`signed_orbit_map`); `_orbits` gives each physics' orbits, and `_symmetry_reduced` picks
+  the parity off the source, or solves on the full grid when the source has none.
 - `Maxwell3D` (maxwell.jl): the PML is UPML material tensors around an unstretched curl, so
   K = Cᵀdiag(μ̃⁻¹)C is symmetric by construction. Stretching the curl instead breaks symmetry.

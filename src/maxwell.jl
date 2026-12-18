@@ -96,6 +96,7 @@ end
 
 parameter_length(p::Maxwell3D) = length(p.grid)
 system_size(p::Maxwell3D) = size(p.K, 1)
+fixed_stiffness(::Maxwell3D) = true
 stiffness(p::Maxwell3D, ε) = p.K
 mass_matrix_is_diagonal(::Maxwell3D) = true
 mass_diagonal(p::Maxwell3D, ε) = p.Λ .* (p.average * vec(ε))
@@ -177,47 +178,16 @@ function edge_symmetry_map(prob::Maxwell3D, mirrors, parities)
         cart[offsets[c] + k] = I
     end
     lin = ntuple(c -> LinearIndices(dims[c]), 3)
-    # union–find with the sign of each unknown relative to its parent
-    parent, sgn, zero_ = collect(1:N), ones(Int, N), falses(N)
-    function find(i)
-        s = 1
-        while parent[i] != i
-            s *= sgn[i]
-            i = parent[i]
-        end
-        i, s
-    end
-    for (m, χ) in zip(mirrors, parities)
+    maps = map(zip(mirrors, parities)) do (m, χ)
         haskey(_MIRROR_AXIS, m) ||
             throw(ArgumentError("Maxwell3D supports the mirrors :mirror_x, :mirror_y, :mirror_z; got :$m"))
         abs(χ) == 1 || throw(ArgumentError("parities must be ±1"))
         a = _MIRROR_AXIS[m]
-        for i in 1:N
+        function (i)
             c, I = comp[i], cart[i]
             J = CartesianIndex(ntuple(d -> d == a ? dims[c][a] + 1 - I[d] : I[d], 3))
-            j = offsets[c] + lin[c][J]
-            s = χ * (c == a ? -1 : 1)                     # x_j = s x_i
-            (ri, si), (rj, sj) = find(i), find(j)
-            if ri == rj
-                si * s != sj && (zero_[ri] = true)        # x = −x: the orbit vanishes
-            else
-                lo, hi = min(ri, rj), max(ri, rj)
-                # x_j = s x_i, x_i = si x_ri, x_j = sj x_rj  ⇒  x_rj = si s sj x_ri
-                parent[hi] = lo
-                sgn[hi] = si * s * sj
-                zero_[lo] |= zero_[hi]
-            end
+            offsets[c] + lin[c][J], χ * (c == a ? -1 : 1)     # E is a polar vector
         end
     end
-    roots = [find(i) for i in 1:N]
-    col = zeros(Int, N)
-    norb = 0
-    for i in 1:N
-        if roots[i][1] == i && !zero_[i]
-            norb += 1
-            col[i] = norb
-        end
-    end
-    rows = [i for i in 1:N if col[roots[i][1]] > 0]
-    sparse(rows, [col[roots[i][1]] for i in rows], Float64[roots[i][2] for i in rows], N, norb)
+    signed_orbit_map(N, maps)
 end

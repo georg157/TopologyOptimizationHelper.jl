@@ -90,3 +90,51 @@ end
         @test gr ≈ gf rtol = 1e-6
     end
 end
+
+# Design in the stiffness (TE, acoustics) and vector fields (elasticity): the reduced problem
+# equals the full one; the elastic force along y is odd under the y mirror (parity −1).
+@testset "symmetry reduction of $name" for (name, mk, src, sym) in (
+    ("TE", g -> TEHelmholtz(g; ω_pml = 2π), g -> point_source(g, center(g)), (:mirror_x, :mirror_y)),
+    ("TE c4", g -> TEHelmholtz(g; ω_pml = 2π), g -> point_source(g, center(g)), (:c4,)),
+    (
+        "acoustic",
+        g -> AcousticHelmholtz(g; ω_pml = 2π, ρ_solid = 6, κ_solid = 6),
+        g -> point_source(g, center(g)),
+        (:mirror_x, :mirror_y),
+    ),
+    (
+        "elastic",
+        g -> Elasticity2D(g; ω_pml = 2π, modulus = (e -> e^3, e -> 3e^2), density = (e -> e, e -> one(e))),
+        g -> point_force(g, center(g), (0.0, 1.0)),
+        (:mirror_x, :mirror_y),
+    ),
+    (
+        "elastic c2",
+        g -> Elasticity2D(g; ω_pml = 2π, modulus = (e -> e^3, e -> 3e^2), density = (e -> e, e -> one(e))),
+        g -> point_force(g, center(g), (0.6, 0.8)),
+        (:c2,),
+    ),
+)
+    rng = MersenneTwister(31)
+    g = Grid((1.6, 1.6); resolution = 10, dpml = 0.35)      # odd node count: centre node
+    P = mk(g)
+    εmin, εmax =
+        name == "acoustic" ? (1.0, 1 / 6 + 1e-3im) :
+        name in ("elastic", "elastic c2") ? (0.1, 1.0 + 0.01im) : (1.0, 6 + 0.01im)
+    d = DesignRegion(g, box_mask(g, (1.0, 1.0)); ε_min = εmin, ε_max = εmax, filter_radius = 0.2, symmetry = sym)
+    b = src(g)
+    cr = CavityProblem(P, d, b, 2π)
+    cf = CavityProblem(P, d, b, 2π; symmetry_reduction = false)
+    @test cr.physics isa SymmetryReduced
+    @test system_size(cr.physics) < system_size(cf.physics) / 1.9
+    p = 0.3 .+ 0.4rand(rng, length(d))
+    ε = permittivity(d, p)
+    K = stiffness(cr.physics, ε)
+    @test norm(K - transpose(K)) <= 1e-12 * norm(K)
+    @test ldos(cr.physics, ε, 2π, cr.source) ≈ ldos(cf.physics, ε, 2π, cf.source) rtol = 1e-8
+    o, of = PoleObjective(cr), PoleObjective(cf)
+    g1, g2 = zeros(length(p)), zeros(length(p))
+    @test o(p, g1) ≈ of(p, g2) rtol = 1e-8
+    @test g1 ≈ g2 rtol = 1e-6
+    @test check_gradient(x -> o(x, zeros(length(x))), g1, p; rng, h = 1e-6, rtol = 1e-4)
+end
