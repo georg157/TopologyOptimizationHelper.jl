@@ -78,9 +78,9 @@ function _bound(c, F, Pd, Q, ω̃, clusters)
     # blocks of whole orbits: the clusters tile the orbits' first nodes (a fundamental domain)
     Q = sparse(Q)
     first_node = [rowvals(Q)[first(nzrange(Q, o))] for o in 1:size(Q, 2)]
-    # every partition gives a valid bound and finer ones are tighter in exact arithmetic, but
-    # Newton can stall on the boundary of {H ≺ 0} before reaching a fine partition's minimum:
-    # solve 1, 2, 4, …, clusters (each from the interior start) and keep the smallest
+    # every partition gives a valid bound, and finer ones are tighter in exact arithmetic:
+    # solve 1, 2, 4, …, clusters (each from the interior start) and keep the smallest, so
+    # an inexact minimum on a fine partition can never make the bound worse
     κ, val, iters, converged, blocks = nothing, Inf, 0, false, nothing
     for cl in unique([2 .^ (0:floor(Int, log2(clusters))); clusters])
         fine = _cluster_blocks(d, cl, first_node)
@@ -215,8 +215,87 @@ function _minimize_dual(U, ed, Δ, Δω̃², lin, blocks; maxiter = 200)
     x1, f1, it1, ok1 = _newton_dual([real(κ₀), imag(κ₀)], U, ed, Δ, lin, [reduce(vcat, blocks)], maxiter)
     m == 1 && return complex(x1[1], x1[2]) .* ones(1), f1, it1, ok1
     isfinite(f1) || return fill(complex(NaN), m), Inf, it1, false
-    x, f, it, ok = _newton_dual([fill(x1[1], m); fill(x1[2], m)], U, ed, Δ, lin, blocks, maxiter)
+    x, f, it, ok = _barrier_dual([fill(x1[1], m); fill(x1[2], m)], U, ed, Δ, lin, blocks)
     complex.(x[1:m], x[(m + 1):end]), f, it1 + it, ok
+end
+
+# ψ = −logdet(−H(κ)) with its gradient and Hessian in x = [Re κ; Im κ], or `nothing` if
+# H ⊀ 0. With W = (−H)⁻¹ and dH = ½(c EₖU + c̄ U†Eₖ) (c = 1 for Re κₖ, i for Im κₖ; Eₖ the
+# block's indicator): ∂ψ = tr(W dH) = Re(c Σ_{i∈k} (UW)ᵢᵢ), ∂²ψ = tr(W dH_a W dH_b), which
+# reduces to block sums of elementwise products of UW, W, UWU† (one O(n³) pass).
+function _logdet_barrier(x, U, blocks)
+    m, nd = length(blocks), size(U, 1)
+    κ = complex.(x[1:m], x[(m + 1):end])
+    H = zeros(ComplexF64, nd, nd)
+    for (k, B) in enumerate(blocks)
+        H[B, :] .+= κ[k] .* view(U, B, :)
+    end
+    ch = cholesky(Hermitian(-(H + H') ./ 2); check = false)
+    issuccess(ch) || return nothing
+    W = inv(ch)
+    W = (W + W') ./ 2
+    A = U * W
+    C = A * U'
+    owner = zeros(Int, nd)
+    for (k, B) in enumerate(blocks)
+        owner[B] .= k
+    end
+    E = sparse(1:nd, owner, ones(nd), nd, m)
+    bs(X) = Matrix(transpose(E) * X * E)
+    S1, S2, S3, S4 = bs(A .* transpose(A)), bs(C .* transpose(W)), bs(W .* transpose(C)), bs(A' .* transpose(A'))
+    a = transpose(E) * diag(A)
+    cs = (1.0 + 0im, 1.0im)
+    grad = [real.(a); real.(im .* a)]
+    Hs = zeros(2m, 2m)
+    for (ia, c) in enumerate(cs), (ib, d) in enumerate(cs)
+        Hs[(ia - 1) * m .+ (1:m), (ib - 1) * m .+ (1:m)] .=
+            real.(c * d .* S1 .+ c * conj(d) .* S2 .+ conj(c) * d .* S3 .+ conj(c * d) .* S4) ./ 4
+    end
+    -logdet(ch), grad, (Hs + Hs') ./ 2
+end
+
+# Interior-point minimization of the dual: Newton on g(x) + μψ(x) for μ decreasing tenfold,
+# from a feasible start. With several blocks the minimum of g lies on the boundary of
+# {H ≺ 0}, where plain Newton stalls; the barrier keeps the iterates inside. Every iterate is
+# feasible, so the smallest g seen is a valid bound; stops when μ·n ≤ 1e-7|g|.
+function _barrier_dual(x, U, ed, Δ, lin, blocks; inner = 100)
+    m, nd = length(blocks), size(U, 1)
+    r = _dual(x, U, ed, Δ, lin, blocks)
+    r === nothing && return x, Inf, 0, false
+    best, xbest, total = r[1], x, 0
+    μ = 1e-2 * abs(best) / nd
+    function φ(x, μ)
+        rg = _dual(x, U, ed, Δ, lin, blocks)
+        rb = rg === nothing ? nothing : _logdet_barrier(x, U, blocks)
+        rb === nothing && return nothing
+        rg[1] + μ * rb[1], rg[2] .+ μ .* rb[2], rg[3] .+ μ .* rb[3], rg[1]
+    end
+    while μ * nd > 1e-7 * abs(best)
+        cur = φ(x, μ)
+        for _ in 1:inner
+            total += 1
+            v, gr, Hs, gx = cur
+            gx < best && ((best, xbest) = (gx, x))
+            free = [!(j <= m && x[j] <= 0 && gr[j] > 0) for j in 1:(2m)]
+            dir = zeros(2m)
+            dir[free] = -((Hs[free, free] + 1e-12 * maximum(abs, diag(Hs)) * I) \ gr[free])
+            dec = -dot(gr, dir)
+            dec <= 1e-10 * abs(v) && break
+            t, accepted = 1.0, false
+            local xn, rn
+            for _ in 1:60
+                xn = [max.(x[1:m] .+ t .* dir[1:m], 0); x[(m + 1):end] .+ t .* dir[(m + 1):end]]
+                rn = φ(xn, μ)
+                rn !== nothing && rn[1] <= v + 1e-4 * dot(gr, xn .- x) && (accepted = true; break)
+                t /= 2
+            end
+            accepted || break
+            x, cur = xn, rn
+        end
+        cur[4] < best && ((best, xbest) = (cur[4], x))
+        μ /= 10
+    end
+    xbest, best, total, true
 end
 
 function _newton_dual(x, U, ed, Δ, lin, blocks, maxiter)
