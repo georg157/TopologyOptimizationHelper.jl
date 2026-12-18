@@ -138,11 +138,16 @@ function optimize_grey(
     x = run(up, p0, (v, n) -> abs(real(up.pole) - c.ω) <= -imag(up.pole))
     best = x
     if used[] < maxeval
+        # the ridge starts where the climb stopped: hand over its factorization (one object,
+        # refactorized in place, so `up` forgets its point)
+        on.factorization, on.last, up.last = up.factorization, up.last, nothing
         y = run(on, x.p, (v, n) -> leave(v, used[] + n))
         y.f > x.f && (best = y)
     end
     hist = (value = [up.history.value; on.history.value], ω₀ = [up.history.ω₀; on.history.ω₀])
-    _grey_result(c, best.p, up, (hist..., constraint = (real.(hist.ω₀) .- c.ω) ./ c.ω), best.code, used[])
+    # report with the objective that last factorized the best point, if one did
+    o = on.last !== nothing && on.last[1] == best.p ? on : up
+    _grey_result(c, best.p, o, (hist..., constraint = (real.(hist.ω₀) .- c.ω) ./ c.ω), best.code, used[])
 end
 
 """

@@ -169,8 +169,16 @@ end
         # start from a design whose pole lies within its linewidth of ω
         r = optimize_grey(c, p0; maxeval = 300)
         q = retract(o, clamp.(r.p .+ 1e-3 .* randn(rngp, length(p0)), 0, 1); tol = 1e-6)
-        o(q, zeros(length(q)))
+        n = o.factorizations
+        g1 = zeros(length(q))
+        f1 = o(q, g1)
         @test abs(real(o.pole) - ω) <= 1e-6 * abs(imag(o.pole))
+        @test o.factorizations == n                  # the retraction's factorization is reused
+        # a retraction from a point just evaluated reuses its factorization, and the reuse
+        # leaves the objective a pure function of p
+        @test retract(o, q; tol = 1e-6) == q && o.factorizations == n
+        g2 = zeros(length(q))
+        @test o(q, g2) == f1 && g2 == g1 && o.factorizations == n
     end
     @testset "optimize_grey leave, optimize_binary" begin
         r = optimize_grey(c, p0; maxeval = 300)
