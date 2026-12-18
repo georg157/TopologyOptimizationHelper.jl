@@ -33,9 +33,11 @@
     @test check_gradient(e -> ldos(P, e, ωm, b), gL, ε; rng)
     r = resonance(P, ε, ωm)
     @test norm(K * r.u - r.ω^2 * (M * r.u)) <= 1e-6 * norm(K * r.u)
-    gω = resonance_gradient(P, ε, r)
-    fω(e) = real(resonance(P, e, real(r.ω); u_prev = r.u).ω)
-    @test check_gradient(fω, gω, ε; rng)
+    # the Padé source pole is holomorphic in ε: Re(w δω̂) checks real and imaginary parts
+    _, gω̂, _ = source_pole(P, ε, ωm, b)
+    for w in (1.0, 1.0im)
+        @test check_gradient(e -> real(w * source_pole(P, e, ωm, b)[1]), w .* gω̂, ε; rng, h = 1e-7, rtol = 1e-5)
+    end
 end
 
 @testset "mechanical cavity end to end" begin
@@ -53,15 +55,14 @@ end
     )
     c = CavityProblem(P, d, point_force(g, center(g), (1.0, 0.0)), ωm)
     p0 = 0.3 .+ 0.4rand(rng, length(d))
-    for objective in (:fixed_frequency_ldos, :resonant_ldos)
-        ev = CavityEvaluator(c; objective, logscale = true)
-        set_reference!(ev, resonance(c.physics, permittivity(d, p0), ωm))
-        e = evaluate!(ev, p0)
-        f(p) = (ev.last = nothing; evaluate!(ev, p).objective)
-        fc(p) = (ev.last = nothing; evaluate!(ev, p).constraint)
-        @test check_gradient(f, e.objective_gradient, p0; rng, h = 1e-6, rtol = 1e-4)
-        @test check_gradient(fc, e.constraint_gradient, p0; rng, h = 1e-6, rtol = 1e-4)
-    end
+    # the pole objective (gray and binary) and the detuning gradient, through the generic code
+    o = PoleObjective(c)
+    gp = zeros(length(p0))
+    o(p0, gp)
+    @test check_gradient(p -> o(p, zeros(length(p))), gp, p0; rng, h = 1e-6, rtol = 1e-5)
+    o(p0, zeros(length(p0)))       # the stiff direction at p0 (the check above moved o)
+    dδ = copy(o.stiff[1])
+    @test check_gradient(p -> (o(p, zeros(length(p))); real(o.pole)), dδ, p0; rng, h = 1e-6, rtol = 1e-5)
 end
 
 @testset "point force in a homogeneous plane: exact radiated power" begin
