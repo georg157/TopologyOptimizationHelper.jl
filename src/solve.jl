@@ -337,6 +337,7 @@ function solve(S::ShiftedSolver, ω::Number, r::AbstractVector; x0 = nothing)
     A = system_matrix(S.prob, S.ε, ω)
     nA = _normest1(A)
     pc = _preconditioner(S, ω)
+    e0 = Inf
     if x0 !== nothing
         e0 = _backward_error(A, x0, r, nA)
         e0 <= S.backward_tol && (S.stats[:gmres] += 1; return collect(x0))
