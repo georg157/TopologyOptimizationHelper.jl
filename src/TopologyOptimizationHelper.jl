@@ -30,7 +30,17 @@ include("bounds.jl")
 include("references.jl")
 
 # grids & geometry
-export Grid, coordinates, cell_volume, center, nearest_index, box_mask, ball_mask, annulus_mask, pml_mask, point_source
+export Grid,
+    coordinates,
+    cell_volume,
+    center,
+    nearest_index,
+    box_mask,
+    ball_mask,
+    annulus_mask,
+    pml_mask,
+    pml_distance,
+    point_source
 # physics interface
 export AbstractResonanceProblem,
     ScalarHelmholtz,

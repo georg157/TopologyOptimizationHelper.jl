@@ -49,6 +49,17 @@ Node coordinates along each axis, shifted so that the PML/physical interface sit
 coordinates(g::Grid{N}) where {N} = ntuple(i -> (1:g.n[i]) .* g.h[i] .- g.dpml, N)
 
 """
+    pml_distance(grid) -> Array
+
+Distance from each node to the PML: the physical region is `[0, L]` along each axis in
+[`coordinates`](@ref), so a node inside the PML has a negative distance.
+"""
+function pml_distance(g::Grid{N}) where {N}
+    xs = coordinates(g)
+    [minimum(min(xs[a][I[a]], g.L[a] - xs[a][I[a]]) for a in 1:N) for I in CartesianIndices(size(g))]
+end
+
+"""
     cell_volume(grid)
 
 Volume (length, area) element of one node.

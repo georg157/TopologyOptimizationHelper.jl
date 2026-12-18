@@ -107,6 +107,6 @@ end
     end
     # an off-centre source has no parity: the full grid is kept
     b = dipole_source(P, center(g) .+ (0.1, 0.0, 0.0), 3)
-    @test !(@test_logs (:info, r"no parity") CavityProblem(P, d, b, ω).physics isa SymmetryReduced)
+    @test !(@test_logs (:info, r"no parity") match_mode = :any CavityProblem(P, d, b, ω).physics isa SymmetryReduced)
     @test_throws ArgumentError edge_symmetry_map(P, (:c4,), (1,))
 end

@@ -30,6 +30,7 @@ function CavityProblem(
     symmetry_reduction::Bool = true,
 )
     b = ComplexF64.(vec(b))
+    _check_outside_pml(physics, design, b, ω)
     symmetry_reduction && (physics = _symmetry_reduced(physics, design, b))
     nb = physics isa SymmetryReduced ? system_size(physics.full) : system_size(physics)
     length(b) == nb || throw(DimensionMismatch("source length $(length(b)) ≠ $nb unknowns"))
@@ -41,6 +42,27 @@ function CavityProblem(
     scale = normalize ? vacuum_ldos(physics, ω, b) : 1.0
     CavityProblem(physics, design, b, Float64(ω), scale)
 end
+
+# The design and the source must lie in the physical region, never in the PML; closer than
+# a quarter vacuum wavelength they couple to it evanescently, which is worth a warning.
+function _check_outside_pml(physics, design, b, ω)
+    d = vec(pml_distance(design.grid))
+    sd = d[design.indices]
+    any(<(0), sd) && throw(ArgumentError("the design region overlaps the PML"))
+    w = _source_nodes(physics, b)
+    ss = w === nothing ? Float64[] : d[w .> 0]
+    any(<(0), ss) && throw(ArgumentError("the source lies in the PML"))
+    gap = minimum([sd; ss]; init = Inf)
+    gap < π / 2ω &&
+        @warn "The design region or source is $(round(gap; sigdigits = 2)) from the PML, under a quarter wavelength ($(round(π / 2ω; sigdigits = 2)))."
+    nothing
+end
+
+# Weight of the source on each grid node (nothing when the physics has no node map)
+_source_nodes(physics, b) = length(b) == parameter_length(physics) ? abs.(b) : nothing
+_source_nodes(physics::Elasticity2D, b) = abs.(b[1:2:end]) .+ abs.(b[2:2:end])
+_source_nodes(physics::Maxwell3D, b) = transpose(physics.average) * abs.(b)
+_source_nodes(physics::SymmetryReduced, b) = _source_nodes(physics.full, b)
 
 # The physics restricted to the symmetric fields when the design's symmetries leave the
 # background invariant and the source has a parity (±1) under each of them.
