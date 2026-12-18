@@ -65,3 +65,19 @@ end
     ε = vec(permittivity(d, fill(0.5, length(d))))
     @test ldos(cr.physics, ε, 2π, cr.source) ≈ ldos(cf.physics, ε, 2π, cf.source) rtol = 1e-10
 end
+
+@testset "3D: three mirrors and c4 about z" begin
+    g = Grid((1.0, 1.0, 1.0); resolution = 6, dpml = 0.4)
+    @test_throws ArgumentError symmetry_map(Grid((1.0, 1.0)), trues(Grid((1.0, 1.0)).n), (:mirror_z,))
+    for sym in ((:mirror_x, :mirror_y, :mirror_z), (:c4, :mirror_z))
+        d = DesignRegion(g, box_mask(g, (0.8, 0.8, 0.8)); ε_max = 6 + 0.01im, filter_radius = 0.2, symmetry = sym)
+        b = point_source(g, center(g))
+        cr, cf = CavityProblem(g, d, b, 2π), CavityProblem(g, d, b, 2π; symmetry_reduction = false)
+        @test cr.physics isa SymmetryReduced
+        @test system_size(cr.physics) < system_size(cf.physics) / (sym[1] === :c4 ? 5 : 6)
+        p = 0.3 .+ 0.4rand(MersenneTwister(7), length(d))
+        gr, gf = zeros(length(p)), zeros(length(p))
+        @test PoleObjective(cr)(p, gr) ≈ PoleObjective(cf)(p, gf) rtol = 1e-8
+        @test gr ≈ gf rtol = 1e-6
+    end
+end
