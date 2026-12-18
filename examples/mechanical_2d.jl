@@ -42,5 +42,5 @@ force = point_force(grid, center(grid), (1.0, 0.0))   # horizontal force at the 
 problem = CavityProblem(physics, design, force, ω)
 
 p0 = 0.4 .+ 0.2rand(MersenneTwister(1), length(design))
-result = optimize_grey(problem, p0; maxeval)
+result = optimize_binary(problem, p0; maxeval)   # binary: solid or soft, nothing between
 println(result)
