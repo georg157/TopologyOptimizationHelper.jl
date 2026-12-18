@@ -27,13 +27,34 @@ binary map; every run below ends with ω within the linewidth. MKL Pardiso, 4 th
 at a time. "previous default": `optimize_cavity` (warm-up, CCSAQ main stage, binary step-up,
 escapes), as of commit 266b8a7.
 
-| source | seed | `optimize_binary` | one gray→binary pass | previous default |
-|---|---:|---:|---:|---:|
-| centre | 1 | 6.6e4 (47 s) | 5.9e4 (42 s) | 6.8e4 (109 s) |
-| centre | 2 | 5.7e4 (53 s) | 5.4e4 (44 s) | 5.6e4 (85 s) |
-| off-centre | 1 | 3.3e4 (51 s) | 3.8e4 (44 s) | 2.2e4 (164 s) |
-| off-centre | 2 | 4.4e4 (50 s) | 4.3e4 (45 s) | 2.5e4 (261 s) |
-| outside | 1 | 163 (64 s) | 2.4, off target (38 s) | 62 (140 s) |
-| outside | 2 | 239 (55 s) | 174 (49 s) | 25 (127 s) |
+| source | seed | `optimize_binary` | earlier `optimize_binary` | one gray→binary pass | previous default |
+|---|---:|---:|---:|---:|---:|
+| centre | 1 | 6.5e4 (29 s) | 6.6e4 (47 s) | 5.9e4 (42 s) | 6.8e4 (109 s) |
+| centre | 2 | 6.3e4 (29 s) | 5.7e4 (53 s) | 5.4e4 (44 s) | 5.6e4 (85 s) |
+| off-centre | 1 | 4.3e4 (61 s) | 3.3e4 (51 s) | 3.8e4 (44 s) | 2.2e4 (164 s) |
+| off-centre | 2 | 4.1e4 (57 s) | 4.4e4 (50 s) | 4.3e4 (45 s) | 2.5e4 (261 s) |
+| outside | 1 | 168 (42 s) | 163 (64 s) | 2.4, off target (38 s) | 62 (140 s) |
+| outside | 2 | 268 (44 s) | 239 (55 s) | 174 (49 s) | 25 (127 s) |
 
 Cycling between gray and binary stages beat a single gray→binary pass on 5 of 6 runs.
+
+The first column is the current code (commit 1e313dd: retraction to 0.1 linewidth, reused
+stage-start factorizations, Pardiso for the reported resonance); "earlier" retracted to 10⁻⁶.
+The other columns used the earlier code.
+
+## Results: 3D
+
+The 2D problem's 3D analogue (`examples/cavity_3d.jl`): 1.6λ cube with 0.5λ PML, 1.4λ
+design region, scalar Helmholtz, source at the centre, three mirror symmetries (1/8 of the
+grid), `optimize_binary`, 1000 factorizations, seed 1, same machine and settings.
+
+| resolution | unknowns (full grid) | LDOS | Q | time |
+|---:|---:|---:|---:|---:|
+| 20 | 17 576 (140 608) | 9.3e3 | 7.2e3 | 140 s |
+| 30 | 59 319 (474 552) | 9.2e3 | 6.3e3 | 695 s |
+| 40 | 140 608 (1 124 864) | 5.3e3 | 4.2e3 | 4.2 h (earlier code, other jobs running; 6 GB) |
+
+At resolution 40 one factorization takes 3.3 s, a backsolve 0.09 s. Replacing the
+factorization by GMRES preconditioned with a stale one (from 1 to 10 designs back) needs a
+median 7–17 backsolves per solve and about four solves per evaluation, so it costs more than
+refactorizing at every resolution measured (20, 30, 40).
