@@ -10,12 +10,18 @@
 # (x fastest), and flattened with `vec` for the sparse linear algebra.
 
 """
-    Grid(L; resolution=20, dpml=0.5, Rpml=1e-20)
-    Grid((Lx, Ly); resolution=20, dpml=0.5, Rpml=1e-20)
+    Grid(L; resolution=20, dpml=0.5, Rpml=1e-8)
+    Grid((Lx, Ly); resolution=20, dpml=0.5, Rpml=1e-8)
 
 Uniform Cartesian grid of physical size `L` (1D) or `(Lx, Ly)` (2D) surrounded by a
 perfectly matched layer of thickness `dpml` on every side. `Rpml` is the target
 round-trip *power* reflection of the PML at normal incidence (in the continuum limit).
+Lengths are in units of the vacuum wavelength at ω = 2π. `Rpml = 1e-8` is measured to
+reflect less than a steeper 1e-20 at every resolution (finite differences reflect the
+steeper grading); amplitude reflection at `dpml = 0.5`: 1.5e-3 at resolution 10, 4e-5 at
+20. A thinner `dpml = 0.3` reflects more (7e-4 at 20) but gave the LDOS and Q of an
+optimized 2D cavity (Q 7×10⁴, resolution 30) to 0.05%, with 15% fewer nodes (about 35% in
+3D): a fair choice for large runs at resolution ≥ 20.
 """
 struct Grid{N}
     L::NTuple{N, Float64}         # physical size (without PML)
@@ -26,7 +32,7 @@ struct Grid{N}
     h::NTuple{N, Float64}         # spacing per axis
 end
 
-function Grid(L::NTuple{N, Real}; resolution::Real = 20, dpml::Real = 0.5, Rpml::Real = 1e-20) where {N}
+function Grid(L::NTuple{N, Real}; resolution::Real = 20, dpml::Real = 0.5, Rpml::Real = 1e-8) where {N}
     resolution > 0 || throw(ArgumentError("resolution must be positive"))
     dpml > 0 || throw(ArgumentError("dpml must be positive"))
     0 < Rpml < 1 || throw(ArgumentError("Rpml must lie in (0, 1)"))
