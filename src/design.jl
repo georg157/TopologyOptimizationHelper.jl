@@ -1,5 +1,5 @@
-##### filter_and_threshold.jl
-### THANKS IAN && BENAT ~~~
+# Design maps: density filter (FFT convolution), tanh threshold, subpixel smoothing.
+# THANKS IAN && BENAT ~~~
 
 deflatten(pvec; gridx, gridy) = reshape(pvec,(length(gridx), length(gridy)))
 
@@ -58,7 +58,6 @@ function edgepad(arr, pad)
 end
 export edgepad
 
-
 function properpad(arr, pad_to)
     pad_size = pad_to .- (2 .* size(arr)) .+ 1
 
@@ -81,7 +80,6 @@ function properpad(arr, pad_to)
 end
 export properpad
 
-
 function centeredfft(arr, newshape)
     currshape = size(arr)
     startind = floor.((currshape .- newshape) ./ 2)
@@ -90,7 +88,6 @@ function centeredfft(arr, newshape)
     return arr[myslice...]
 end
 export centeredfft
-
 
 function convolvefft(x; h)
     # Reshape image and kernel for fft convolution
@@ -127,7 +124,6 @@ function convolvefft(x; h)
 end
 export convolvefft
 
-
 function conic_filter(radius, Lx, Ly, resolution)
     xv = 0: 1/resolution: ceil(2 * radius / Lx) * Lx / 2
     yv = 0: 1/resolution: ceil(2 * radius / Ly) * Ly / 2
@@ -144,7 +140,6 @@ function conic_filter(radius, Lx, Ly, resolution)
 end
 export conic_filter
 
-
 function filter_grid(x, fR, Lx, Ly, resolution)
     # Get filter
 
@@ -155,7 +150,6 @@ function filter_grid(x, fR, Lx, Ly, resolution)
     return xout
 end
 export filter_grid
-
 
 function threshold(x, β, η)
     """
@@ -169,7 +163,6 @@ function threshold(x, β, η)
             (tanh(β * η) .+ tanh(β * (1.0 .- η))))
 end
 export threshold
-
 
 function compute_gradient(input_array)
     # Compute gradients
@@ -187,7 +180,6 @@ function compute_gradient(input_array)
     return gradient_x, gradient_y
 end
 export compute_gradient
-
 
 function my_smoother(size_x, size_y, ε; resolution=20, fR=0.1, β=5, η=0.5)
 #     size_y, size_x = round(Int, size_y), round(Int, size_x) 

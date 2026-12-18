@@ -1,21 +1,24 @@
-##### TopologyOptimizationHelper.jl
+"""
+    TopologyOptimizationHelper
 
-
+The code of *Eigenvalue-accelerated LDOS optimization of high-Q optical resonances*
+(Optics Express 34(5), 7629): maximize the LDOS at a resonance's own frequency Re ω₀ under a
+frequency constraint, in 1D and 2D, with NLopt's CCSAQ. Frozen as published at tag
+`paper-v1`; this branch adds structure, tests and bug fixes only.
+"""
 module TopologyOptimizationHelper
 using SparseArrays
 using LinearAlgebra
 using NLopt
-using PyPlot
 using KrylovKit
-using FiniteDifferences
 using Statistics
 using Zygote
 using FFTW
 
-include("functions.jl")
-include("functions2d.jl")
-include("gradients.jl")
-include("further_refinements.jl")
-include("filter_and_threshold.jl")
+include("physics.jl")
+include("design.jl")
+include("solve.jl")
+include("optimize.jl")
+include("references.jl")
 
 end
