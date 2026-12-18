@@ -101,7 +101,7 @@ function optimize_grey(
     verbose::Bool = false,
 )
     up, on = PoleObjective(c), PoleObjective(c; pinned = true)
-    used = 0
+    used = Ref(0)
     function run(o, p, leave)
         # past double-precision Q the value is unresolvable: −∞ makes the line search back off
         f(z, g) =
@@ -114,13 +114,13 @@ function optimize_grey(
         pb, fb, n, code = lbfgs_box(
             f,
             p;
-            maxeval = maxeval - used,
+            maxeval = maxeval - used[],
             stiff = () -> o.stiff,
             leave = leave,
             retract = o.pinned ? (z -> retract(o, z)) : identity,
             cost = () -> o.factorizations,
         )
-        used += n
+        used[] += n
         verbose && println(
             o === up ? "climb" : "ridge",
             ": ",
@@ -137,12 +137,12 @@ function optimize_grey(
     # the ridge exists once the target lies within the pole's linewidth, |δ| ≤ Γ
     x = run(up, p0, (v, n) -> abs(real(up.pole) - c.ω) <= -imag(up.pole))
     best = x
-    if used < maxeval
-        y = run(on, x.p, (v, n) -> leave(v, used + n))
+    if used[] < maxeval
+        y = run(on, x.p, (v, n) -> leave(v, used[] + n))
         y.f > x.f && (best = y)
     end
     hist = (value = [up.history.value; on.history.value], ω₀ = [up.history.ω₀; on.history.ω₀])
-    _grey_result(c, best.p, up, (hist..., constraint = (real.(hist.ω₀) .- c.ω) ./ c.ω), best.code, used)
+    _grey_result(c, best.p, up, (hist..., constraint = (real.(hist.ω₀) .- c.ω) ./ c.ω), best.code, used[])
 end
 
 """
@@ -176,11 +176,11 @@ function optimize_binary(c::CavityProblem, p0::AbstractVector; maxeval::Integer 
         ),
     )
     cb = _binary(c)
-    used = 0
+    used = Ref(0)
     hv, hw = Float64[], ComplexF64[]
     function stage(prob, p, leave)
-        r = optimize_grey(prob, p; maxeval = maxeval - used, leave, verbose)
-        used += r.evaluations
+        r = optimize_grey(prob, p; maxeval = maxeval - used[], leave, verbose)
+        used[] += r.evaluations
         append!(hv, r.history.value)
         append!(hw, r.history.ω₀)
         verbose && println(
@@ -190,7 +190,7 @@ function optimize_binary(c::CavityProblem, p0::AbstractVector; maxeval::Integer 
             ", Q = ",
             r.Q,
             ", ",
-            used,
+            used[],
             " factorizations",
         )
         r
@@ -199,22 +199,22 @@ function optimize_binary(c::CavityProblem, p0::AbstractVector; maxeval::Integer 
     score(r) = (abs(real(r.resonance.ω) - c.ω) <= -imag(r.resonance.ω), r.value)
     g = stage(c, p0, _leave_rule())
     best =
-        used < maxeval ? stage(cb, g.p, _leave_rule()) :
-        _grey_result(cb, g.p, PoleObjective(cb), g.history, g.return_code, used)
-    while used < maxeval
+        used[] < maxeval ? stage(cb, g.p, _leave_rule()) :
+        _grey_result(cb, g.p, PoleObjective(cb), g.history, g.return_code, used[])
+    while used[] < maxeval
         g = stage(c, best.p, _leave_rule())
-        used < maxeval || break
+        used[] < maxeval || break
         b = stage(cb, g.p, _leave_rule())
         score(b) > score(best) || break
         best = b
     end
-    if used < maxeval
+    if used[] < maxeval
         b = stage(cb, best.p, (v, n) -> false)
         score(b) > score(best) && (best = b)
     end
     hist = (value = hv, ω₀ = hw, constraint = (real.(hw) .- c.ω) ./ c.ω)
-    code = used >= maxeval ? :MAXEVAL_REACHED : best.return_code
-    CavityResult(best.p, best.ε, best.value, best.resonance, best.Q, best.constraint, hist, code, used)
+    code = used[] >= maxeval ? :MAXEVAL_REACHED : best.return_code
+    CavityResult(best.p, best.ε, best.value, best.resonance, best.Q, best.constraint, hist, code, used[])
 end
 
 # The design with its exact resonance: the eigenvalue nearest the pole estimate.
