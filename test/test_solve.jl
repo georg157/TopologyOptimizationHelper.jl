@@ -16,6 +16,12 @@
             _, g = ∇_ε_LDOS(A0, ω, b)
             @test check_gradient(ldos, g, ε0; rng)
         end
+        @testset "∇_ε_LDOS in ρ (ε = c ρ + 1), loss $loss" begin
+            c = 11 + 10loss * im
+            ρ0 = rand(rng, n)
+            _, gρ = ∇_ε_LDOS(Aof(c .* ρ0 .+ 1), ω, b; c)
+            @test check_gradient(ρ -> ldos(c .* ρ .+ 1), gρ, ρ0; rng)
+        end
         @testset "∇_ω_LDOS, loss $loss" begin
             f(w) = ∇_ε_LDOS(D² - w[1]^2 * spdiagm(ε0), w[1], b)[1]
             @test check_gradient(f, [∇_ω_LDOS(A0, ε0, ω, b)], [ω]; rng, directions = 1)

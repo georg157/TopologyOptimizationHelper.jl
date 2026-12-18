@@ -1,13 +1,15 @@
 # Solves: LDOS and its gradients, resonances (Arnoldi) and their gradients.
 
-# Compute the LDOS and gradient of a system given a matrix A, vector b, and frequency ω
-function ∇_ε_LDOS(A, ω, b; α=0)
+# Compute the LDOS and gradient of a system given a matrix A, vector b, and frequency ω.
+# The gradient is with respect to real ε, or with respect to ρ when ε = c ρ + const (c may be
+# complex, for a lossy material): δLDOS = Im(c ω² v² δρ).
+function ∇_ε_LDOS(A, ω, b; α=0, c=1)
     # derivative of matrix A with respect to vector ε
     v = A \ b
     w = conj.(A) \ b
 
     LDOS = -imag(v' * b)
-    ∇_epsilon_LDOS = ω^2 * imag.(v.^2)
+    ∇_epsilon_LDOS = imag.(c .* ω^2 .* v.^2)
 
     return LDOS, ∇_epsilon_LDOS
 end

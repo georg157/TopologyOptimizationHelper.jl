@@ -133,7 +133,7 @@ function LDOS_Optimize2d(Lx, Ly, ρ, ω, b; dpml=0.5, resolution=20, Rpml=1e-20,
     function LDOS_obj(ρ, grad)
         ε = (max_mat + mat_loss * im) * ρ .+ 1
         A = D² - spdiagm(ω^2 .* ε)
-        LDOS, ∇LDOS = ∇_ε_LDOS(A, ω, b)
+        LDOS, ∇LDOS = ∇_ε_LDOS(A, ω, b; c = max_mat + mat_loss * im)   # gradient in ρ: ∂ε/∂ρ = c
         grad .= ∇LDOS
         push!(LDOS_vals, LDOS)
 
@@ -203,10 +203,12 @@ function mod_LDOS_Optimize2d(Lx, Ly, ρ, ω, b, x₀; dpml=0.5, resolution=20, R
         reals = real.(vals)
         imaginaries = imag.(vals)
         if !isempty(grad) 
-            ∂LDOS_∂ε = -imag.(real(ω₀)^2 .* w.^2)
+            # gradients in ρ, with ε = c ρ + 1 (paper-v1 left out ∂ε/∂ρ = c)
+            c = max_mat + mat_loss * im
+            ∂LDOS_∂ε = -imag.(conj(c) .* real(ω₀)^2 .* w.^2)
             ∂LDOS_∂ω = -imag(2real(ω₀) .* sum(w.^2 .* conj.(ε)))
             ∂ω_∂ε = -ω₀ .* u₀.^2 ./ 2sum(u₀.^2 .* ε)
-            ∇LDOS = ∂LDOS_∂ε .+  ∂LDOS_∂ω .* real.(∂ω_∂ε)
+            ∇LDOS = ∂LDOS_∂ε .+  ∂LDOS_∂ω .* real.(c .* ∂ω_∂ε)
 
             grad .= ∇LDOS
         end
@@ -222,7 +224,7 @@ function mod_LDOS_Optimize2d(Lx, Ly, ρ, ω, b, x₀; dpml=0.5, resolution=20, R
         ε = (max_mat + mat_loss * im) * ρ .+ 1
         ω₀, ∂ω_∂ε = Eigengradient(A, ε, ω, x₀)
         if !isempty(grad) 
-            grad .= -real.(∂ω_∂ε)
+            grad .= -real.((max_mat + mat_loss * im) .* ∂ω_∂ε)   # in ρ: ∂ε/∂ρ = c
         end
 
         return ω - real(ω₀)
