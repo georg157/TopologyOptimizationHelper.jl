@@ -408,13 +408,13 @@ function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
         L, gε, _, _ = ldos_gradient(prob, ε, complex_frequency(ω, o.q_bandwidth), b; solver = S)
         ω̂, o.stiff = complex(NaN, NaN), nothing
     else
-        ω̂, gω̂, x = reuse ? last[3] : source_pole(prob, ε, ω, b; solver = S)
+        ω̂, gω̂, x, (y, w) = reuse ? last[3] : source_pole(prob, ε, ω, b; solver = S)
         e = ω̂ - ω
         W = abs(e)
         ωc = ω + im * W
         u = x ./ norm(x)
         S.mode = (ω̂^2, u, _bilinear_mass(prob, ε, u, u))   # deflates the pole from the GMRES solve at ωc
-        L, gε, _, v = ldos_gradient(prob, ε, ωc, b; solver = S)
+        L, gε, _, v = ldos_gradient(prob, ε, ωc, b; solver = S, x0 = _krylov_guess(prob, ε, ω, ωc, b, x, y, w))
         λ = isreal(b) ? v : solve(S, ωc, conj(b))
         dz = 2ωc * _bilinear_mass(prob, ε, λ, v)          # ∂z/∂ω at ωc;  ∂L/∂W = Re(∂z/∂ω)
         gε = gε .+ real(dz) .* ((conj(e) / W) .* gω̂)        # δW = Re(conj(e)/W ⋅ δω̂₀)
@@ -464,6 +464,18 @@ function _tangent!(g, d, p)
     dd = sum(abs2, d[free])
     dd > 0 && (μ = dot(g[free], d[free]) / dd)
     g .-= μ .* d
+end
+
+# The best A(ωc)⁻¹b in span{x, y, w} (x = A⁻¹b, y = A⁻¹Mx, w = A⁻¹My at ω): with
+# A(ωc) = A(ω) − ΔM, Δ = ωc² − ω², the images of x, y, w are b − ΔMx, Mx − ΔMy, My − ΔMw, so
+# the least-squares fit costs three mass products and no solve. These are the first vectors
+# of the Krylov space that GMRES would build; at moderate Q they already give A(ωc)⁻¹b to
+# 1e-7 or better (at very high Q, x, y and w are nearly parallel and `solve` falls back).
+function _krylov_guess(prob, ε, ω, ωc, b, x, y, w)
+    Δ = ωc^2 - ω^2
+    Mx, My, Mw = _mass_times(prob, ε, x), _mass_times(prob, ε, y), _mass_times(prob, ε, w)
+    C = hcat(b .- Δ .* Mx, Mx .- Δ .* My, My .- Δ .* Mw)
+    hcat(x, y, w) * (C \ b)
 end
 
 """

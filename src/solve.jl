@@ -71,10 +71,10 @@ respect to the frequency `ω` at fixed ε (PML held at `ω_pml`). `F` may be a p
 factorization of `A(ε, ω)`, or `solver` a [`ShiftedSolver`](@ref) (any nearby shift).
 One linear solve for real `b`, two for complex `b`.
 """
-function ldos_gradient(prob::AbstractResonanceProblem, ε, ω, b; F = nothing, solver = nothing)
+function ldos_gradient(prob::AbstractResonanceProblem, ε, ω, b; F = nothing, solver = nothing, x0 = nothing)
     solver === nothing && F === nothing && (F = lu(system_matrix(prob, ε, ω)))
-    linsolve_(r) = solver === nothing ? F \ r : solve(solver, ω, r)
-    v = linsolve_(b)
+    linsolve_(r; x0 = nothing) = solver === nothing ? F \ r : solve(solver, ω, r; x0)
+    v = linsolve_(b; x0)
     # z = b†v is holomorphic in ε; adjoint λ = A⁻ᵀ conj(b) = A⁻¹ conj(b)  (A symmetric)
     λ = isreal(b) ? v : linsolve_(conj(b))
     z = dot(b, v)
@@ -84,7 +84,7 @@ function ldos_gradient(prob::AbstractResonanceProblem, ε, ω, b; F = nothing, s
 end
 
 """
-    source_pole(prob, ε, ω, b; F=lu(A(ω)), solver=nothing) -> (ω̂₀, gω̂₀, x)
+    source_pole(prob, ε, ω, b; F=lu(A(ω)), solver=nothing) -> (ω̂₀, gω̂₀, x, (y, w))
 
 The resonance that the source `b` excites near `ω`, without an eigensolve. Two steps of
 inverse iteration from `b`, `x = A⁻¹b` and `y = A⁻¹Mx`, give the Rayleigh quotient
@@ -97,7 +97,8 @@ enters weighted by its coupling to `b` and by its distance from ω, so ω̂₀ i
 source sees; when no single mode dominates (a gray start) it is an effective, broad pole.
 
 `gω̂₀` is the holomorphic derivative, δω̂₀ = Σ gω̂₀ δε; it costs one more solve, `w = A⁻¹My`.
-`x` is returned for reuse. Three solves in all, on one factorization at ω (`solver`, a
+`x`, `y`, `w` are returned for reuse (they span the start of the Krylov space of `A(ω′)`
+for any `ω′`, see [`ldos_gradient`](@ref)'s `x0`). Three solves in all, on one factorization at ω (`solver`, a
 [`ShiftedSolver`](@ref) at σ = ω, or `F`).
 """
 function source_pole(prob::AbstractResonanceProblem, ε, ω, b; F = nothing, solver = nothing)
@@ -114,7 +115,7 @@ function source_pole(prob::AbstractResonanceProblem, ε, ω, b; F = nothing, sol
     dA(a, c) = stiffness_vjp(prob, ε, a, c) .- ω^2 .* mass_vjp(prob, ε, a, c)
     dN = mass_vjp(prob, ε, x, x) .- 2 .* dA(y, x)
     dD = 2 .* mass_vjp(prob, ε, x, y) .- 2 .* dA(w, x) .- dA(y, y)
-    ω̂, ((dN .* D .- N .* dD) ./ D^2) ./ (2ω̂), x
+    ω̂, ((dN .* D .- N .* dD) ./ D^2) ./ (2ω̂), x, (y, w)
 end
 
 # aᵀ M(ε) c
@@ -444,9 +445,12 @@ function _preconditioner(S::ShiftedSolver, ω)
 end
 
 """
-    solve(S::ShiftedSolver, ω, r) -> x  with  A(ω) x = r
+    solve(S::ShiftedSolver, ω, r; x0=nothing) -> x  with  A(ω) x = r
+
+`x0`: an optional guess. It is returned as is if it already meets the backward-error
+target; otherwise the refinement starts from it or from `A(σ)⁻¹r`, whichever is closer.
 """
-function solve(S::ShiftedSolver, ω::Number, r::AbstractVector)
+function solve(S::ShiftedSolver, ω::Number, r::AbstractVector; x0 = nothing)
     if ω == S.σ
         S.stats[:direct] += 1
         return S.F \ r
@@ -454,7 +458,12 @@ function solve(S::ShiftedSolver, ω::Number, r::AbstractVector)
     A = system_matrix(S.prob, S.ε, ω)
     nA = _normest1(A)
     pc = _preconditioner(S, ω)
+    if x0 !== nothing
+        e0 = _backward_error(A, x0, r, nA)
+        e0 <= S.backward_tol && (S.stats[:gmres] += 1; return collect(x0))
+    end
     x = pc(r)
+    x0 !== nothing && e0 < _backward_error(A, x, r, nA) && (x = collect(x0))
     for _ in 1:(S.max_refinements)
         _backward_error(A, x, r, nA) <= S.backward_tol && (S.stats[:gmres] += 1; return x)
         res = r - A * x
