@@ -45,7 +45,8 @@ end
     F = lu(system_matrix(c.physics, ε₀, ω̃))
     e = F \ c.source
     w = (F \ conj.(c.source))[d.indices]
-    G = TOH._design_green(F, d.indices, length(c.source))
+    nd = length(d.indices)
+    G = TOH._design_green(F, sparse(1:nd, d.indices, ones(nd), nd, length(c.source)), sparse(1.0I, nd, nd))
     Δ = d.ε_max - d.ε_min
     U = (Δ * ω̃^2) .* G
     U[diagind(U)] .-= 1
@@ -74,4 +75,20 @@ end
     @test ldos(c.physics, permittivity(c.design, info.design), ω, c.source) / c.ldos_scale <= B
     _, info∞ = ldos_bound(mk(12.0 + 0im))                           # infinite bound: neutral start
     @test info∞.design == fill(0.5, length(c.design))
+end
+
+@testset "3D bound on the symmetry orbits" begin
+    g = Grid((1.2, 1.2, 1.2); resolution = 6, dpml = 0.4)
+    sym = (:mirror_x, :mirror_y, :mirror_z)
+    d = DesignRegion(g, box_mask(g, (0.8, 0.8, 0.8)); ε_max = 6 + 0.01im, filter_radius = 0.2, symmetry = sym)
+    c = CavityProblem(g, d, point_source(g, center(g)), 2π)
+    @test c.physics isa SymmetryReduced
+    Bs, info = ldos_bound(c; q_bandwidth = 100, symmetric = true)
+    @test info.converged
+    @test Bs ≈ ldos_bound(c; q_bandwidth = 100)[1] rtol = 1e-6
+    # a valid bound: above the symmetric designs it suggests and a random one
+    for p in (info.design, rand(MersenneTwister(4), length(d)))
+        ε = permittivity(d, p)
+        @test averaged_ldos(c.physics, ε, 2π, c.source; q_bandwidth = 100) / c.ldos_scale <= Bs
+    end
 end

@@ -15,7 +15,7 @@
 | [`physics.jl`](physics.jl) | the physics interface; dimension-generic (1D/2D/3D) scalar operators with PML: `ScalarHelmholtz` (E_z), `TEHelmholtz` (H_z, design in the stiffness), `ScalarWave` (design in stiffness and mass: acoustics); `SymmetryReduced`, the exact restriction to symmetric fields (used automatically) |
 | [`elasticity.jl`](elasticity.jl) | `Elasticity2D`: plane-stress mechanical resonators (Q1 elements, lumped mass, complex-coordinate PML), `point_force` |
 | [`maxwell.jl`](maxwell.jl) | `Maxwell3D`: full-vector 3D Maxwell on a Yee grid (E on edges, PML as uniaxial material tensors, so K and M stay complex symmetric), `dipole_source` |
-| [`bounds.jl`](bounds.jl) | `ldos_bound`: upper bound on the (bandwidth-averaged) LDOS by the Lagrange dual of the power-conservation relaxation (Newton on the multipliers), and a starting design from its optimal polarization |
+| [`bounds.jl`](bounds.jl) | `ldos_bound`: upper bound on the (bandwidth-averaged) LDOS by the Lagrange dual of the power-conservation relaxation (Newton on the multipliers), and a starting design from its optimal polarization; for symmetry-reduced problems optionally on the symmetry orbits (symmetric designs; 3D) |
 | [`references.jl`](references.jl) | analytic reference designs (quarter-wave Fabry–Pérot) |
 
 ## Data flow

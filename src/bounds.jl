@@ -18,7 +18,7 @@
 # is an upper bound for every κ in that set, and is minimized here over κ.
 
 """
-    ldos_bound(problem; q_bandwidth=Inf, clusters=1) -> (bound, info)
+    ldos_bound(problem; q_bandwidth=Inf, clusters=1, symmetric=false) -> (bound, info)
 
 Upper bound on the LDOS enhancement (normalized like the objectives of `problem`) that **any**
 structure in the design region could achieve: binary, grayscale or with any symmetry. It is
@@ -39,6 +39,10 @@ bound's optimal polarization, a starting point for [`optimize_grey`](@ref). For 
 outside the design region (where random starts stall far below the bound) this start gives a
 several times better optimum than random starts; see src/README.md.
 
+For a symmetry-reduced problem, `symmetric = true` bounds the designs with the problem's
+symmetry only (those the optimizer searches), with the dual on the symmetry orbits: at least
+as tight, and with three mirrors about 64× cheaper, which makes 3D problems feasible.
+
 Requires [`ScalarHelmholtz`](@ref) physics. Cost: one solve per design node to form the
 dense design-region Green's function, then a dense Cholesky per dual iteration
 (about 2000 design nodes takes seconds).
@@ -46,66 +50,94 @@ dense design-region Green's function, then a dense Cholesky per dual iteration
 function ldos_bound(c::CavityProblem{<:ScalarHelmholtz}; q_bandwidth::Real = Inf, clusters::Integer = 1)
     q_bandwidth > 0 || throw(ArgumentError("q_bandwidth must be positive"))
     clusters >= 1 || throw(ArgumentError("clusters must be ≥ 1"))
-    prob, d, b = c.physics, c.design, c.source
+    prob, d = c.physics, c.design
     ω̃ = isfinite(q_bandwidth) ? complex_frequency(c.ω, q_bandwidth) : complex(c.ω)
     ε₀ = copy(d.ε_background)
     ε₀[d.indices] .= d.ε_min
     F = lu(system_matrix(prob, ε₀, ω̃))
+    nd = length(d.indices)
+    Pd = sparse(1:nd, d.indices, ones(nd), nd, length(c.source))   # design nodes ← unknowns
+    _bound(c, F, Pd, sparse(1.0I, nd, nd), ω̃, clusters)
+end
+
+# The dual bound from a factorization F of the background system, the map Pd from its
+# unknowns to the design nodes, and the design-node orbit map Q (identity: any design;
+# symmetry orbits: symmetric designs, whose polarizations are p = Q p̂). The reduced QCQP in p̂
+# has the same form with U ← QᵀUQ, e ← Qᵀe, w ← Qᵀw and blocks made of whole orbits.
+function _bound(c, F, Pd, Q, ω̃, clusters)
+    d, b = c.design, c.source
     e = F \ b
-    idx = d.indices
-    nd = length(idx)
-    w = (F \ conj.(b))[idx]
-    G = _design_green(F, idx, length(b))                      # Pᵀ G P, dense nd × nd
+    w = Pd * (F \ conj.(b))
+    GQ = _design_green(F, Pd, Q)                               # G Q on the design, nd × no
     Δ = d.ε_max - d.ε_min
     f₀ = imag(dot(b, e))
-    ed = e[idx]
-    lin = conj(-1im * ω̃^2) .* conj.(w)                        # LDOS = f₀ + Re(lin† p)
-    U = (Δ * ω̃^2) .* G
-    U[diagind(U)] .-= 1
-    blocks = _cluster_blocks(d, clusters)
+    ed = transpose(Q) * (Pd * e)
+    lin = transpose(Q) * (conj(-1im * ω̃^2) .* conj.(w))       # LDOS = f₀ + Re(lin† p̂)
+    mult = vec(sum(Q; dims = 1))                               # orbit sizes, QᵀQ = diag(mult)
+    U = (Δ * ω̃^2) .* (transpose(Q) * GQ)
+    U[diagind(U)] .-= mult
+    # blocks of whole orbits: the clusters tile the orbits' first nodes (a fundamental domain)
+    Q = sparse(Q)
+    first_node = [rowvals(Q)[first(nzrange(Q, o))] for o in 1:size(Q, 2)]
+    blocks = _cluster_blocks(d, clusters, first_node)
     κ, val, iters, converged = _minimize_dual(U, ed, Δ, Δ * ω̃^2, lin, blocks)
-    design = isfinite(val) ? _bound_design(d, κ, U, ed, Δ, lin, blocks) : fill(0.5, length(d))
+    design = isfinite(val) ? _bound_design(d, κ, U, ed, Δ, lin, blocks, Q, mult) : fill(0.5, length(d))
     (val + f₀) / c.ldos_scale, (; design, multipliers = κ, iterations = iters, converged, clusters = length(blocks))
 end
 
 # Design variables implied by the dual's optimal polarization p*: on every node the relaxed
 # solution has p = χ u with χ = ρΔ, so ρ = Re(p/u)/Δ, clamped to [0, 1] (u = e + ω̃²G p on the
-# design, and ω̃²G = (U + I)/Δ).
-function _bound_design(d::DesignRegion, κ, U, ed, Δ, lin, blocks)
+# design, and Qᵀω̃²GQ = (U + QᵀQ)/Δ, so per orbit u = (e + (U p + mult p)/Δ) / mult).
+function _bound_design(d::DesignRegion, κ, U, ed, Δ, lin, blocks, Q, mult)
     r = _dual([real.(κ); imag.(κ)], U, ed, Δ, lin, blocks; hessian = false)
     r === nothing && return fill(0.5, length(d))
     p = r[4]
-    u = ed .+ (U * p .+ p) ./ Δ
+    u = (ed .+ (U * p .+ mult .* p) ./ Δ) ./ mult
     ρ = [iszero(u[i]) ? 0.0 : clamp(real(p[i] / u[i] / Δ), 0, 1) for i in eachindex(p)]
     ε = copy(d.ε_background)
-    ε[d.indices] .= d.ε_min .+ ρ .* Δ
+    ε[d.indices] .= d.ε_min .+ (Q * ρ) .* Δ
     density_from_permittivity(d, ε)
 end
 
-# Symmetry-reduced problems: the same LDOS, bounded on the full grid.
-function ldos_bound(c::CavityProblem{<:SymmetryReduced{<:ScalarHelmholtz}}; kwargs...)
-    prob = c.physics
-    b = prob.P * (c.source ./ prob.multiplicity)
-    ldos_bound(CavityProblem(prob.full, c.design, b, c.ω, c.ldos_scale); kwargs...)
-end
-
-function _design_green(F, idx, n; block = 256)
-    nd = length(idx)
-    G = Matrix{ComplexF64}(undef, nd, nd)
-    for j0 in 1:block:nd
-        js = j0:min(j0 + block - 1, nd)
-        R = zeros(ComplexF64, n, length(js))
-        for (k, j) in enumerate(js)
-            R[idx[j], k] = 1
-        end
-        G[:, js] = (F \ R)[idx, :]
+# Symmetry-reduced problems: the same LDOS. By default bounded on the full grid (any design);
+# with `symmetric = true` over the designs with the problem's symmetry, on the orbits: one
+# reduced solve per orbit (about 64× cheaper with three mirrors), so 3D problems fit.
+function ldos_bound(
+    c::CavityProblem{<:SymmetryReduced{<:ScalarHelmholtz}};
+    symmetric::Bool = false,
+    q_bandwidth::Real = Inf,
+    clusters::Integer = 1,
+)
+    prob, d = c.physics, c.design
+    if !symmetric
+        b = prob.P * (c.source ./ prob.multiplicity)
+        return ldos_bound(CavityProblem(prob.full, d, b, c.ω, c.ldos_scale); q_bandwidth, clusters)
     end
-    G
+    q_bandwidth > 0 || throw(ArgumentError("q_bandwidth must be positive"))
+    clusters >= 1 || throw(ArgumentError("clusters must be ≥ 1"))
+    ω̃ = isfinite(q_bandwidth) ? complex_frequency(c.ω, q_bandwidth) : complex(c.ω)
+    ε₀ = copy(d.ε_background)
+    ε₀[d.indices] .= d.ε_min
+    F = lu(system_matrix(prob, ε₀, ω̃))
+    _bound(c, F, prob.P[d.indices, :], symmetry_map(d.grid, d.mask, d.symmetry), ω̃, clusters)
 end
 
-# Partition the design nodes into ≈ clusters^N contiguous blocks (by grid position).
-function _cluster_blocks(d::DesignRegion{N}, clusters) where {N}
-    cart = CartesianIndices(size(d.grid))[d.indices]
+# G Q on the design nodes: G = Pd A⁻¹ Pdᵀ, one solve per column of Q, in blocks
+function _design_green(F, Pd, Q; block = 256)
+    nd, no = size(Q)
+    GQ = Matrix{ComplexF64}(undef, nd, no)
+    PdT = sparse(transpose(Pd))
+    for j0 in 1:block:no
+        js = j0:min(j0 + block - 1, no)
+        GQ[:, js] = Pd * (F \ Matrix{ComplexF64}(PdT * Q[:, js]))
+    end
+    GQ
+end
+
+# Partition the design nodes `nodes` (all by default) into ≈ clusters^N contiguous blocks (by
+# grid position); returns positions in `nodes`.
+function _cluster_blocks(d::DesignRegion{N}, clusters, nodes = eachindex(d.indices)) where {N}
+    cart = CartesianIndices(size(d.grid))[d.indices[nodes]]
     lo = ntuple(k -> minimum(I[k] for I in cart), N)
     hi = ntuple(k -> maximum(I[k] for I in cart), N)
     key(I) = ntuple(k -> min(clusters - 1, fld((I[k] - lo[k]) * clusters, hi[k] - lo[k] + 1)), N)
