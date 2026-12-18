@@ -4,4 +4,4 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 TopologyOptimizationHelper = "b5275363-5667-4a27-81d8-f48bed5c410a"
 
 [compat]
-JET = "0.9, 0.10, 0.11"
+JET = "0.9, 0.10, 0.11, 0.12, 0.13"
