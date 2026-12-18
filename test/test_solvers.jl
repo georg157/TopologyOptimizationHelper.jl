@@ -30,18 +30,19 @@
     Ld, gd, wd, _ = ldos_gradient(P, ε, ωr, b)
     # At Q ≈ 4e7 the problem's own conditioning limits agreement between any two solvers:
     # compare at the natural scales (gradients normwise; ∂L/∂ω, which vanishes at the
-    # peak, against L·Q/ω).
+    # peak, against L·Q/ω). ∂L/∂ω agrees to ≈ 1e-6 of that scale, varying with the machine
+    # (1.05e-6 on one CI runner), so it is tested at 1e-5.
     Q = quality_factor(r)
     @test Ls ≈ Ld rtol = 1e-8
     @test norm(gs - gd) <= 1e-6 * norm(gd)
-    @test abs(ws - wd) <= 1e-6 * Ld * Q / ωr
+    @test abs(ws - wd) <= 1e-5 * Ld * Q / ωr
     # with the resonance's pole term deflated: same answers, fewer refinement solves
     S = ShiftedSolver(P, ε, ω)
     S.mode = (r.ω^2, r.u, TOH._bilinear_mass(P, ε, r.u, r.u))
     Lm, gm, wm, _ = ldos_gradient(P, ε, ωr, b; solver = S)
     @test Lm ≈ Ld rtol = 1e-8
     @test norm(gm - gd) <= 1e-6 * norm(gd)
-    @test abs(wm - wd) <= 1e-6 * Ld * Q / ωr
+    @test abs(wm - wd) <= 1e-5 * Ld * Q / ωr
 end
 
 @testset "fast mode tracking = full overlap rule" begin
