@@ -111,15 +111,20 @@ a resonator, and continuation cannot help. The room left is at high Q, up to the
 single-frequency bound.
 
 **Starting from the bound** (`ldos_bound(problem).info.design`). The dual's optimal
-polarization p* defines a relaxed permittivity on each node, ρ = Re(p*/u)/Δ. Clamped to [0, 1],
-it is a deterministic starting design that knows where the field of an optimal structure
-lives. For the outside source (lossy, single-frequency bound) a single run from it reached
-**LDOS 103** at Q = 1.0e4, against 36 (best 50) for 8 random starts and 85 for the best
-β-continuation run. Seeding from a broad-window bound (Q_bw = 30) instead gave 21, because that
-bound is also a reflector. With the source at the centre, the Q_bw = 30 seed followed by the
-continuation gave 1.5e6, on par with random starts.
+polarization p* defines a relaxed permittivity on each node, ρ = Re(p*/u)/Δ, clamped to
+[0, 1]. With the earlier `optimize_cavity` pipeline (branch `george-paper`) a run from it beat
+random starts for the outside source (LDOS 103 against a best of 50). With `optimize_binary`
+it does not (2D, resolution 20, 1000 factorizations, single-frequency bound):
 
-These measurements were made with the earlier `optimize_cavity` pipeline (on branch `george-paper`).
+| case | 6 random starts | bound design (1 / 3 clusters) | 0.4 + 0.2·bound design (+ noise, 5 runs) | bound |
+|---|---|---|---|---|
+| centre | 5.3e4 – 6.5e4 | 1.6e3 / 2.9e4 | 4.1e4 – 9.4e4 (median 6.8e4) | 1.2e6 |
+| off-centre | 2.6e4 – 4.5e4 | 5.4e2 / 8.4e3 | 1.1e3 – 3.7e4 | 1.0e6 |
+| outside | 8 – 245 (median 174) | 182 / 10 | 27 – 162 | 7.4e2 |
+
+The near-binary bound design traps the gray climb; blended toward 0.5 it is on par with random
+starts at the centre and worse elsewhere. The best designs reach about 5% of the bound with
+the source in the design region and a third of it with the source outside.
 Use `ldos_bound` to see how much room is left.
 
 **Precision floor of lossless designs.** Unregularized, the optimizer drives Q to about

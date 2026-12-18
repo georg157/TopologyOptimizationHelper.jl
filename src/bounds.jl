@@ -35,9 +35,8 @@ power-conservation constraints summed over `clusters` × `clusters` blocks of th
 Compare an optimized design's value against the bound to see how much room is left; the
 bound is not necessarily attained. `info` holds the multipliers, the number of dual
 iterations and whether the dual converged, and `info.design`: design variables built from the
-bound's optimal polarization, a starting point for [`optimize_grey`](@ref). For a source
-outside the design region (where random starts stall far below the bound) this start gives a
-several times better optimum than random starts; see src/README.md.
+bound's optimal polarization. With the current optimizers it is not a better start than a
+random one (measured on the three benchmark cases; see src/README.md).
 
 For a symmetry-reduced problem, `symmetric = true` bounds the designs with the problem's
 symmetry only (those the optimizer searches), with the dual on the symmetry orbits: at least
