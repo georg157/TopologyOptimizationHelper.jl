@@ -1,10 +1,11 @@
-# Seconds per objective+constraint evaluation: paper-v1 vs. this package.
+# Seconds per evaluation: paper-v1 (objective + constraint) vs. this package (PoleObjective).
 #
-#   julia --project=paper benchmark/per_evaluation.jl            # RESOLUTIONS="20,40"
+#   julia --project=benchmark benchmark/per_evaluation.jl            # RESOLUTIONS="20,40"
 #
 # The 2D problem is the paper's (4λ × 4λ, 3λ × 3λ design, ε ∈ [1, 6]). For paper-v1, one
 # evaluation of `mod_LDOS_Optimize2d` = its objective + its constraint at the same point,
-# exactly what NLopt calls per iteration; for the new code, `evaluate!` (cached for both).
+# exactly what NLopt calls per iteration; for the new code, one call of `PoleObjective`
+# (value and gradient, one factorization, no eigensolve).
 
 using TopologyOptimizationHelper, LinearAlgebra, SparseArrays, KrylovKit, Printf
 include(joinpath(@__DIR__, "legacy.jl"))
@@ -37,8 +38,7 @@ for res in parse.(Int, split(get(ENV, "RESOLUTIONS", "20,40"), ","))
     ε = permittivity(d, p)
     D² = c.physics.K
     t_old = med(() -> legacy_eval(D², ε, ω, b, b))
-    ev = CavityEvaluator(c; mode = :overlap)
-    set_reference!(ev, resonance(c.physics, ε, ω; x0 = b))
-    t_new = med(() -> (ev.last = nothing; evaluate!(ev, p .+ 1e-9 .* rand(length(p)))))
+    o, gp = PoleObjective(c), zeros(length(p))
+    t_new = med(() -> o(p .+ 1e-9 .* rand(length(p)), gp))
     @printf("%5d %8d %10d %12.4f %12.4f %8.1fx\n", res, length(g), length(d), t_old, t_new, t_old / t_new)
 end

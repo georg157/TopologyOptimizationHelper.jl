@@ -32,25 +32,15 @@
     r = resonance(cr.physics, ε, ω; x0 = cr.source)
     u = expand_field(cr.physics, r.u)
     @test norm(cf.physics.K * u - r.ω^2 * (ε .* u)) <= 1e-7 * norm(cf.physics.K * u)
-    # On the full grid the eigenvalue nearest ω may belong to another symmetry class (which
-    # the source cannot excite); track the reduced problem's mode there instead.
-    for objective in (:resonant_ldos, :fixed_frequency_ldos, :modal_ldos)
-        er = evaluate!(CavityEvaluator(cr; objective, mode = :nearest), p)
-        ef = evaluate!(
-            CavityEvaluator(cf; objective, mode = :overlap, u0 = er.resonance.u |> x -> expand_field(cr.physics, x)),
-            p,
-        )
-        @test er.resonance.ω ≈ ef.resonance.ω rtol = 1e-9
-        @test er.value ≈ ef.value rtol = 1e-6
-        @test er.objective_gradient ≈ ef.objective_gradient rtol = 1e-5
-        @test er.constraint ≈ ef.constraint atol = 1e-10
-    end
-    # gradients of the reduced problem against finite differences
-    ev = CavityEvaluator(cr; mode = :nearest, logscale = true)
-    f(x) = evaluate!(ev, x).objective
-    @test check_gradient(f, evaluate!(ev, p).objective_gradient, p; rng = MersenneTwister(5))
+    # the pole objective and its gradient agree between the reduced and the full problem
+    gr, gf = zeros(length(p)), zeros(length(p))
+    fr, ff = PoleObjective(cr)(p, gr), PoleObjective(cf)(p, gf)
+    @test fr ≈ ff rtol = 1e-8
+    @test gr ≈ gf rtol = 1e-6
+    o = PoleObjective(cr)
+    @test check_gradient(x -> o(x, zeros(length(x))), gr, p; rng = MersenneTwister(5), h = 1e-6, rtol = 1e-5)
     # result fields come back on the full grid; the bound delegates to the full grid
-    res = optimize_cavity(cr, p; maxeval = 20, mode = :nearest)
+    res = optimize_grey(cr, p; maxeval = 20)
     @test length(res.resonance.u) == length(g)
     @test ldos_bound(cr; q_bandwidth = 30)[1] ≈ ldos_bound(cf; q_bandwidth = 30)[1] rtol = 1e-8
 end

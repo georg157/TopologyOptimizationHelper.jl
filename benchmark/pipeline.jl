@@ -4,10 +4,9 @@
 #
 #   julia --project=<env with TopologyOptimizationHelper> benchmark/pipeline.jl METHOD CASE SEED [RES] [BUDGET] [OUTDIR]
 #
-#   METHOD  default  : optimize_cavity defaults (linewidth constraint, Purcell selection, CCSAQ, escapes)
-#           paper    : the paper's pipeline: ≤1000 fixed-frequency log-LDOS steps, then CCSAQ on
-#                      log LDOS with Re ω₀ ≥ ω and nearest-mode selection
-#           al_lbfgs : the default pipeline with the augmented Lagrangian + L-BFGS (log LDOS)
+#   METHOD  grey     : optimize_grey (gray tanh-projected design)
+#           binary   : optimize_binary (exactly binary design, subpixel-smoothed interfaces)
+#   The paper's method runs from the same script on the `master` branch (tag paper-v1).
 #   CASE    cen (source at the centre, C2v symmetry) · off (off-centre, no symmetry) ·
 #           out (source outside the design region, mirror symmetry)
 #
@@ -40,35 +39,8 @@ c = CavityProblem(g, design, point_source(g, center(g) .+ src), ω)
 p0 = 0.4 .+ 0.2rand(MersenneTwister(100 + seed), length(c.design))
 
 function run_method()
-    if method == "default"
-        return [optimize_cavity(c, p0; maxeval = budget)]
-    elseif method == "paper"
-        r1 = optimize_cavity(
-            c,
-            p0;
-            objective = :fixed_frequency_ldos,
-            logscale = true,
-            constraint = :none,
-            algorithm = :CCSAQ,
-            maxeval = min(1000, budget),
-            escape = false,
-        )
-        r2 = optimize_cavity(
-            c,
-            r1.p;
-            constraint = :above,
-            algorithm = :CCSAQ,
-            mode = :nearest,
-            logscale = true,
-            maxeval = budget - r1.evaluations,
-            escape = false,
-        )
-        return [r1, r2]
-    elseif method == "al_lbfgs"
-        return [
-            optimize_cavity(c, p0; maxeval = budget, algorithm = :AUGLAG, local_algorithm = :LBFGS, logscale = true),
-        ]
-    end
+    method == "grey" && return [optimize_grey(c, p0; maxeval = budget)]
+    method == "binary" && return [optimize_binary(c, p0; maxeval = budget)]
     error("unknown METHOD $method")
 end
 
@@ -77,7 +49,7 @@ r = rs[end]
 inside(w) = abs(real(w) - ω) <= -imag(w)
 ok = r.resonance !== nothing && inside(r.resonance.ω)
 @printf(
-    "%s %-9s seed %d res %g | %.3e (Q %.1e, inside %s) %s %d ev %.0fs\n",
+    "%s %-9s seed %d res %g | %.3e (Q %.1e, inside %s) %s %d LUs %.0fs\n",
     case,
     method,
     seed,

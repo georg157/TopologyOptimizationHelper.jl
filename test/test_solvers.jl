@@ -62,44 +62,13 @@ end
     g = Grid((1.6, 1.6); resolution = 10)
     d = DesignRegion(g, box_mask(g, (1.0, 1.0)); ε_max = 6)
     c = CavityProblem(g, d, point_source(g, center(g)), ω)
-    ev = CavityEvaluator(c)
+    o = PoleObjective(c)
     p = fill(0.5, length(d))
-    evaluate!(ev, p)
-    F1 = ev.factorization
-    evaluate!(ev, p .+ 0.01)
-    @test ev.factorization === F1                       # reused object (lu!)
-    @test ev.solver_stats[:evaluations] == 2
-    @test ev.solver_stats[:refactor] == 0
-    @test ev.solver_stats[:direct] + ev.solver_stats[:gmres] >= 2
-end
-
-@testset "threaded multistart = sequential" begin
-    g = Grid(2.0; resolution = 20)
-    d = DesignRegion(g, box_mask(g, 1.6); ε_max = 12)
-    c = CavityProblem(g, d, point_source(g, center(g)), ω)
-    starts = [fill(x, length(d)) for x in (0.3, 0.5, 0.7)]
-    par = optimize_multistart(c, starts; maxeval = 60)
-    seq = [optimize_cavity(c, s; maxeval = 60) for s in starts]
-    @test length(par) == 3
-    @test [r.value for r in par] ≈ [r.value for r in seq] rtol = 1e-10
-    @info "multistart ran on $(Threads.nthreads()) thread(s)"
-end
-
-@testset "modal LDOS = LDOS at high Q" begin
-    g = Grid(10.0; resolution = 40)
-    P = ScalarHelmholtz(g; ω_pml = ω)
-    b = ComplexF64.(point_source(g, center(g)))
-    for periods in (3, 6)
-        ε = ComplexF64[fabry_perot_permittivity(10.0, x; n = periods) for x in coordinates(g)[1]]
-        r = resonance(P, ε, ω; tol = 1e-12)
-        @test modal_ldos(P, ε, r, b) ≈ ldos(P, ε, real(r.ω), b) rtol = 1e-6   # background is O(1/Q)
-        # shared factorization (as in evaluate!) gives the same gradient as a fresh one
-        S = ShiftedSolver(P, ε, ω)
-        L1, g1, _, f1 = modal_ldos_gradient(P, ε, r, b; F = S.F, σ = S.σ)
-        L2, g2, _, f2 = modal_ldos_gradient(P, ε, r, b)
-        @test !f1 && !f2
-        @test norm(g1 - g2) <= 1e-6 * norm(g2)
-    end
+    o(p, zeros(length(p)))
+    F1 = o.factorization
+    o(p .+ 0.01, zeros(length(p)))
+    @test o.factorization === F1                        # reused object (lu!)
+    @test o.factorizations == 2
 end
 
 @testset "averaged LDOS = Lorentzian average of the LDOS" begin
@@ -121,27 +90,6 @@ end
     hi = averaged_ldos(P, εhi, real(r.ω), b; q_bandwidth = 1e4)
     @test 5 < hi / lo < 15                         # ∝ q_bandwidth, not ∝ Q ≈ 4e7
     @test averaged_ldos(P, εhi, real(r.ω), b; q_bandwidth = 1e3) < 1e-3 * ldos(P, εhi, real(r.ω), b)
-end
-
-@testset "refine_resonance reaches round-off from a far shift" begin
-    # 2D, random design: under :nearest the shift is the target ω, and another mode is closer
-    # to it than the selected one, so inverse iteration alone stalls near 1e-10
-    g = Grid((1.6, 1.6); resolution = 10)
-    d = DesignRegion(
-        g,
-        box_mask(g, (1.0, 1.0));
-        ε_max = 6 + 0.01im,
-        filter_radius = 0.15,
-        projection = TanhProjection(4.0),
-    )
-    P = ScalarHelmholtz(g; ω_pml = 2π)
-    ε = permittivity(d, 0.3 .+ 0.4rand(MersenneTwister(5), length(d)))
-    r = resonance(P, ε, 2π)
-    F = lu(system_matrix(P, ε, 2π))
-    K = stiffness(P, ε)
-    rel(x) = norm(K * x.u - x.ω^2 * (mass(P, ε) * x.u)) / norm(K * x.u)
-    @test rel(TopologyOptimizationHelper.refine_resonance(P, ε, r, F; newton = 0)) > 1e-11
-    @test rel(TopologyOptimizationHelper.refine_resonance(P, ε, r, F)) < 1e-13
 end
 
 import Pardiso   # loads the extension, which selects Pardiso (`using` would clash: Pardiso exports `solve`)

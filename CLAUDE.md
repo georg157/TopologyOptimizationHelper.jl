@@ -6,9 +6,11 @@ Child guides: [src/](src/CLAUDE.md) · [test/](test/CLAUDE.md) · [examples/](ex
 [.github/](.github/CLAUDE.md)
 
 ## What this is
-A Julia package for topology optimization of resonant cavities (LDOS / Q maximization with a
-resonance-frequency constraint). It backs Optics Express 34(5), 7629 (preprint arXiv:2511.16643) and arXiv:2610.42003 (Gearbox cavities)
+A Julia package for topology optimization of resonant cavities (maximize the LDOS of a
+resonance at a target frequency). It backs Optics Express 34(5), 7629 (preprint arXiv:2511.16643) and arXiv:2610.42003 (Gearbox cavities)
 (see `CITATION.bib`). Tag `paper-v1` is the frozen paper code: never move or delete it.
+Branch `master` keeps the paper's algorithm (architectural changes and bug fixes only); this
+line of development replaces it with the pole-matched objective (`optimize_grey`, `optimize_binary`).
 
 ## Commands
 - Tests (includes Aqua lint): `julia --project -e 'using Pkg; Pkg.test()'`
@@ -27,9 +29,9 @@ resonance-frequency constraint). It backs Optics Express 34(5), 7629 (preprint a
    `δf = Re(Σ g .* δε)`. Holomorphic quantities (ω₀, bᵀA⁻¹b) return their complex derivative.
 3. **K and M are complex symmetric** (transpose, not adjoint). The single-adjoint-solve
    formulas rely on it. Test it for every new physics.
-4. **Objectives must be pure functions of `p`** while an optimizer (sub)problem runs. Mode
-   references change only through `set_reference!`, never inside `evaluate!`. Violating
-   this stalls CCSA/MMA (measured; see git history of `src/optimize.jl`, now split into evaluator/algorithms/pipeline).
+4. **Objectives must be pure functions of `p`** while an optimizer stage runs. Cached state
+   (factorizations, the retraction's last solve) may only save work, never change a value.
+   Violating this stalled CCSA/MMA and breaks line searches (measured; see `master`).
 5. `benchmark/legacy.jl` and `test/legacy_reference.jl` are verbatim paper-v1 copies. Never
    edit or format them.
 6. Plotting stays out of the core dependencies.
@@ -39,9 +41,10 @@ resonance-frequency constraint). It backs Optics Express 34(5), 7629 (preprint a
    name first defined in g (adding methods to g's function counts). Any direction is fine; a
    cycle is not. Types used in signatures or fields must still be included before their use.
 2. **File roles:** grid (geometry, no physics) · physics (operators K, M, sources) · design
-   (p → ε maps) · solve (LDOS, resonances, adjoints) · evaluator (objectives, constraints,
-   `evaluate!`) · algorithms (NLopt and augmented-Lagrangian steps) · pipeline (`optimize_cavity`,
-   stages) · bounds (dual bounds) · references (analytic reference structures).
+   (p → ε maps) · solve (LDOS, source pole, resonances, adjoints, linear solvers) · evaluator
+   (`CavityProblem`, objectives, retraction) · algorithms (`lbfgs_box`) · pipeline
+   (`optimize_grey`, `optimize_binary`, stages) · bounds (dual bounds) · references (analytic
+   reference structures).
 3. **Docs tree:** every documented directory has a README.md (humans) and CLAUDE.md (agents).
    Each CLAUDE.md links ↑ to its parent's only, and the parent links ↓ to it. All relative links
    resolve.
