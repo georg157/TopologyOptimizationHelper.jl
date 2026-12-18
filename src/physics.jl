@@ -159,12 +159,13 @@ Number of unknowns of the linear systems (`size(system_matrix(prob, ε, ω), 1)`
 system_size(p::AbstractResonanceProblem) = parameter_length(p)
 
 """
-    SymmetryReduced(prob::ScalarHelmholtz, P)
+    SymmetryReduced(prob, P)
 
-The scalar Helmholtz problem restricted to fields that are invariant under a symmetry group
-of the grid, the material and the source. `P` (grid nodes × orbits, 0/1, from
-[`symmetry_map`](@ref) over the whole grid) copies one value per orbit to all its nodes. The
-reduced operator `PᵀKP − ω² diag(Pᵀε)` is again complex symmetric with a diagonal mass
+A problem restricted to fields that are invariant under a symmetry group of the grid, the
+material and the source. `P` (unknowns × orbits) copies one value per orbit to all its
+unknowns: 0/1 for the scalar physics ([`symmetry_map`](@ref) over the whole grid), ±1 for
+vector fields, whose components change sign under a mirror ([`Maxwell3D`](@ref)). The
+reduced operator `PᵀKP − ω² diag(|P|ᵀm(ε))` is again complex symmetric with a diagonal mass
 matrix, and it is the exact restriction of the full one to the invariant fields, because the
 full operator commutes with the symmetries:
 
@@ -172,35 +173,39 @@ full operator commutes with the symmetries:
 - resonances: exactly the modes of the full problem that an invariant source can excite;
 - `uᵀMu` and all gradients with respect to the (full-grid) `ε` carry over unchanged.
 
-Mirror symmetries in x and y make the systems 4× smaller (C4: 8×), so factorizations are
-roughly an order of magnitude cheaper, and modes of the other symmetry classes, which an
-invariant source cannot excite anyway, can no longer cross the tracked mode.
+Mirror symmetries in x and y make the systems 4× smaller (C4: 8×; three mirrors in 3D: 8×),
+so factorizations are roughly an order of magnitude cheaper, and modes of the other symmetry
+classes, which an invariant source cannot excite anyway, can no longer cross the tracked mode.
 `CavityProblem` uses it automatically when the design region, the background and the source
-are symmetric. `ε` keeps its full-grid length; fields are reduced vectors, expanded by
-[`expand_field`](@ref).
+are symmetric. `prob` needs a design-independent stiffness and a diagonal mass
+(`ScalarHelmholtz`, `Maxwell3D`). `ε` keeps its full-grid length; fields are reduced
+vectors, expanded by [`expand_field`](@ref).
 """
-struct SymmetryReduced{N} <: AbstractResonanceProblem
-    full::ScalarHelmholtz{N}
+struct SymmetryReduced{F <: AbstractResonanceProblem} <: AbstractResonanceProblem
+    full::F
     P::SparseMatrixCSC{Float64, Int}
+    P2::SparseMatrixCSC{Float64, Int}   # P .^ 2 (orbit membership)
     K::SparseMatrixCSC{ComplexF64, Int}
     diag_idx::Vector{Int}
-    multiplicity::Vector{Float64}
+    multiplicity::Vector{Float64}       # Σ P² per orbit (orbit size)
 end
 
-function SymmetryReduced(prob::ScalarHelmholtz, P::SparseMatrixCSC)
-    size(P, 1) == parameter_length(prob) || throw(DimensionMismatch("P must have one row per grid node"))
-    K = sparse(transpose(P) * prob.K * P)
-    SymmetryReduced(prob, sparse(Float64.(P)), K, _diagonal_positions(K), vec(sum(P; dims = 1)))
+function SymmetryReduced(prob::AbstractResonanceProblem, P::SparseMatrixCSC)
+    size(P, 1) == system_size(prob) || throw(DimensionMismatch("P must have one row per unknown"))
+    mass_matrix_is_diagonal(prob) || throw(ArgumentError("symmetry reduction needs a diagonal mass matrix"))
+    P = sparse(Float64.(P))
+    K = sparse(transpose(P) * stiffness(prob, nothing) * P)
+    SymmetryReduced(prob, P, P .^ 2, K, _diagonal_positions(K), vec(sum(abs2, P; dims = 1)))
 end
 
 parameter_length(p::SymmetryReduced) = parameter_length(p.full)
 system_size(p::SymmetryReduced) = size(p.P, 2)
 stiffness(p::SymmetryReduced, ε) = p.K
 mass(p::SymmetryReduced, ε) = spdiagm(0 => mass_diagonal(p, ε))
-mass_diagonal(p::SymmetryReduced, ε) = transpose(p.P) * vec(ε)
+mass_diagonal(p::SymmetryReduced, ε) = transpose(p.P2) * mass_diagonal(p.full, ε)
 mass_matrix_is_diagonal(::SymmetryReduced) = true
 stiffness_vjp(p::SymmetryReduced, ε, a, c) = zeros(ComplexF64, length(ε))
-mass_vjp(p::SymmetryReduced, ε, a, c) = (p.P * a) .* (p.P * c)
+mass_vjp(p::SymmetryReduced, ε, a, c) = mass_vjp(p.full, ε, p.P * a, p.P * c)
 
 function system_matrix(p::SymmetryReduced, ε, ω)
     A = copy(p.K)
