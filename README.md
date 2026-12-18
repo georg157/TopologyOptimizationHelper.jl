@@ -49,7 +49,8 @@ result.value, result.Q, result.resonance.ω     # LDOS enhancement, Q, ω₀
 
 2D works the same way with `Grid((Lx, Ly); ...)`; for binary designs give the design a
 filter radius and call `optimize_binary`. See [`examples/`](examples/README.md).
-`import Pardiso` (MKL) makes every factorization multithreaded (`ext/`).
+`import Pardiso` (MKL) makes every factorization multithreaded (`ext/`). Loading the package
+sets BLAS to one thread, which is fastest for its Krylov work; `BLAS.set_num_threads` overrides it.
 
 ## Measured
 

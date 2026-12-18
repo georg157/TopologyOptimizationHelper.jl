@@ -77,7 +77,7 @@ function ldos_gradient(prob::AbstractResonanceProblem, ε, ω, b; F = nothing, s
     # z = b†v is holomorphic in ε; adjoint λ = A⁻ᵀ conj(b) = A⁻¹ conj(b)  (A symmetric)
     λ = isreal(b) ? v : linsolve_(conj(b))
     z = dot(b, v)
-    dz_dε = ω^2 .* mass_vjp(prob, ε, λ, v) .- stiffness_vjp(prob, ε, λ, v)
+    dz_dε = _bilinear_vjp(prob, ε, ((-1, ω^2, λ, v),))
     dz_dω = 2ω * _bilinear_mass(prob, ε, λ, v)
     imag(z), -im .* dz_dε, imag(dz_dω), v
 end
@@ -111,10 +111,10 @@ function source_pole(prob::AbstractResonanceProblem, ε, ω, b; F = nothing, sol
     ω̂ = sqrt(ω^2 + N / D)
     # aᵀ δA c = δ(aᵀKc) − ω² δ(aᵀMc) and δx = −A⁻¹ δA x:
     #   δN = xᵀδM x − 2 yᵀδA x,   δD = 2 xᵀδM y − 2 wᵀδA x − yᵀδA y
-    dA(a, c) = stiffness_vjp(prob, ε, a, c) .- ω^2 .* mass_vjp(prob, ε, a, c)
-    dN = mass_vjp(prob, ε, x, x) .- 2 .* dA(y, x)
-    dD = 2 .* mass_vjp(prob, ε, x, y) .- 2 .* dA(w, x) .- dA(y, y)
-    ω̂, ((dN .* D .- N .* dD) ./ D^2) ./ (2ω̂), x, (y, w)
+    # and δω̂ = (δN/D − N δD/D²)/2ω̂: one VJP of all five bilinear terms, (α_K, β_M, a, c)
+    cN, cD = 1 / (2ω̂ * D), -N / (2ω̂ * D^2)
+    terms = ((0, cN, x, x), (-2cN, 2ω^2 * cN, y, x), (0, 2cD, x, y), (-2cD, 2ω^2 * cD, w, x), (-cD, ω^2 * cD, y, y))
+    ω̂, _bilinear_vjp(prob, ε, terms), x, (y, w)
 end
 
 # aᵀ M(ε) c
@@ -310,9 +310,11 @@ end
 
 _normest1(A::SparseMatrixCSC) = maximum(sum(abs, view(A.nzval, nzrange(A, j))) for j in 1:size(A, 2))
 
-function _backward_error(A, x, r, nA)
-    res = norm(A * x - r, 1)
-    res / (nA * norm(x, 1) + norm(r, 1))
+_backward_error(A, x, r, nA) = last(_residual(A, x, r, nA))
+# r − Ax and its normwise backward error
+function _residual(A, x, r, nA)
+    res = mul!(copy(r), A, x, -1, 1)
+    res, norm(res, 1) / (nA * norm(x, 1) + norm(r, 1))
 end
 
 # A(σ)⁻¹, plus, with a known resonance (λ₀ = ω₀², u) near σ, the change of its pole term
@@ -322,7 +324,7 @@ function _preconditioner(S::ShiftedSolver, ω)
     S.mode === nothing && return r -> S.F \ r
     λ₀, u, uMu = S.mode
     γ = (1 / (λ₀ - ω^2) - 1 / (λ₀ - S.σ^2)) / uMu
-    r -> (S.F \ r) .+ (γ * (transpose(u) * r)) .* u
+    r -> (z = S.F \ r; z .+= (γ * (transpose(u) * r)) .* u; z)
 end
 
 """
@@ -341,15 +343,15 @@ function solve(S::ShiftedSolver, ω::Number, r::AbstractVector; x0 = nothing)
     pc = _preconditioner(S, ω)
     # a given guess is never worse than A(σ)⁻¹r: that direction is already in its span
     x = x0 === nothing ? pc(r) : collect(x0)
-    e = _backward_error(A, x, r, nA)
+    res, e = _residual(A, x, r, nA)
     for _ in 1:(S.max_refinements)
         e <= S.backward_tol && (S.stats[:gmres] += 1; return x)
-        rhs = pc(r - A * x)
+        rhs = pc(res)
         # one preconditioned (Richardson) step is often enough near the ridge
         xr = x .+ rhs
-        er = _backward_error(A, xr, r, nA)
+        resr, er = _residual(A, xr, r, nA)
         if er <= e / 100
-            x, e = xr, er
+            x, res, e = xr, resr, er
             continue
         end
         # each correction only needs a few digits: the outer loop re-checks the backward error.
@@ -357,7 +359,7 @@ function solve(S::ShiftedSolver, ω::Number, r::AbstractVector; x0 = nothing)
         gm = GMRES(; krylovdim = 30, maxiter = 2, tol = 1e-4 * norm(rhs), verbosity = 0)
         d, _ = linsolve(z -> pc(A * z), rhs, rhs, gm)
         x .+= d
-        e = _backward_error(A, x, r, nA)
+        res, e = _residual(A, x, r, nA)
     end
     e <= S.backward_tol && (S.stats[:gmres] += 1; return x)
     S.stats[:refactor] += 1

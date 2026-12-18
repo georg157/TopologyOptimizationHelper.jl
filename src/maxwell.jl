@@ -30,10 +30,13 @@ driven solves or resonances near ω.
 struct Maxwell3D <: AbstractResonanceProblem
     grid::Grid{3}
     ω_pml::Float64
-    K::SparseMatrixCSC{ComplexF64, Int}
+    C::SparseMatrixCSC{Float64, Int}          # curl: H faces × E edges
+    μinv::Vector{ComplexF64}                  # UPML 1/Λ on the H faces
     average::SparseMatrixCSC{Float64, Int}    # edges × nodes
     Λ::Vector{ComplexF64}                     # UPML factor of each edge
-    diag_idx::Vector{Int}
+    # K = Cᵀdiag(μinv)C and its diagonal positions, formed on first use: a symmetry-reduced
+    # problem never needs the full K (it is several times larger than C)
+    cache::Base.RefValue{Union{Nothing, Tuple{SparseMatrixCSC{ComplexF64, Int}, Vector{Int}}}}
 end
 
 # 1D pieces along one axis: difference nodes → half nodes ((n+1) × n, Dirichlet walls), the
@@ -85,19 +88,28 @@ function Maxwell3D(g::Grid{3}; ω_pml::Real)
         _outer3(1 ./ sx.half, sy.node, 1 ./ sz.half)     # 1/Λ_yy at H_y
         _outer3(1 ./ sx.half, 1 ./ sy.half, sz.node)     # 1/Λ_zz at H_z
     ]
-    K = SparseMatrixCSC{ComplexF64, Int}(transpose(C) * spdiagm(0 => μinv) * C)
     average = [
         _kron3(sparse(ax[1].av), Id[2], Id[3])
         _kron3(Id[1], sparse(ax[2].av), Id[3])
         _kron3(Id[1], Id[2], sparse(ax[3].av))
     ]
-    Maxwell3D(g, Float64(ω_pml), K, average, Λe, _diagonal_positions(K))
+    cache = Ref{Union{Nothing, Tuple{SparseMatrixCSC{ComplexF64, Int}, Vector{Int}}}}(nothing)
+    Maxwell3D(g, Float64(ω_pml), sparse(C), μinv, average, Λe, cache)
+end
+
+_stiffness_uncached(p::Maxwell3D, ε) = SparseMatrixCSC{ComplexF64, Int}(transpose(p.C) * spdiagm(0 => p.μinv) * p.C)
+function _stiffness_and_diagonal(p::Maxwell3D)
+    if p.cache[] === nothing
+        K = _stiffness_uncached(p, nothing)
+        p.cache[] = (K, _diagonal_positions(K))
+    end
+    p.cache[]
 end
 
 parameter_length(p::Maxwell3D) = length(p.grid)
-system_size(p::Maxwell3D) = size(p.K, 1)
+system_size(p::Maxwell3D) = size(p.C, 2)
 fixed_stiffness(::Maxwell3D) = true
-stiffness(p::Maxwell3D, ε) = p.K
+stiffness(p::Maxwell3D, ε) = first(_stiffness_and_diagonal(p))
 mass_matrix_is_diagonal(::Maxwell3D) = true
 mass_diagonal(p::Maxwell3D, ε) = p.Λ .* (p.average * vec(ε))
 mass(p::Maxwell3D, ε) = spdiagm(0 => mass_diagonal(p, ε))
@@ -106,9 +118,10 @@ stiffness_vjp(p::Maxwell3D, ε, a, c) = zeros(ComplexF64, length(ε))
 mass_vjp(p::Maxwell3D, ε, a, c) = transpose(p.average) * (p.Λ .* a .* c)
 
 function system_matrix(p::Maxwell3D, ε, ω)
-    A = copy(p.K)
+    K, diag_idx = _stiffness_and_diagonal(p)
+    A = copy(K)
     m = mass_diagonal(p, ε)
-    @inbounds for (k, j) in enumerate(p.diag_idx)
+    @inbounds for (k, j) in enumerate(diag_idx)
         A.nzval[j] -= ω^2 * m[k]
     end
     A
