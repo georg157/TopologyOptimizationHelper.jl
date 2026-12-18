@@ -84,7 +84,10 @@ _cell_mean(p::Elasticity2D, v) = vec(sum(v[p.cells]; dims = 1)) ./ 4
 
 function stiffness(p::Elasticity2D, ε)
     E = _cell_mean(p, p.modulus[1].(vec(ε)))
-    vals = reduce(vcat, (E[k] .* vec(p.Kcell[k]) for k in eachindex(E)))
+    vals = Vector{ComplexF64}(undef, 64length(E))     # (reduce(vcat, generator) is quadratic)
+    for k in eachindex(E)
+        vals[(64k - 63):(64k)] .= E[k] .* vec(p.Kcell[k])
+    end
     n = system_size(p)
     sparse(p.rows, p.cols, vals, n, n)
 end
