@@ -329,7 +329,7 @@ end
     solve(S::ShiftedSolver, ω, r; x0=nothing) -> x  with  A(ω) x = r
 
 `x0`: an optional guess. It is returned as is if it already meets the backward-error
-target; otherwise the refinement starts from it or from `A(σ)⁻¹r`, whichever is closer.
+target; otherwise the refinement starts from it (or from `A(σ)⁻¹r` without one).
 """
 function solve(S::ShiftedSolver, ω::Number, r::AbstractVector; x0 = nothing)
     if ω == S.σ
@@ -339,24 +339,27 @@ function solve(S::ShiftedSolver, ω::Number, r::AbstractVector; x0 = nothing)
     A = system_matrix(S.prob, S.ε, ω)
     nA = _normest1(A)
     pc = _preconditioner(S, ω)
-    e0 = Inf
-    if x0 !== nothing
-        e0 = _backward_error(A, x0, r, nA)
-        e0 <= S.backward_tol && (S.stats[:gmres] += 1; return collect(x0))
-    end
-    x = pc(r)
-    x0 !== nothing && e0 < _backward_error(A, x, r, nA) && (x = collect(x0))
+    # a given guess is never worse than A(σ)⁻¹r: that direction is already in its span
+    x = x0 === nothing ? pc(r) : collect(x0)
+    e = _backward_error(A, x, r, nA)
     for _ in 1:(S.max_refinements)
-        _backward_error(A, x, r, nA) <= S.backward_tol && (S.stats[:gmres] += 1; return x)
-        res = r - A * x
-        rhs = pc(res)
+        e <= S.backward_tol && (S.stats[:gmres] += 1; return x)
+        rhs = pc(r - A * x)
+        # one preconditioned (Richardson) step is often enough near the ridge
+        xr = x .+ rhs
+        er = _backward_error(A, xr, r, nA)
+        if er <= e / 100
+            x, e = xr, er
+            continue
+        end
         # each correction only needs a few digits: the outer loop re-checks the backward error.
         # KrylovKit's `tol` is absolute: make it relative to this correction's rhs
         gm = GMRES(; krylovdim = 30, maxiter = 2, tol = 1e-4 * norm(rhs), verbosity = 0)
-        d, _ = linsolve(z -> pc(A * z), rhs, zero(res), gm)
+        d, _ = linsolve(z -> pc(A * z), rhs, rhs, gm)
         x .+= d
+        e = _backward_error(A, x, r, nA)
     end
-    _backward_error(A, x, r, nA) <= S.backward_tol && (S.stats[:gmres] += 1; return x)
+    e <= S.backward_tol && (S.stats[:gmres] += 1; return x)
     S.stats[:refactor] += 1
     _FACTORIZE[](A, nothing) \ r
 end
