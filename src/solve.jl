@@ -1,5 +1,4 @@
-##### gradients.jl
-
+# Solves: LDOS and its gradients, resonances (Arnoldi) and their gradients.
 
 # Compute the LDOS and gradient of a system given a matrix A, vector b, and frequency ω
 function ∇_ε_LDOS(A, ω, b; α=0)
@@ -14,7 +13,6 @@ function ∇_ε_LDOS(A, ω, b; α=0)
 end
 export ∇_ε_LDOS
 
-
 # Compute LDOS given the necessary parameters to compute the operator A
 function Just_LDOS(L, ε, ω, b; resolution=20, dpml=2, Rpml=1e-20, ω_pml=ω)
     A, x = Maxwell1d(L, ε, ω; resolution, dpml, Rpml, ω_pml)
@@ -23,7 +21,6 @@ function Just_LDOS(L, ε, ω, b; resolution=20, dpml=2, Rpml=1e-20, ω_pml=ω)
     return LDOS
 end
 export Just_LDOS
-
 
 # Use Krylov subspace methods to solve for eigenvalues
 function Arnoldi_eig(A, ε, ω, x₀)
@@ -51,7 +48,6 @@ function Arnoldi_eig(A, ε, ω, x₀)
 end
 export Arnoldi_eig
 
-
 function Eigengradient(A, ε, ω, x₀)
     # We solve for ω₀² := μₖ and u₀ := yₖ
     ω₀², u₀ = Arnoldi_eig(A, ε, ω, x₀)
@@ -62,7 +58,6 @@ function Eigengradient(A, ε, ω, x₀)
 end
 export Eigengradient
 
-
 function ∇_ω_LDOS(A, ε, ω, b)
     E = spdiagm(ε)
     v = A \ b
@@ -71,7 +66,6 @@ function ∇_ω_LDOS(A, ε, ω, b)
     return -imag(2ω .* v' * E * w)
 end
 export ∇_ω_LDOS
-
 
 function Improved_∇_ε_LDOS(D², ε, ω, b, x₀)
     E = spdiagm(ε)
@@ -105,7 +99,6 @@ function Improved_∇_ε_LDOS(D², ε, ω, b, x₀)
     #     grad .= ∇LDOS
 end
 
-
 function Just_Improved_LDOS(L, ε, ω, b; resolution=20, dpml=2, Rpml=1e-20, ω_pml=ω)
     A, x = Maxwell1d(L, ε, ω; resolution, dpml, Rpml, ω_pml)
     ω₀ = Maxwell_omega(L, ε, ω, b)
@@ -115,7 +108,6 @@ function Just_Improved_LDOS(L, ε, ω, b; resolution=20, dpml=2, Rpml=1e-20, ω_
     return LDOS
 end
 export Just_Improved_LDOS
-
 
 function Maxwell_omega(L, ε, ω, x₀; resolution=20, dpml=2, Rpml=1e-20, ω_pml=ω)
     A, _ = Maxwell1d(L, ε, ω; resolution, dpml, Rpml, ω_pml)
