@@ -41,7 +41,7 @@
   point iteration cycled. Never freeze pixels at bounds: held pixels are released whenever
   the tangent gradient points inward.
 - Measured negative (don't redo without a new idea): see "Measured negative" in README.md.
-  Earlier measurements of the CCSA/augmented-Lagrangian pipeline are on `master`.
+  Earlier measurements of the CCSA/augmented-Lagrangian pipeline are on branch `george-paper`.
 - `SymmetryReduced` (physics.jl): `ε` keeps its full-grid length (`parameter_length`), while
   fields, sources and systems have `system_size`. Use `system_size` for anything that sizes a
   field vector. `CavityProblem` stores the source reduced, and `CavityResult.resonance.u` is
