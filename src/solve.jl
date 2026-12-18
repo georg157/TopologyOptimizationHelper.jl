@@ -15,7 +15,7 @@ Local density of states `Im(b† A(ω)⁻¹ b)` for the source `b`, where `A = K
 With the paper-v1 normalization (unit point source, no cell-volume factor) this equals
 paper-v1's `-imag(v' * b)`. Divide by [`vacuum_ldos`](@ref) for an enhancement factor.
 """
-ldos(prob::AbstractResonanceProblem, ε, ω, b) = imag(dot(b, lu(system_matrix(prob, ε, ω)) \ b))
+ldos(prob::AbstractResonanceProblem, ε, ω, b) = imag(dot(b, _factor(system_matrix(prob, ε, ω)) \ b))
 
 """
     vacuum_ldos(prob, ω, b; ε_vacuum=1)
@@ -63,7 +63,7 @@ averaged_ldos(prob::AbstractResonanceProblem, ε, ω, b; q_bandwidth::Real) =
     ldos(prob, ε, complex_frequency(ω, q_bandwidth), b)
 
 """
-    ldos_gradient(prob, ε, ω, b; F=lu(A)) -> (L, gε, ∂L∂ω, v)
+    ldos_gradient(prob, ε, ω, b; F, solver) -> (L, gε, ∂L∂ω, v)
 
 LDOS together with its gradient `gε` (δL = Re(gε ⋅ δε)) and its partial derivative with
 respect to the frequency `ω` at fixed ε (PML held at `ω_pml`). `F` may be a precomputed
@@ -71,7 +71,7 @@ factorization of `A(ε, ω)`, or `solver` a [`ShiftedSolver`](@ref) (any nearby 
 One linear solve for real `b`, two for complex `b`.
 """
 function ldos_gradient(prob::AbstractResonanceProblem, ε, ω, b; F = nothing, solver = nothing, x0 = nothing)
-    solver === nothing && F === nothing && (F = lu(system_matrix(prob, ε, ω)))
+    solver === nothing && F === nothing && (F = _factor(system_matrix(prob, ε, ω)))
     linsolve_(r; x0 = nothing) = solver === nothing ? F \ r : solve(solver, ω, r; x0)
     v = linsolve_(b; x0)
     # z = b†v is holomorphic in ε; adjoint λ = A⁻ᵀ conj(b) = A⁻¹ conj(b)  (A symmetric)
@@ -83,7 +83,7 @@ function ldos_gradient(prob::AbstractResonanceProblem, ε, ω, b; F = nothing, s
 end
 
 """
-    source_pole(prob, ε, ω, b; F=lu(A(ω)), solver=nothing) -> (ω̂₀, gω̂₀, x, (y, w))
+    source_pole(prob, ε, ω, b; F, solver) -> (ω̂₀, gω̂₀, x, (y, w))
 
 The resonance that the source `b` excites near `ω`, without an eigensolve. Two steps of
 inverse iteration from `b`, `x = A⁻¹b` and `y = A⁻¹Mx`, give the Rayleigh quotient
@@ -101,7 +101,7 @@ for any `ω′`, see [`ldos_gradient`](@ref)'s `x0`). Three solves in all, on on
 [`ShiftedSolver`](@ref) at σ = ω, or `F`).
 """
 function source_pole(prob::AbstractResonanceProblem, ε, ω, b; F = nothing, solver = nothing)
-    solver === nothing && F === nothing && (F = lu(system_matrix(prob, ε, ω)))
+    solver === nothing && F === nothing && (F = _factor(system_matrix(prob, ε, ω)))
     linsolve_(r) = solver === nothing ? F \ r : solve(solver, ω, r)
     x = linsolve_(b)
     y = linsolve_(_mass_times(prob, ε, x))
@@ -171,7 +171,7 @@ function resonance(
     accept_overlap::Real = 0.9,
 )
     σ = ω_guess^2
-    F === nothing && (F = lu(system_matrix(prob, ε, ω_guess)))
+    F === nothing && (F = _factor(system_matrix(prob, ε, ω_guess)))
     n = system_size(prob)
     op = if mass_matrix_is_diagonal(prob)
         m = mass_diagonal(prob, ε)
@@ -245,6 +245,8 @@ Passing the factorization of a previous design as `F` reuses its symbolic analys
 # with F \\ r. The previous one is reused for its symbolic analysis (A's pattern is fixed).
 _umfpack(A, F) = F isa SparseArrays.UMFPACK.UmfpackLU ? lu!(F, A) : lu(A)
 const _FACTORIZE = Ref{Any}(_umfpack)
+# a fresh factorization with the selected backend (see set_linear_solver!)
+_factor(A) = _FACTORIZE[](A, nothing)
 
 """
     set_linear_solver!(backend = :umfpack; threads = Sys.CPU_THREADS) -> backend

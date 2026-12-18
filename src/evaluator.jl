@@ -102,7 +102,7 @@ mutable struct PoleObjective{C <: CavityProblem}
     pinned::Bool          # on the ridge δ = 0: gradient projected along it (see `retract`)
     factorizations::Int
     history::NamedTuple{(:value, :ω₀), Tuple{Vector{Float64}, Vector{ComplexF64}}}
-    last::Any             # (p, solver, ω̂, ∇ω̂, x) of the last retraction, reused by the evaluation at p
+    last::Any             # (p, solver, pole) of the last factorization; reused at the same p only
 end
 PoleObjective(c::CavityProblem; pinned = false) =
     PoleObjective(c, nothing, complex(NaN, NaN), nothing, pinned, 0, (value = Float64[], ω₀ = ComplexF64[]), nothing)
@@ -140,6 +140,7 @@ function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
         o.stiff = nothing
     end
     o.pole = ω̂
+    o.last = (copy(p), S, (ω̂, gω̂, x, (y, w)))
     push!(o.history.value, L)
     push!(o.history.ω₀, ω̂)
     log(L)
@@ -212,10 +213,14 @@ function retract(o::PoleObjective, p::AbstractVector; tol = 0.1)
     δprev = Inf
     for _ in 1:20
         ε = permittivity(design, q)
-        S = ShiftedSolver(prob, ε, ω; F = o.factorization)
-        o.factorization = S.F
-        o.factorizations += 1
-        pole = source_pole(prob, ε, ω, b; solver = S)
+        if o.last !== nothing && o.last[1] == q    # the point was just evaluated: reuse it
+            S, pole = o.last[2], o.last[3]
+        else
+            S = ShiftedSolver(prob, ε, ω; F = o.factorization)
+            o.factorization = S.F
+            o.factorizations += 1
+            pole = source_pole(prob, ε, ω, b; solver = S)
+        end
         δ, Γ = real(pole[1]) - ω, -imag(pole[1])
         o.last = (copy(q), S, pole)
         # converged, or at round-off: Newton converges quadratically, so a step that does not
