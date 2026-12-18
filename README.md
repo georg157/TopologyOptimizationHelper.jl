@@ -1,6 +1,6 @@
 # TopologyOptimizationHelper.jl — paper code
 
-[![CI](https://github.com/georg157/TopologyOptimizationHelper.jl/actions/workflows/CI.yml/badge.svg?branch=master)](https://github.com/georg157/TopologyOptimizationHelper.jl/actions/workflows/CI.yml?query=branch%3Amaster)
+[![CI](https://github.com/georg157/TopologyOptimizationHelper.jl/actions/workflows/CI.yml/badge.svg?branch=george-paper)](https://github.com/georg157/TopologyOptimizationHelper.jl/actions/workflows/CI.yml?query=branch%3Ageorge-paper)
 
 The code of **Eigenvalue-accelerated LDOS optimization of high-Q optical resonances**,
 Optics Express 34(5), 7629 (2026), arXiv:2511.16643:
