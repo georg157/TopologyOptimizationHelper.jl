@@ -1,0 +1,21 @@
+# CLAUDE.md — repository root (paper code)
+
+Guidance for coding agents. Human-facing overview: [README.md](README.md).
+Child guides: [src/](src/CLAUDE.md) · [test/](test/CLAUDE.md) · [paper/](paper/CLAUDE.md) ·
+[.github/](.github/CLAUDE.md)
+
+## What this is
+The code of Optics Express 34(5), 7629. Tag `paper-v1` is the published code: never move or
+delete it. This branch changes **structure, tests and bug fixes only**: no algorithm
+changes, no new features, no performance work. Improvements go to `george-elegant`.
+
+## Rules
+- A bug fix comes with a test that fails before it and passes after, and its row in the
+  README's bug table.
+- Every gradient has a finite-difference test (`test/test_solve.jl`).
+- Keep function names and signatures: the notebooks in `paper/` call them. New keywords must
+  default to the old behaviour.
+- `src/` files form a dependency graph with no cycles; every documented directory has a
+  README.md and a CLAUDE.md linked ↑/↓ (`julia test/architecture.jl`).
+- Plotting stays out of the package dependencies (notebooks bring their own).
+- Physics conventions: e^{-iωt}, c = 1, ω = 2π/λ, Im ω₀ < 0 for leaky modes.
