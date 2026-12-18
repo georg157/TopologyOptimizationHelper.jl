@@ -1,6 +1,8 @@
 # Phase 1 machinery: one factorization per design, shifted solves, fast mode tracking,
 # threaded multistart. Accuracy is always compared against direct sparse LU.
 
+import Pardiso   # loads the extension (`using` would clash: Pardiso exports `solve`)
+
 ω = 2π
 
 @testset "ShiftedSolver accuracy (incl. Q ≈ 4e7)" begin
@@ -142,4 +144,32 @@ end
     rel(x) = norm(K * x.u - x.ω^2 * (mass(P, ε) * x.u)) / norm(K * x.u)
     @test rel(TopologyOptimizationHelper.refine_resonance(P, ε, r, F; newton = 0)) > 1e-11
     @test rel(TopologyOptimizationHelper.refine_resonance(P, ε, r, F)) < 1e-13
+end
+
+@testset "linear solver backends (UMFPACK, Pardiso extension)" begin
+    @test_throws ArgumentError set_linear_solver!(:nonsense)
+    g = Grid((2.0, 2.0); resolution = 12)
+    design = DesignRegion(g, box_mask(g, (1.4, 1.4)); ε_max = 6 + 1e-4im, filter_radius = 0.1)
+    c = CavityProblem(g, design, point_source(g, center(g) .+ (0.3, -0.2)), ω)
+    rng = MersenneTwister(5)
+    p1, p2 = rand(rng, length(design)), rand(rng, length(design))
+    ε1, ε2 = permittivity(design, p1), permittivity(design, p2)
+    b = ComplexF64.(c.source)
+    direct(ε, w) = lu(system_matrix(c.physics, ε, w)) \ b
+    @test set_linear_solver!(:pardiso; threads = 2) == :pardiso
+    try
+        S = ShiftedSolver(c.physics, ε1, ω)
+        @test solve(S, ω, b) ≈ direct(ε1, ω) rtol = 1e-10
+        @test solve(S, 1.01ω, b) ≈ direct(ε1, 1.01ω) rtol = 1e-8          # shifted, refined
+        S2 = ShiftedSolver(c.physics, ε2, ω; F = S.F)                      # numerical phase only
+        @test S2.F === S.F
+        @test solve(S2, ω, b) ≈ direct(ε2, ω) rtol = 1e-10
+        # the same optimization as with UMFPACK, to round-off along a short run
+        rp = optimize_grey(c, fill(0.5, length(design)); maxeval = 30)
+        set_linear_solver!(:umfpack)
+        ru = optimize_grey(c, fill(0.5, length(design)); maxeval = 30)
+        @test rp.value ≈ ru.value rtol = 1e-6
+    finally
+        set_linear_solver!(:umfpack)
+    end
 end
