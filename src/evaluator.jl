@@ -190,16 +190,22 @@ function _krylov_guess(prob, ε, ω, ωc, b, x, y, w)
 end
 
 """
-    retract(o::PoleObjective, p; tol=1e-6) -> p′
+    retract(o::PoleObjective, p; tol=0.1) -> p′
 
 Newton's method on the detuning δ(p) = Re ω̂₀ − ω along its own gradient, restricted to the
 pixels free to move (a pixel the step would push past a bound is held at it, so the step
 stays an exact Newton step): the nearest point of the ridge δ = 0 (to `tol` linewidths).
 Each step costs one factorization and the three pole solves; the evaluation at the returned
 point reuses the last of them. Quadratic convergence; it also stops when a step fails to halve
-|δ| (round-off: at Q ~ 10⁹, 10⁻⁶ linewidths is below double precision); at most 20 steps.
+|δ| (round-off); at most 20 steps.
+
+Within `tol` linewidths of the ridge the objective is within O(tol²) of its ridge value, and
+that is all the ridge-follower needs: at `tol = 0.1` a retraction is usually one Newton step,
+where 10⁻⁶ took about three. Measured over 8 seeds × 3 cases (2D, 300 LUs), 3 seeds (3D,
+1000 LUs) and 4 seeds × 3 problems (1D): equal or better everywhere, 1.5–4× higher LDOS at
+equal LUs in 2D and 3D. Far looser fails: with no retraction the follower drifts off the ridge.
 """
-function retract(o::PoleObjective, p::AbstractVector; tol = 1e-6)
+function retract(o::PoleObjective, p::AbstractVector; tol = 0.1)
     c = o.problem
     prob, design, b, ω = c.physics, c.design, c.source, c.ω
     q = collect(Float64, p)

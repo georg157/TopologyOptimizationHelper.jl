@@ -36,7 +36,7 @@ quantum wells; see the roadmap in the root README).
 
 ## Exploiting structure: symmetry reduction
 
-When the design region, the background and the source are symmetric (mirror x/y, C2, C4),
+When the design region, the background and the source are symmetric (mirror x/y/z, C2, C4),
 `CavityProblem` solves on the symmetric fields only: `PᵀKP − ω² diag(Pᵀε)`, with `P` the
 orbit-copy matrix. This is exact for the LDOS of the source and for every mode the source can
 excite. It is again complex symmetric with a diagonal mass matrix, so nothing downstream
@@ -45,9 +45,10 @@ takes 11 ms instead of 40 ms, and a 300-evaluation run 3.1 s instead of 14 s. It
 the modes of the other symmetry classes. On the full grid, the eigenvalue nearest ω is
 sometimes such a mode: the source cannot excite it, and its LDOS gradient is exactly zero.
 
-The centre must be a grid node for a centred point source to be symmetric, so use an odd
-node count along each mirrored axis. `CavityProblem` reports when it falls back to the full
-grid.
+A point source between nodes is shared among its neighbouring nodes (multilinear weights), so
+a centred source stays symmetric on any grid. In 3D, three mirrors solve on 1/8 of the grid
+(res 20 cube: 140 608 → 17 576 unknowns). `CavityProblem` reports when it falls back to the
+full grid.
 
 ## The optimizer
 
@@ -62,8 +63,10 @@ detuning lowers it smoothly. No eigensolve, mode tracking or frequency constrain
 climbs with the detuning gradient ∇δ, δ = Re ω̂₀ − ω, built into its initial Hessian as a
 known stiff direction (curvature Γ²/(δ² + Γ²)²), until ω is within the pole's linewidth. It
 then follows the ridge δ = 0: every trial point is pulled back by Newton's method on δ
-([`retract`](evaluator.jl), active-set steps, about 3 factorizations each), and the gradient
-is taken tangent to the ridge on the free pixels. At high Q the ridge is narrower than any
+([`retract`](evaluator.jl), active-set steps, to within 0.1 linewidth: usually one
+factorization), and the gradient is taken tangent to the ridge on the free pixels. Retracting
+to 10⁻⁶ linewidths took about 3 factorizations per trial point and gave 1.5–4× lower LDOS at
+equal LUs (2D 8 seeds × 3 cases, 3D 3 seeds, 1D); no retraction at all drifts off the ridge. At high Q the ridge is narrower than any
 useful step, so straight steps fall off it while steps along it stay long. The landscape
 along the ridge is a narrow valley (2–4 stiff concave directions, the rest flat; measured
 2D, res 30), which sets the step lengths L-BFGS can take.
@@ -78,7 +81,11 @@ comparison with the previous default (`master`).
 factorization, slower at equal time); L-BFGS memory 30–300; BB1 or geometric-mean initial
 scaling; a line-search drift predictor; LU reuse with GMRES in the retraction (2× slower in
 2D); chord Newton in the retraction (more factorizations per retraction, lower LDOS);
-resolution continuation (+13–40 % in 2D but the level choice is a schedule; worse in 1D).
+resolution continuation (+13–40 % in 2D but the level choice is a schedule; worse in 1D);
+L-BFGS memory carried across `optimize_binary` stages (better off-centre, worse elsewhere);
+the one-pole model G(Δ) = a + c/(Δ₀ − Δ) from the moments bᵀx, xᵀMx, xᵀMy in place of the
+solve at ω + iW (exact gradient, no solve; it runs away where no pole dominates, and with a
+moment check it is only ≈ 9 % faster in 2D and equal in 3D once the retraction is cheap).
 
 **Upper bounds** ([`ldos_bound`](bounds.jl)). These bound the LDOS that *any* structure in the
 design region can reach, by the Lagrange dual of the problem relaxed to power-conservation

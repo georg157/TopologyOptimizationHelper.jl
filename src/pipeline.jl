@@ -103,8 +103,16 @@ function optimize_grey(
     up, on = PoleObjective(c), PoleObjective(c; pinned = true)
     used = 0
     function run(o, p, leave)
+        # past double-precision Q the value is unresolvable: −∞ makes the line search back off
+        f(z, g) =
+            try
+                o(z, g)
+            catch e
+                e isa PrecisionLimitError || rethrow()
+                -Inf
+            end
         pb, fb, n, code = lbfgs_box(
-            o,
+            f,
             p;
             maxeval = maxeval - used,
             stiff = () -> o.stiff,
