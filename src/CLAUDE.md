@@ -35,8 +35,9 @@
   knobs for stage counts, β steps or windows. `optimize_binary` needs a filtered design:
   unfiltered pixels have no gradient under the β = ∞ map (it throws).
 - Ridge following: `retract` takes active-set Newton steps (pixels the step would push past a
-  bound are held and the step recomputed: keeps quadratic convergence) and stops when a step
-  fails to halve |δ| (round-off). `_tangent!` projects with bounds by bisection on μ; a fixed
+  bound are held and the step recomputed: keeps quadratic convergence) and stops within 0.1
+  linewidth (measured: tighter wastes factorizations) or when a step fails to halve |δ|.
+  `optimize_grey` maps `PrecisionLimitError` to −∞ so the line search backs off. `_tangent!` projects with bounds by bisection on μ; a fixed
   point iteration cycled. Never freeze pixels at bounds: held pixels are released whenever
   the tangent gradient points inward.
 - Measured negative (don't redo without a new idea): see "Measured negative" in README.md.
