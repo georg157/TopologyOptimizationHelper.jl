@@ -107,14 +107,13 @@ function convolvefft(x; h)
     if npy % 2 == 0
         npy += 1  # Ensure npy is an odd number
     end
-    x = repeat(
-        x, outer=(npx, npy)
-    )
+    # Non-periodic design region: extend x by its edge values on every side (as Meep does
+    # without periodic axes). paper-v1 tiled x instead, which wrapped the filter around.
     x = edgepad(
-        x, ((0, 0), (0, 0))
-    )  
+        x, ((sx, sx), (sy, sy))
+    )
     h = properpad(
-        h, (npx * sx, npy * sy),
+        h, (3sx, 3sy),
     )
 
     h = h ./ sum(h)
