@@ -228,7 +228,7 @@ end
     @testset "retract onto δ = 0" begin
         o = PoleObjective(c; pinned = true)
         # start from a design whose pole lies within its linewidth of ω
-        r = optimize_grey(c, p0; maxeval = 300, escapes = false)
+        r = optimize_grey(c, p0; maxeval = 300)
         q = retract(o, clamp.(r.p .+ 1e-3 .* randn(rngp, length(p0)), 0, 1))
         o(q, zeros(length(q)))
         @test abs(real(o.pole) - ω) <= 1e-6 * abs(imag(o.pole))
