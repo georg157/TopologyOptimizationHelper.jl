@@ -83,7 +83,7 @@ function _bound_design(d::DesignRegion, κ, U, ed, Δ, lin, blocks)
 end
 
 # Symmetry-reduced problems: the same LDOS, bounded on the full grid.
-function ldos_bound(c::CavityProblem{<:SymmetryReduced}; kwargs...)
+function ldos_bound(c::CavityProblem{<:SymmetryReduced{<:ScalarHelmholtz}}; kwargs...)
     prob = c.physics
     b = prob.P * (c.source ./ prob.multiplicity)
     ldos_bound(CavityProblem(prob.full, c.design, b, c.ω, c.ldos_scale); kwargs...)

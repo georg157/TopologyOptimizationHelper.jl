@@ -45,5 +45,8 @@
 - `SymmetryReduced` (physics.jl): `ε` keeps its full-grid length (`parameter_length`), while
   fields, sources and systems have `system_size`. Use `system_size` for anything that sizes a
   field vector. `CavityProblem` stores the source reduced, and `CavityResult.resonance.u` is
-  expanded back to the full grid. A new physics that wants the reduction needs the same
-  `PᵀKP` construction; it must stay complex symmetric.
+  expanded back to the full grid. `SymmetryReduced(prob, P)` works for any physics with a
+  design-independent K and a diagonal mass (ScalarHelmholtz, Maxwell3D); vector fields use a
+  signed P (`edge_symmetry_map`, parity read off the source in `_symmetry_reduced`).
+- `Maxwell3D` (maxwell.jl): the PML is UPML material tensors around an unstretched curl, so
+  K = Cᵀdiag(μ̃⁻¹)C is symmetric by construction. Stretching the curl instead breaks symmetry.

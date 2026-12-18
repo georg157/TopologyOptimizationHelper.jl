@@ -1,7 +1,7 @@
 # Cavity problems and the pole-matched LDOS objective with its gradient.
 
 """
-    CavityProblem(physics, design, source, ω; normalize=true)
+    CavityProblem(physics, design, source, ω; normalize=true, symmetry_reduction=true)
 
 Everything needed to evaluate a cavity design:
 `physics` (an [`AbstractResonanceProblem`](@ref)), a [`DesignRegion`](@ref), the source
@@ -9,7 +9,10 @@ vector `b`, and the target frequency `ω`. With `normalize=true` LDOS values are
 as enhancements over the vacuum LDOS of the same source.
 
 `source` is given on the full grid. For a [`SymmetryReduced`](@ref) `physics` it is stored
-reduced (`Pᵀb`), and it must be symmetric.
+reduced (`Pᵀb`), and it must be symmetric. A [`Maxwell3D`](@ref) problem is reduced
+automatically (`symmetry_reduction=true`) when the design region's mirrors leave the
+background invariant and the source has a parity under each of them (see
+[`edge_symmetry_map`](@ref)); for the scalar physics, use the grid constructor below.
 """
 struct CavityProblem{P <: AbstractResonanceProblem, D <: DesignRegion}
     physics::P
@@ -18,9 +21,17 @@ struct CavityProblem{P <: AbstractResonanceProblem, D <: DesignRegion}
     ω::Float64
     ldos_scale::Float64
 end
-function CavityProblem(physics::AbstractResonanceProblem, design::DesignRegion, b, ω::Real; normalize::Bool = true)
+function CavityProblem(
+    physics::AbstractResonanceProblem,
+    design::DesignRegion,
+    b,
+    ω::Real;
+    normalize::Bool = true,
+    symmetry_reduction::Bool = true,
+)
     b = ComplexF64.(vec(b))
-    nb = physics isa SymmetryReduced ? parameter_length(physics) : system_size(physics)
+    symmetry_reduction && (physics = _symmetry_reduced(physics, design, b))
+    nb = physics isa SymmetryReduced ? system_size(physics.full) : system_size(physics)
     length(b) == nb || throw(DimensionMismatch("source length $(length(b)) ≠ $nb unknowns"))
     if physics isa SymmetryReduced
         _reduce_symmetric(physics, b) === nothing &&
@@ -29,6 +40,27 @@ function CavityProblem(physics::AbstractResonanceProblem, design::DesignRegion, 
     end
     scale = normalize ? vacuum_ldos(physics, ω, b) : 1.0
     CavityProblem(physics, design, b, Float64(ω), scale)
+end
+
+# The physics restricted to the symmetric fields when the design's symmetries leave the
+# background and the source invariant (vector fields: with the parity the source has).
+_symmetry_reduced(physics::AbstractResonanceProblem, design, b) = physics
+function _symmetry_reduced(physics::Maxwell3D, design, b)
+    sym = design.symmetry
+    isempty(sym) && return physics
+    g = physics.grid
+    invariant(P, x) = norm(P * ((transpose(P) * x) ./ vec(sum(abs2, P; dims = 1))) - x) <= 1e-12 * norm(x)
+    Pn = symmetry_map(g, trues(size(g)), sym)
+    εb = ComplexF64.(vec(design.ε_background))
+    invariant(Pn, εb) || return physics
+    parities =
+        map(m -> something(findfirst(χ -> invariant(edge_symmetry_map(physics, (m,), (χ,)), b), (1, -1)), 0), sym)
+    parities = map(k -> k == 0 ? 0 : (1, -1)[k], parities)
+    if any(iszero, parities)
+        @info "Solving on the full grid: the source has no parity under $(sym)."
+        return physics
+    end
+    SymmetryReduced(physics, edge_symmetry_map(physics, sym, parities))
 end
 
 """

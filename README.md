@@ -92,10 +92,10 @@ compute cost.
 2. **1D and 2D optimizer**: done: the pole-matched objective with ridge following
    (`optimize_grey`), scheduleless binary designs (`optimize_binary`), LDOS bounds, optional
    multithreaded factorization. Open: checks against Meep in the tests.
-3. **3D solver on any CPU** (GPU later): matrix-free iterative solves instead of direct
-   factorization, multithreaded, warm-started from the previous optimization step, inexact
-   solves where convergence allows; mirror symmetry later. The hard part is converging near
-   sharp high-Q resonances.
+3. **3D**: scalar and full-vector (`Maxwell3D`, Yee grid) cavities with mirror symmetries,
+   direct factorization (Pardiso) up to about 140 000 reduced unknowns. Open: matrix-free
+   iterative solves beyond that (a stale factorization as preconditioner does not pay below
+   ~150 nodes per axis: measured); the hard part is converging near sharp high-Q resonances.
 4. **Headline benchmark**: the best Q/V cavity at a small fraction of Tidy3D's compute, on one
    machine.
 5. **New fields**: superconducting microwave/RF resonators (Maxwell solver + a surface-loss
