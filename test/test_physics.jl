@@ -1,6 +1,6 @@
 # --- discretization matches paper-v1 exactly (1D) -------------------------------------
 L, res, ω = 5.0, 30, 2π
-g = Grid(L; resolution = res)
+g = Grid(L; resolution = res, dpml = 0.5, Rpml = 1e-20)   # paper-v1 PML
 P = ScalarHelmholtz(g; ω_pml = ω)
 ε = 1 .+ 11rand(MersenneTwister(2), length(g))
 A_old, x_old = LegacyReference.Maxwell1d(L, ε, ω; resolution = res)
@@ -9,7 +9,7 @@ A_old, x_old = LegacyReference.Maxwell1d(L, ε, ω; resolution = res)
 
 # --- 2D: paper-v1 PML strength was missing a dpml² factor; at dpml = 1 both agree ------
 Lx, Ly = 2.0, 1.5
-g2 = Grid((Lx, Ly); resolution = 10, dpml = 1.0)
+g2 = Grid((Lx, Ly); resolution = 10, dpml = 1.0, Rpml = 1e-20)   # paper-v1 PML
 P2 = ScalarHelmholtz(g2; ω_pml = ω)
 ε2 = 1 .+ 11rand(MersenneTwister(3), size(g2)...)          # [ix, iy]
 A2_old, _, _ = LegacyReference.Maxwell2d(Lx, Ly, permutedims(ε2), ω; resolution = 10, dpml = 1.0)

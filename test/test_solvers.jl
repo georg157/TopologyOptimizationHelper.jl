@@ -4,7 +4,7 @@
 ω = 2π
 
 @testset "ShiftedSolver accuracy (incl. Q ≈ 4e7)" begin
-    g = Grid(5.0; resolution = 50)
+    g = Grid(5.0; resolution = 50, dpml = 0.5, Rpml = 1e-20)   # the Q ≈ 4e7 conditioning case
     P = ScalarHelmholtz(g; ω_pml = ω)
     b = ComplexF64.(point_source(g, center(g)))
     ε = ComplexF64[fabry_perot_permittivity(5.0, x) for x in coordinates(g)[1]]
