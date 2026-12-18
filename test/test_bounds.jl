@@ -64,6 +64,16 @@ end
         @test (gx(x .+ dx)[j] - gx(x .- dx)[j]) / 2e-6 ≈ H[j, k] rtol = 1e-4 atol = 1e-8 * maximum(abs, H)
     end
     @test isposdef(Symmetric(H) + 1e-12 * maximum(abs, H) * I)  # convex dual
+    # the interior-point barrier −logdet(−H(κ)): gradient and Hessian
+    ψ, gb, Hb = TOH._logdet_barrier(x, U, blocks)
+    bx(y) = TOH._logdet_barrier(y, U, blocks)[1]
+    @test check_gradient(bx, gb, x; rng = MersenneTwister(4), h = 1e-6, rtol = 1e-5)
+    for k in 1:4
+        dx = zeros(4)
+        dx[k] = 1e-6
+        fdk = (TOH._logdet_barrier(x .+ dx, U, blocks)[2] - TOH._logdet_barrier(x .- dx, U, blocks)[2]) ./ 2e-6
+        @test fdk ≈ Hb[:, k] rtol = 1e-4 atol = 1e-8 * maximum(abs, Hb)
+    end
 end
 
 @testset "bound seed design" begin

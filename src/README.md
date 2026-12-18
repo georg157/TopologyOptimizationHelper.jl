@@ -90,13 +90,21 @@ stages after the first cycle (re-measured with the 0.1-linewidth retraction: 0.6
 the one-pole model G(Δ) = a + c/(Δ₀ − Δ) from the moments bᵀx, xᵀMx, xᵀMy in place of the
 solve at ω + iW (exact gradient, no solve; it runs away where no pole dominates, and with a
 moment check it is only ≈ 9 % faster in 2D and equal in 3D once the retraction is cheap;
-without the check, 0.4–1.0× once the retraction is cheap).
+without the check, 0.4–1.0× once the retraction is cheap); harmonic-mean face/edge averaging of
+ε (TE: second → ~1.5 order on a dielectric disc; Maxwell: 20× worse on a sphere mode whose
+field is tangential: the right rule depends on the field direction, so only anisotropic
+averaging can win); complex-shifted-Laplacian multigrid as a GMRES preconditioner on an
+optimized 2D cavity (no convergence in 1000 iterations with 4 levels; 880 with 2 levels and
+the resonance deflated; deflation is indispensable, the coarse grids cannot represent the
+wavelength in ε = 6).
 
 **Upper bounds** ([`ldos_bound`](bounds.jl)). These bound the LDOS that *any* structure in the
 design region can reach, by the Lagrange dual of the problem relaxed to power-conservation
 constraints over clusters of design nodes (Kuang & Miller, PRL 125, 263607 (2020); Chao et al.,
 Rep. Prog. Phys. 85, 126401 (2022)). Any feasible dual point is a valid bound, and the dual is
-minimized by Newton's method from a closed-form feasible start. A 3λ × 3λ region (2025 nodes)
+minimized by Newton's method from a closed-form feasible start; with several clusters the
+minimum lies on the boundary of the feasible set, so an interior-point (log-det barrier)
+method takes over. A 3λ × 3λ region (2025 nodes)
 takes about 10 s. The averaged LDOS is bounded for every Q_bw; the single-frequency LDOS is
 bounded only with material loss. Measured on the problems above, with Q_bw = 10 / 10² / 10³ / 10⁴:
 
@@ -110,6 +118,19 @@ can gain at most about 2 there, so the broad stage optimizes a near-field reflec
 a resonator, and continuation cannot help. The room left is at high Q, up to the
 single-frequency bound.
 
+**How tight is it?** (2D, source at the centre, ε = 6 + 10⁻⁴i, resolution 20). Optimized
+designs reach LDOS ≈ 6×10⁴; the bound with one cluster is 1.2×10⁶, a 20× gap. The gap is
+neither the filter (smaller or no filter never beat filter radius 0.1) nor the resolution
+(bound 1.22e6 at resolution 12 and 1.21e6 at 20; designs at 30 equal those at 20). Over three
+decades of loss both scale as 1/Im ε (designs: Q ≈ 1.1–1.4× the material limit 6/Im ε,
+LDOS/Q ≈ 0.8 at every loss), so the gap is a constant 17–20× in mode volume: designs reach
+V = 0.53 (λ/2n)², the diffraction scale of TM fields (which no slot can concentrate), while
+the bound would allow ~20× less. More clusters tighten it, then level off: 7.2×10⁵ at 8 and at 18 clusters
+per side (resolution 12, interior point; 18 is one constraint per pixel). So the relaxation,
+not the designs, accounts for most of the gap: about 12× remains even with a constraint on
+every pixel, where the relaxed problem is the exact one and the rest is the duality gap of a
+nonconvex QCQP.
+
 **Starting from the bound** (`ldos_bound(problem).info.design`). The dual's optimal
 polarization p* defines a relaxed permittivity on each node, ρ = Re(p*/u)/Δ, clamped to
 [0, 1]. With the earlier `optimize_cavity` pipeline (branch `george-paper`) a run from it beat
@@ -122,8 +143,13 @@ it does not (2D, resolution 20, 1000 factorizations, single-frequency bound):
 | off-centre | 2.6e4 – 4.5e4 | 5.4e2 / 8.4e3 | 1.1e3 – 3.7e4 | 1.0e6 |
 | outside | 8 – 245 (median 174) | 182 / 10 | 27 – 162 | 7.4e2 |
 
-The near-binary bound design traps the gray climb; blended toward 0.5 it is on par with random
-starts at the centre and worse elsewhere. The best designs reach about 5% of the bound with
+Why: the dual's optimum is not a structure. A structure needs χ = p*/(Δu) real and in [0, 1]
+on every node; over 1–8 clusters about half of |p*|² (49–58%) sits where Re χ lies outside
+[0, 1] (permittivities below ε_min or above ε_max), while Im χ is near 0. Clamping that to a
+design destroys the field: the seed itself has LDOS 0.3–3 (the bound is 10⁶) and its nearest
+mode has Q ≈ 30. It is not a cavity, and as a near-binary start it also stalls the gray climb
+(blended toward 0.5 it is on par with random starts at the centre and worse elsewhere). The
+same unphysical polarization is what makes the bound loose. The best designs reach about 5% of the bound with
 the source in the design region and a third of it with the source outside.
 Use `ldos_bound` to see how much room is left.
 
