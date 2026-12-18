@@ -43,6 +43,15 @@
     res = optimize_grey(cr, p; maxeval = 20)
     @test length(res.resonance.u) == length(g)
     @test ldos_bound(cr; q_bandwidth = 30)[1] ≈ ldos_bound(cf; q_bandwidth = 30)[1] rtol = 1e-8
+    # on the orbits (symmetric designs only): never looser, here equal (the full dual's
+    # optimum is symmetric and interior); clusters tile a fundamental domain and tighten it
+    Bf = ldos_bound(cf; q_bandwidth = 30)[1]
+    Bs, info = ldos_bound(cr; q_bandwidth = 30, symmetric = true)
+    @test Bs <= Bf * (1 + 1e-8)
+    @test Bs ≈ Bf rtol = 1e-6
+    @test length(info.design) == length(cr.design) && all(x -> 0 <= x <= 1, info.design)
+    B2, info2 = ldos_bound(cr; q_bandwidth = 30, symmetric = true, clusters = 2)
+    @test info2.clusters > 1 && B2 <= Bs * (1 + 1e-10)
 end
 
 @testset "no reduction when the source or background breaks the symmetry" begin
