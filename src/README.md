@@ -82,10 +82,13 @@ factorization, slower at equal time); L-BFGS memory 30–300; BB1 or geometric-m
 scaling; a line-search drift predictor; LU reuse with GMRES in the retraction (2× slower in
 2D); chord Newton in the retraction (more factorizations per retraction, lower LDOS);
 resolution continuation (+13–40 % in 2D but the level choice is a schedule; worse in 1D);
-L-BFGS memory carried across `optimize_binary` stages (better off-centre, worse elsewhere);
+L-BFGS memory carried across `optimize_binary` stages (better off-centre, worse elsewhere),
+or only its step scale (27/48 wins, ≈ 1.0× except on the weak outside case); binary-only
+stages after the first cycle (re-measured with the 0.1-linewidth retraction: 0.6–0.9×);
 the one-pole model G(Δ) = a + c/(Δ₀ − Δ) from the moments bᵀx, xᵀMx, xᵀMy in place of the
 solve at ω + iW (exact gradient, no solve; it runs away where no pole dominates, and with a
-moment check it is only ≈ 9 % faster in 2D and equal in 3D once the retraction is cheap).
+moment check it is only ≈ 9 % faster in 2D and equal in 3D once the retraction is cheap;
+without the check, 0.4–1.0× once the retraction is cheap).
 
 **Upper bounds** ([`ldos_bound`](bounds.jl)). These bound the LDOS that *any* structure in the
 design region can reach, by the Lagrange dual of the problem relaxed to power-conservation
