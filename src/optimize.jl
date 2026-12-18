@@ -137,7 +137,7 @@ function LDOS_Optimize2d(Lx, Ly, ρ, ω, b; dpml=0.5, resolution=20, Rpml=1e-20,
         grad .= ∇LDOS
         push!(LDOS_vals, LDOS)
 
-        A_now, _, _ = Maxwell2d(Lx, Ly, reshape(ε, N,M), ω; resolution)
+        A_now, _, _ = Maxwell2d(Lx, Ly, reshape(ε, N,M), ω; dpml, resolution, Rpml)
         ω₀_now = sqrt(Arnoldi_eig(A_now, ε, ω, vec(b))[1])
         push!(omegas, ω₀_now)
         @show iter, LDOS
@@ -161,7 +161,7 @@ function LDOS_Optimize2d(Lx, Ly, ρ, ω, b; dpml=0.5, resolution=20, Rpml=1e-20,
 
     (LDOS_opt, ρ_opt, ret) = optimize(opt, ρ)
     ε_opt = (max_mat + mat_loss * im) * ρ_opt .+ 1
-    A_opt, _, _ = Maxwell2d(Lx, Ly, ε_opt, ω; resolution)
+    A_opt, _, _ = Maxwell2d(Lx, Ly, ε_opt, ω; dpml, resolution, Rpml)
     ω₀_opt = sqrt(Arnoldi_eig(A_opt, vec(ε_opt), ω, vec(b))[1])
     Q_opt = -real(ω₀_opt) / 2imag(ω₀_opt)
 
@@ -249,7 +249,7 @@ function mod_LDOS_Optimize2d(Lx, Ly, ρ, ω, b, x₀; dpml=0.5, resolution=20, R
 
     (mod_LDOS_opt, mod_ρ_opt, ret) = optimize(opt, ρ)
     mod_ε_opt = (max_mat + mat_loss * im) * mod_ρ_opt .+ 1
-    A_opt, _, _ = Maxwell2d(Lx, Ly, mod_ε_opt, ω; resolution)
+    A_opt, _, _ = Maxwell2d(Lx, Ly, mod_ε_opt, ω; dpml, resolution, Rpml)
     ω₀_opt = sqrt(Arnoldi_eig(A_opt, vec(mod_ε_opt), ω, vec(b))[1])
     Q_opt = -real(ω₀_opt) / 2imag(ω₀_opt)
 
@@ -277,7 +277,7 @@ function log_LDOS_Optimize2d(Lx, Ly, ε, ω, b; dpml=0.5, resolution=20, Rpml=1e
         grad .= ∇LDOS / LDOS
         push!(log_LDOS_vals, log_LDOS)
 
-        A_now, _, _ = Maxwell2d(Lx, Ly, reshape(ε, N,M), ω; resolution)
+        A_now, _, _ = Maxwell2d(Lx, Ly, reshape(ε, N,M), ω; dpml, resolution, Rpml)
         ω₀_now = sqrt(Arnoldi_eig(A_now, ε, ω, vec(b))[1])
         push!(log_omegas, ω₀_now)
         return log_LDOS
@@ -298,7 +298,7 @@ function log_LDOS_Optimize2d(Lx, Ly, ε, ω, b; dpml=0.5, resolution=20, Rpml=1e
     opt.max_objective = log_LDOS_obj
 
     (log_LDOS_opt, log_ε_opt, ret) = optimize(opt, ε)
-    A_opt, _, _ = Maxwell2d(Lx, Ly, log_ε_opt, ω; resolution)
+    A_opt, _, _ = Maxwell2d(Lx, Ly, log_ε_opt, ω; dpml, resolution, Rpml)
     ω₀_opt = sqrt(Arnoldi_eig(A_opt, vec(log_ε_opt), ω, vec(b))[1])
     Q_opt = -real(ω₀_opt) / 2imag(ω₀_opt)
 
@@ -378,7 +378,7 @@ function mod_log_LDOS_Optimize2d(Lx, Ly, ε, ω, b, x₀; dpml=0.5, resolution=2
     inequality_constraint!(opt, freq_constraint)
 
     (mod_log_LDOS_opt, mod_log_ε_opt, ret) = optimize(opt, ε)
-    A_opt, _, _ = Maxwell2d(Lx, Ly, mod_log_ε_opt, ω; resolution)
+    A_opt, _, _ = Maxwell2d(Lx, Ly, mod_log_ε_opt, ω; dpml, resolution, Rpml)
     ω₀_opt = sqrt(Arnoldi_eig(A_opt, vec(mod_log_ε_opt), ω, vec(b))[1])
     Q_opt = -real(ω₀_opt) / 2imag(ω₀_opt)
 
@@ -427,7 +427,7 @@ function smooth_LDOS_Optimize2d(Lx, Ly, ε, ω, b; dpml=0.5, resolution=20, Rpml
         grad[design_inds] .= back(∇LDOS)[1]
         push!(smooth_LDOS_vals, LDOS)
 
-        A_now, _, _ = Maxwell2d(Lx, Ly, reshape(ζ_padded, N,M), ω; resolution)
+        A_now, _, _ = Maxwell2d(Lx, Ly, reshape(ζ_padded, N,M), ω; dpml, resolution, Rpml)
         ω₀_now = sqrt(Arnoldi_eig(A_now, ζ_padded, ω, vec(b))[1])
         push!(smooth_omegas, ω₀_now)
 
@@ -447,7 +447,7 @@ function smooth_LDOS_Optimize2d(Lx, Ly, ε, ω, b; dpml=0.5, resolution=20, Rpml
     # smooth_ε_opt = reshape(smooth_ε_opt, size_y,size_x)
     # smooth_ε_opt = vec(pad_matrix(smooth_ε_opt, pad_x_dpml, pad_y_dpml, 1; resolution))
     master_pad[design_inds] = smooth_ε_opt
-    A_opt, _, _ = Maxwell2d(Lx, Ly, master_pad, ω; resolution)
+    A_opt, _, _ = Maxwell2d(Lx, Ly, master_pad, ω; dpml, resolution, Rpml)
     ω₀_opt = sqrt(Arnoldi_eig(A_opt, vec(master_pad), ω, vec(b))[1])
     Q_opt = -real(ω₀_opt) / 2imag(ω₀_opt)
 
@@ -559,7 +559,7 @@ function mod_smooth_Optimize2d(Lx, Ly, ε, ω, b, x₀; dpml=0.5, resolution=20,
     mod_smooth_ε_opt = my_smoother(size_x, size_y, mod_ε_opt; resolution, fR, β, η)
     mod_smooth_ε_opt = reshape(mod_smooth_ε_opt, size_y,size_x)
     mod_smooth_ε_opt = vec(pad_matrix(mod_smooth_ε_opt, pad_x_dpml, pad_y_dpml, 1; resolution))
-    A_opt, _, _ = Maxwell2d(Lx, Ly, mod_smooth_ε_opt, ω; resolution)
+    A_opt, _, _ = Maxwell2d(Lx, Ly, mod_smooth_ε_opt, ω; dpml, resolution, Rpml)
     ω₀_opt = sqrt(Arnoldi_eig(A_opt, vec(mod_smooth_ε_opt), ω, vec(b))[1])
     Q_opt = -real(ω₀_opt) / 2imag(ω₀_opt)
 

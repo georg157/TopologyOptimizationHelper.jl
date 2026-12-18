@@ -104,8 +104,8 @@ end
 
 function Just_Improved_LDOS(L, ε, ω, b; resolution=20, dpml=2, Rpml=1e-20, ω_pml=ω)
     A, x = Maxwell1d(L, ε, ω; resolution, dpml, Rpml, ω_pml)
-    ω₀ = Maxwell_omega(L, ε, ω, b)
-    A₀, _ = Maxwell1d(L, ε, real(ω₀); ω_pml=ω)
+    ω₀ = Maxwell_omega(L, ε, ω, b; resolution, dpml, Rpml, ω_pml)
+    A₀, _ = Maxwell1d(L, ε, real(ω₀); resolution, dpml, Rpml, ω_pml)
     LDOS, _ = ∇_ε_LDOS(A₀, real(ω₀), b)
     
     return LDOS
