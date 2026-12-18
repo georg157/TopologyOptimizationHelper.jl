@@ -28,10 +28,11 @@
     b = ComplexF64.(point_source(g, center(g)))
     L, gL, _, _ = ldos_gradient(P, ε, ω, b)
     @test check_gradient(e -> ldos(P, e, ω, b), gL, ε; rng)
-    r = resonance(P, ε, ω)
-    gω = resonance_gradient(P, ε, r)
-    fω(e) = real(resonance(P, e, real(r.ω); u_prev = r.u).ω)
-    @test check_gradient(fω, gω, ε; rng)
+    # the Padé source pole is holomorphic in ε: Re(w δω̂) checks real and imaginary parts
+    _, gω̂, _ = source_pole(P, ε, ω, b)
+    for w in (1.0, 1.0im)
+        @test check_gradient(e -> real(w * source_pole(P, e, ω, b)[1]), w .* gω̂, ε; rng, h = 1e-7, rtol = 1e-5)
+    end
 end
 
 @testset "ScalarWave(c = 1, m = ε) is ScalarHelmholtz" begin
@@ -53,15 +54,14 @@ end
     )
     c = CavityProblem(TEHelmholtz(g; ω_pml = ω), d, point_source(g, center(g)), ω)
     p0 = 0.3 .+ 0.4rand(rng, length(d))
-    for objective in (:fixed_frequency_ldos, :resonant_ldos)
-        ev = CavityEvaluator(c; objective, logscale = true)
-        set_reference!(ev, resonance(c.physics, permittivity(d, p0), ω))
-        e = evaluate!(ev, p0)
-        f(p) = (ev.last = nothing; evaluate!(ev, p).objective)
-        fc(p) = (ev.last = nothing; evaluate!(ev, p).constraint)
-        @test check_gradient(f, e.objective_gradient, p0; rng, h = 1e-6, rtol = 1e-4)
-        @test check_gradient(fc, e.constraint_gradient, p0; rng, h = 1e-6, rtol = 1e-4)
-    end
+    # the pole objective (gray and binary) and the detuning gradient, through the generic code
+    o = PoleObjective(c)
+    gp = zeros(length(p0))
+    o(p0, gp)
+    @test check_gradient(p -> o(p, zeros(length(p))), gp, p0; rng, h = 1e-6, rtol = 1e-5)
+    o(p0, zeros(length(p0)))       # the stiff direction at p0 (the check above moved o)
+    dδ = copy(o.stiff[1])
+    @test check_gradient(p -> (o(p, zeros(length(p))); real(o.pole)), dδ, p0; rng, h = 1e-6, rtol = 1e-5)
 end
 
 @testset "3D scalar Helmholtz: exact free-space LDOS" begin

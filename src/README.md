@@ -5,14 +5,15 @@
 | file | contents |
 |---|---|
 | [`TopologyOptimizationHelper.jl`](TopologyOptimizationHelper.jl) | module definition, imports, exports |
-| [`grid.jl`](grid.jl) | `Grid` (1D/2D Cartesian + PML), coordinates, masks (box, ball, annulus, PML), point sources |
+| [`grid.jl`](grid.jl) | `Grid` (1D/2D/3D Cartesian + PML), coordinates, masks (box, ball, annulus, PML), point sources |
 | [`physics.jl`](physics.jl) | `AbstractResonanceProblem` interface; PML-stretched Laplacian; `ScalarHelmholtz` |
 | [`design.jl`](design.jl) | `DesignRegion`: symmetry reduction (mirror / C2 / C4), fixed solid/void regions, mask-aware conic filter, tanh / sub-pixel projections, interpolation, adjoints |
 | [`solve.jl`](solve.jl) | LDOS (also bandwidth-averaged, at a complex frequency) and its adjoint gradient; the Padé source pole ω̂₀ and its holomorphic gradient; shift-invert resonances with mode tracking (reporting); `ShiftedSolver` (one factorization serves every nearby frequency), pluggable factorization (`set_linear_solver!`) |
 | [`evaluator.jl`](evaluator.jl) | `CavityProblem`; `PoleObjective`, the pole-matched LDOS objective (one factorization per call, no eigensolve), its ridge tangent and `retract` onto the ridge Re ω̂₀ = ω; `PrecisionLimitError` |
 | [`algorithms.jl`](algorithms.jl) | `lbfgs_box`: bound-constrained L-BFGS with a known stiff direction, strong-Wolfe line search, optional retraction |
 | [`pipeline.jl`](pipeline.jl) | `optimize_grey` (climb, then follow the ridge), `optimize_binary` (cyclic gray/binary stages), `CavityResult`, the stage-leaving rule |
-| [`physics.jl`](physics.jl) | the physics interface; scalar Helmholtz with PML; `SymmetryReduced`, the exact restriction to symmetric fields (used automatically) |
+| [`physics.jl`](physics.jl) | the physics interface; dimension-generic (1D/2D/3D) scalar operators with PML: `ScalarHelmholtz` (E_z), `TEHelmholtz` (H_z, design in the stiffness), `ScalarWave` (design in stiffness and mass: acoustics); `SymmetryReduced`, the exact restriction to symmetric fields (used automatically) |
+| [`elasticity.jl`](elasticity.jl) | `Elasticity2D`: plane-stress mechanical resonators (Q1 elements, lumped mass, complex-coordinate PML), `point_force` |
 | [`bounds.jl`](bounds.jl) | `ldos_bound`: upper bound on the (bandwidth-averaged) LDOS by the Lagrange dual of the power-conservation relaxation (Newton on the multipliers), and a starting design from its optimal polarization |
 | [`references.jl`](references.jl) | analytic reference designs (quarter-wave Fabry–Pérot) |
 
