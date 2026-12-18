@@ -9,8 +9,8 @@ Child guides: [src/](src/CLAUDE.md) · [test/](test/CLAUDE.md) · [examples/](ex
 A Julia package for topology optimization of resonant cavities (maximize the LDOS of a
 resonance at a target frequency). It backs Optics Express 34(5), 7629 (preprint arXiv:2511.16643) and arXiv:2610.42003 (Gearbox cavities)
 (see `CITATION.bib`). Tag `paper-v1` is the frozen paper code: never move or delete it.
-Branch `master` keeps the paper's algorithm (architectural changes and bug fixes only); this
-line of development replaces it with the pole-matched objective (`optimize_grey`, `optimize_binary`).
+Branch `george-paper` keeps the paper's algorithm (architectural changes and bug fixes only); `main`
+replaces it with the pole-matched objective (`optimize_grey`, `optimize_binary`).
 
 ## Commands
 - Tests (includes Aqua lint): `julia --project -e 'using Pkg; Pkg.test()'`
@@ -31,7 +31,7 @@ line of development replaces it with the pole-matched objective (`optimize_grey`
    formulas rely on it. Test it for every new physics.
 4. **Objectives must be pure functions of `p`** while an optimizer stage runs. Cached state
    (factorizations, the retraction's last solve) may only save work, never change a value.
-   Violating this stalled CCSA/MMA and breaks line searches (measured; see `master`).
+   Violating this stalled CCSA/MMA and breaks line searches (measured; see branch `george-paper`).
 5. `benchmark/legacy.jl` and `test/legacy_reference.jl` are verbatim paper-v1 copies. Never
    edit or format them.
 6. Plotting stays out of the core dependencies.

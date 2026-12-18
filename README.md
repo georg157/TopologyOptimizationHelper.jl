@@ -33,7 +33,7 @@ point back by Newton's method. `optimize_binary` alternates gray and exactly bin
 (subpixel-smoothed) stages, each ending on a condition, never on a count.
 
 The paper's method (maximize the LDOS at Re ω₀ under a frequency constraint, with an
-eigensolve per step and CCSA) is on the `master` branch and at tag `paper-v1`.
+eigensolve per step and CCSA) is on the `george-paper` branch (with bug fixes) and at tag `paper-v1` (as published).
 
 ## Quick start
 

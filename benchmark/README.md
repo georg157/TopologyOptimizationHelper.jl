@@ -16,7 +16,7 @@ julia --project=benchmark benchmark/pipeline.jl binary off 1 30 1000
 ```
 
 The paper's method, and the earlier `optimize_cavity` pipeline with its measurements, are on
-the `master` branch (tag `paper-v1` for the paper itself).
+branch `george-paper` (tag `paper-v1` for the paper as published).
 
 ## Results: binary designs (`pipeline.jl`)
 

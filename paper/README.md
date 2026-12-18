@@ -8,6 +8,6 @@
 
 The scripts that reproduce these papers use the paper's algorithm (eigensolve, frequency
 constraint, CCSA through NLopt). They live on the
-[`master`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/master/paper)
+[`george-paper`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/george-paper/paper)
 branch, which keeps that algorithm; this branch replaces it with `optimize_grey` and
 `optimize_binary` (see [`benchmark/`](../benchmark/README.md) for how they compare).

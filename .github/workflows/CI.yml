@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [master, george]
+    branches: [main, george-paper]
     tags: ['*']
   pull_request:
   workflow_dispatch:

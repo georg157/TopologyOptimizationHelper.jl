@@ -20,4 +20,4 @@ julia --project=examples examples/te_acoustic_2d.jl # RESOLUTION=â€¦, MAXEVAL=â€
 | [`te_acoustic_2d.jl`](te_acoustic_2d.jl) | the 2D cavity in TE (H_z, design in the stiffness, magnetic dipole) and in pressure acoustics (dense slow solid, monopole), both with `optimize_binary` |
 
 The cavity examples follow the setups of Optics Express 34(5), 7629. The scripts that reproduce the paper's figures with the
-paper's algorithm are on the `master` branch and at tag `paper-v1`.
+paper's algorithm are on branch `george-paper` and at tag `paper-v1`.

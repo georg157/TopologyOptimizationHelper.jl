@@ -75,7 +75,7 @@ along the ridge is a narrow valley (2–4 stiff concave directions, the rest fla
 (β = ∞, subpixel-smoothed) stages alternate; each leaves by the marginal value theorem once
 on the ridge. While binary stages improve, the next gray stage starts from the best binary
 design; then the rest of the budget goes to a binary stage. See benchmark/README.md for the
-comparison with the previous default (`master`).
+comparison with the previous default (branch `george-paper`).
 
 **Measured negative** (don't redo without a new idea): Newton–Krylov ridge steps (+20 % per
 factorization, slower at equal time); L-BFGS memory 30–300; BB1 or geometric-mean initial
@@ -117,7 +117,7 @@ lives. For the outside source (lossy, single-frequency bound) a single run from 
 bound is also a reflector. With the source at the centre, the Q_bw = 30 seed followed by the
 continuation gave 1.5e6, on par with random starts.
 
-These measurements were made with the earlier `optimize_cavity` pipeline (on `master`).
+These measurements were made with the earlier `optimize_cavity` pipeline (on branch `george-paper`).
 Use `ldos_bound` to see how much room is left.
 
 **Precision floor of lossless designs.** Unregularized, the optimizer drives Q to about
