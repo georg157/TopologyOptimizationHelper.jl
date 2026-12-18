@@ -30,8 +30,9 @@ export Maxwell1d
 
 function Maxwell2d(Lx, Ly, ε, ω; dpml=0.5, resolution=20, Rpml=1e-20, ω_pml=ω)
     ε = vec(ε)
-    # PML σ = σ₀ x²/dpml², with σ₀ chosen so that the round-trip reflection is Rpml
-    σ₀ = -log(Rpml) / (4dpml/3)
+    # PML σ = σ₀ x², with σ₀ chosen so that the round-trip reflection is Rpml (as in 1D;
+    # paper-v1 had 4dpml/3 here, a PML 1/dpml² too weak)
+    σ₀ = -log(Rpml) / (4dpml^3/3)
     
     M = round(Int, (Lx+2dpml) * resolution)
     N = round(Int, (Ly+2dpml) * resolution)
