@@ -17,6 +17,12 @@ c = center(g2)
 @test !any(box_mask(g2, (4.0, 3.0)) .& pml_mask(g2))
 
 b = point_source(g2, (0.3, -0.2) .+ c)
-@test sum(b) == 1 && count(!iszero, b) == 1
+@test sum(b) ≈ 1 && 1 <= count(!iszero, b) <= 4
+@test count(!iszero, point_source(g2, nearest_index(g2, c))) == 1               # a CartesianIndex is a node
+xn = (Tuple(nearest_index(g2, c)) .* g2.h) .- g2.dpml                             # a point on a node is that node
+@test count(!iszero, point_source(g2, xn)) == 1
+ge = Grid((2.0, 2.0); resolution = 10)                                            # even node counts
+be = reshape(point_source(ge, center(ge)), size(ge))
+@test all(iseven, ge.n) && count(!iszero, be) == 4 && be == reverse(be; dims = 1) && be == reverse(be; dims = 2)
 @test_throws ArgumentError Grid(1.0; Rpml = 2)
 @test_throws DimensionMismatch nearest_index(g2, 1.0)

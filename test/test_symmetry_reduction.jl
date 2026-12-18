@@ -54,3 +54,14 @@ end
     d2 = DesignRegion(g, box_mask(g, (1.4, 1.4)); ε_background = bg, symmetry = (:mirror_x,))
     @test CavityProblem(g, d2, point_source(g, center(g)), 2π).physics isa ScalarHelmholtz
 end
+
+@testset "a centred source on an even grid keeps the reduction" begin
+    g = Grid((2.0, 2.0); resolution = 10)
+    @test all(iseven, g.n)
+    d = DesignRegion(g, box_mask(g, (1.4, 1.4)); symmetry = (:mirror_x, :mirror_y))
+    b = point_source(g, center(g))
+    cr, cf = CavityProblem(g, d, b, 2π), CavityProblem(g, d, b, 2π; symmetry_reduction = false)
+    @test cr.physics isa SymmetryReduced
+    ε = vec(permittivity(d, fill(0.5, length(d))))
+    @test ldos(cr.physics, ε, 2π, cr.source) ≈ ldos(cf.physics, ε, 2π, cf.source) rtol = 1e-10
+end

@@ -50,9 +50,7 @@ function CavityProblem(g::Grid, design::DesignRegion, b, ω::Real; symmetry_redu
         if symmetric_source && _reduce_symmetric(red, design.ε_background) !== nothing
             return CavityProblem(red, design, b, ω; kw...)
         end
-        symmetric_source || @info "Solving on the full grid: the source is not symmetric under $(design.symmetry)." * (
-            any(iseven, g.n) ? " The grid has an even number of nodes along an axis, so its centre is not a node." : ""
-        )
+        symmetric_source || @info "Solving on the full grid: the source is not symmetric under $(design.symmetry)."
     end
     CavityProblem(prob, design, b, ω; kw...)
 end
