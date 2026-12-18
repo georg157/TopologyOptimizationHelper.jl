@@ -6,7 +6,7 @@
 #
 #   METHOD  grey     : optimize_grey (gray tanh-projected design)
 #           binary   : optimize_binary (exactly binary design, subpixel-smoothed interfaces)
-#   The paper's method runs from the same script on the `master` branch (tag paper-v1).
+#   The paper's method runs from the same script on branch `george-paper` (tag paper-v1).
 #   CASE    cen (source at the centre, C2v symmetry) · off (off-centre, no symmetry) ·
 #           out (source outside the design region, mirror symmetry)
 #
