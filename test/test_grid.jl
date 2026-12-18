@@ -15,6 +15,17 @@ c = center(g2)
 @test all(m[i, j] == (abs(xs[i] - c[1]) < 1 && abs(ys[j] - c[2]) < 0.5) for i in 1:60, j in 1:50)
 @test count(ball_mask(g2, 0.5)) > 0
 @test !any(box_mask(g2, (4.0, 3.0)) .& pml_mask(g2))
+@test (pml_distance(g2) .< 0) == pml_mask(g2)
+
+# never inside the PML: the design region and the source must lie in the physical region
+let ω = 2π
+    full = trues(size(g2))
+    @test_throws ArgumentError CavityProblem(g2, DesignRegion(g2, full), point_source(g2, center(g2)), ω)
+    d = DesignRegion(g2, box_mask(g2, (2.0, 1.0)))
+    @test_throws ArgumentError CavityProblem(g2, d, point_source(g2, (-0.5, c[2])), ω)
+    @test_logs (:warn, r"quarter wavelength") CavityProblem(g2, d, point_source(g2, (0.1, c[2])), ω)
+    @test_logs CavityProblem(g2, d, point_source(g2, c), ω)
+end
 
 b = point_source(g2, (0.3, -0.2) .+ c)
 @test sum(b) ≈ 1 && 1 <= count(!iszero, b) <= 4
