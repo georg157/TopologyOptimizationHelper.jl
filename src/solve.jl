@@ -63,7 +63,8 @@ function ∇_ω_LDOS(A, ε, ω, b)
     v = A \ b
     w = conj.(A) \ b
 
-    return -imag(2ω .* v' * E * w)
+    # w = conj(v) for real b, so v'Ew = conj(vᵀ conj(E) v): conj(E) makes it vᵀEv for lossy ε too
+    return -imag(2ω * (v' * conj(E) * w))
 end
 export ∇_ω_LDOS
 
@@ -78,7 +79,7 @@ function Improved_∇_ε_LDOS(D², ε, ω, b, x₀)
 
     LDOS = -imag(v' * b)
     ∂LDOS_∂ε = -imag.(real(ω₀)^2 .* conj.(v) .* w)
-    ∂LDOS_∂ω = -imag(2real(ω₀) .* v' * E * w)
+    ∂LDOS_∂ω = -imag(2real(ω₀) * (v' * conj(E) * w))   # see ∇_ω_LDOS
     ∂ω_∂ε = -ω₀ .* u₀.^2 ./ 2sum(u₀.^2 .* ε)
     ∇LDOS = ∂LDOS_∂ε .+  ∂LDOS_∂ω .* real.(∂ω_∂ε)
 
