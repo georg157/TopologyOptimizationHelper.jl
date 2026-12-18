@@ -78,8 +78,18 @@ function _bound(c, F, Pd, Q, ω̃, clusters)
     # blocks of whole orbits: the clusters tile the orbits' first nodes (a fundamental domain)
     Q = sparse(Q)
     first_node = [rowvals(Q)[first(nzrange(Q, o))] for o in 1:size(Q, 2)]
-    blocks = _cluster_blocks(d, clusters, first_node)
-    κ, val, iters, converged = _minimize_dual(U, ed, Δ, Δ * ω̃^2, lin, blocks)
+    # every partition gives a valid bound and finer ones are tighter in exact arithmetic, but
+    # Newton can stall on the boundary of {H ≺ 0} before reaching a fine partition's minimum:
+    # solve 1, 2, 4, …, clusters (each from the interior start) and keep the smallest
+    κ, val, iters, converged, blocks = nothing, Inf, 0, false, nothing
+    for cl in unique([2 .^ (0:floor(Int, log2(clusters))); clusters])
+        fine = _cluster_blocks(d, cl, first_node)
+        κl, vl, it, ok = _minimize_dual(U, ed, Δ, Δ * ω̃^2, lin, fine)
+        iters += it
+        if vl < val || κ === nothing
+            κ, val, converged, blocks = κl, vl, ok, fine
+        end
+    end
     design = isfinite(val) ? _bound_design(d, κ, U, ed, Δ, lin, blocks, Q, mult) : fill(0.5, length(d))
     (val + f₀) / c.ldos_scale, (; design, multipliers = κ, iterations = iters, converged, clusters = length(blocks))
 end
@@ -189,7 +199,10 @@ end
 
 # Minimize the convex dual over {Re κ ≥ 0, H(κ) ≺ 0}: projected Newton with backtracking
 # (infeasible trial points shorten the step). Stops when the Newton decrement is at round-off
-# relative to the dual value (duality: the constraint residuals Cₖ(p*) vanish).
+# relative to the dual value (duality: the constraint residuals Cₖ(p*) vanish), or when the
+# value stalls: with several blocks the minimum can lie on the boundary of {H ≺ 0}, where
+# Newton slides along the boundary in vanishing steps while the decrement stays finite
+# (measured: the value fixed to 7 digits after ~10 iterations, then 200 more).
 function _minimize_dual(U, ed, Δ, Δω̃², lin, blocks; maxiter = 200)
     m = length(blocks)
     # Feasible start, in closed form: with κ₀Δω̃² = i|Δω̃²|,
@@ -211,7 +224,10 @@ function _newton_dual(x, U, ed, Δ, lin, blocks, maxiter)
     r = _dual(x, U, ed, Δ, lin, blocks)
     r === nothing && return x, Inf, 0, false
     f, g, Hs, _ = r
+    fhist = Float64[]
     for it in 1:maxiter
+        push!(fhist, f)
+        length(fhist) > 5 && fhist[end - 5] - f <= 1e-10 * abs(f) && return x, f, it, true
         # active bounds: Re κₖ = 0 with the gradient pushing outward
         free = [!(j <= m && x[j] <= 0 && g[j] > 0) for j in 1:(2m)]
         dir = zeros(2m)
