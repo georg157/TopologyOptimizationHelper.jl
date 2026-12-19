@@ -180,9 +180,25 @@ end
         g2 = zeros(length(q))
         @test o(q, g2) == f1 && g2 == g1 && o.factorizations == n
     end
+    @testset "stage leave rule" begin
+        rule = TopologyOptimizationHelper._leave_rule
+        grow(n) = exp(0.1n)
+        r = rule()
+        @test !any(r(1.0, n, false) for n in 1:50)                      # no resonance yet: stays
+        r = rule()
+        @test !any(r(grow(n), n, true) for n in 1:50)                    # steady progress: stays
+        r = rule()
+        @test !any(r(grow(min(n, 10)) * (n == 11 ? 1 : grow(max(n - 11, 0))), n, true) for n in 1:30)  # one rejected step
+        r = rule()
+        @test findfirst(n -> r(grow(min(n, 20)), n, true), 1:60) !== nothing     # stalled: leaves
+        found = Ref(false)
+        rule(found)(1.0, 1, true)                                        # a resonance was found...
+        r = rule(found)
+        @test findfirst(n -> r(grow(min(n, 20)), n, false), 1:60) !== nothing    # ...so later stages may leave
+    end
     @testset "optimize_grey leave, optimize_binary" begin
         r = optimize_grey(c, p0; maxeval = 300)
-        rl = optimize_grey(c, p0; maxeval = 300, leave = (v, n) -> true)   # leaves on reaching the ridge
+        rl = optimize_grey(c, p0; maxeval = 300, leave = (v, n, resonant) -> true)   # leaves on reaching the ridge
         @test rl.evaluations < r.evaluations && abs(rl.constraint) < 1 / rl.Q    # within the linewidth
         if D == 1       # unfiltered pixels: the binary map has no gradient
             @test_throws ArgumentError optimize_binary(c, p0)

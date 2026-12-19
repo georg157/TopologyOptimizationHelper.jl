@@ -74,8 +74,9 @@ along the ridge is a narrow valley (2–4 stiff concave directions, the rest fla
 2D, res 30), which sets the step lengths L-BFGS can take.
 
 **Binary designs** ([`optimize_binary`](pipeline.jl)). Gray (tanh) and exactly binary
-(β = ∞, subpixel-smoothed) stages alternate; each leaves by the marginal value theorem once
-on the ridge. While binary stages improve, the next gray stage starts from the best binary
+(β = ∞, subpixel-smoothed) stages alternate; each leaves once its second half progressed three
+times more slowly than its first, but none before the run has found a resonance (the source's
+pole supplies most of the LDOS at ω). While binary stages improve, the next gray stage starts from the best binary
 design; then the rest of the budget goes to a binary stage. See benchmark/README.md for the
 comparison with the previous default (branch `george-paper`).
 

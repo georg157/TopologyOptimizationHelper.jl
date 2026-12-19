@@ -43,24 +43,26 @@ end
 # --------------------------------------------------------------------------------------
 # Stages
 
-# When to leave a stage, checked at every evaluation on the ridge: the marginal value theorem
-# of optimal foraging (Charnov 1976) says leave a patch when its marginal yield drops to the
-# average yield including the travel to the next one. Yield = gain in log LDOS per
-# factorization since the stage's first check; the travel cost (the next stage) is taken
-# equal to the stage's own cost so far, which halves the average. Leaves both stalls and slow
-# creeping.
-function _leave_rule()
-    first, last = Ref((NaN, 0)), Ref((NaN, 0))
-    function leave(v, n)
-        v > 0 || return false
-        if isnan(first[][1])
-            first[] = last[] = (v, n)
-            return false
-        end
-        (v1, n1), (vl, nl) = first[], last[]
-        last[] = (v, n)
-        n > nl || return false
-        log(v / vl) / (n - nl) < log(v / v1) / (2 * (n - n1))
+# When to leave a stage. Checked at every evaluation on the ridge, with the best LDOS `v` so far,
+# the factorizations `n` used and whether the design is `resonant` (see `_resonant`):
+# 1. Not before a resonance exists. Until then progress comes in bursts (a plateau, then the
+#    mode forms), and a slow stretch says nothing. Once one stage has found a resonance
+#    (`found`, shared by the stages of a run), this holds for the rest of the run.
+# 2. Then, once progress has slowed: the gain in log L per factorization over the stage's second
+#    half is below half the stage's average, i.e. the second half ran three times slower than
+#    the first. Each half must hold at least two evaluations, so one rejected step cannot end
+#    a stage.
+function _leave_rule(found = Ref(false))
+    hist = Tuple{Float64, Int}[]
+    function leave(v, n, resonant)
+        found[] = found[] || resonant
+        (found[] && v > 0) || return false
+        isempty(hist) || n > hist[end][2] || return false
+        push!(hist, (v, n))
+        v1, n1 = hist[1]
+        n - n1 >= 4 || return false
+        vm, nm = hist[findlast(h -> 2h[2] <= n1 + n, hist)]
+        log(v / vm) / (n - nm) < log(v / v1) / (2 * (n - n1))
     end
 end
 
@@ -87,8 +89,9 @@ factorization per evaluation and no eigensolve until the end.
    (its width in `p` is about `Γ/|∇δ|`), so straight steps fall off it while steps along it
    stay long.
 
-`maxeval` counts factorizations. Every stage ends on a condition; `leave(L, n)`, checked
-on the ridge at every evaluation with the best LDOS so far and the factorizations used,
+`maxeval` counts factorizations. Every stage ends on a condition; `leave(L, n, resonant)`, checked
+on the ridge at every evaluation with the best LDOS so far, the factorizations used and
+whether the source's pole supplies most of the LDOS at ω,
 ends the run early (as [`optimize_binary`](@ref) does). The result is reported with its exact resonance
 (one eigensolve near ω̂₀) and the LDOS at Re ω₀; `history` holds the objective's LDOS and
 ω̂₀ per evaluation.
@@ -97,7 +100,7 @@ function optimize_grey(
     c::CavityProblem,
     p0::AbstractVector;
     maxeval::Integer = 1000,
-    leave = (v, n) -> false,
+    leave = (v, n, resonant) -> false,
     verbose::Bool = false,
 )
     up, on = PoleObjective(c), PoleObjective(c; pinned = true)
@@ -141,7 +144,7 @@ function optimize_grey(
         # the ridge starts where the climb stopped: hand over its factorization (one object,
         # refactorized in place, so `up` forgets its point)
         on.factorization, on.last, up.last = up.factorization, up.last, nothing
-        y = run(on, x.p, (v, n) -> leave(v, used[] + n))
+        y = run(on, x.p, (v, n) -> leave(v, used[] + n, _resonant(on)))
         y.f > x.f && (best = y)
     end
     hist = (value = [up.history.value; on.history.value], ω₀ = [up.history.ω₀; on.history.ω₀])
@@ -159,9 +162,10 @@ design of `problem` (e.g. a `TanhProjection`) and its exactly binary version (th
 [`optimize_grey`](@ref) in both. No β schedule and no fixed stage lengths:
 
 1. **Gray stage** from the current design, then a **binary stage** from where it stopped.
-   Once on the ridge (resonance at ω), each stage leaves by the marginal value theorem
-   (Charnov 1976): once its marginal gain in log LDOS per factorization falls below half
-   its average gain so far.
+   A stage leaves once progress has slowed: its second half gained log LDOS three times
+   more slowly per factorization than its first. No stage leaves before the run has found a
+   resonance (the source's pole supplies most of the LDOS at ω): before that, progress
+   comes in bursts, a plateau and then the mode forms.
 2. If the binary stage beat the best binary design (one resonant within its linewidth of ω
    beats any that is not), go back to 1 from it: the gray stage
    can move material continuously again where the binary one is stuck.
@@ -202,19 +206,20 @@ function optimize_binary(c::CavityProblem, p0::AbstractVector; maxeval::Integer 
     end
     # a design counts only with its resonance within its linewidth of ω
     score(r) = (abs(real(r.resonance.ω) - c.ω) <= -imag(r.resonance.ω), r.value)
-    g = stage(c, p0, _leave_rule())
+    found = Ref(false)           # a resonance has formed: stages may leave from then on
+    g = stage(c, p0, _leave_rule(found))
     best =
-        used[] < maxeval ? stage(cb, g.p, _leave_rule()) :
+        used[] < maxeval ? stage(cb, g.p, _leave_rule(found)) :
         _grey_result(cb, g.p, PoleObjective(cb), g.history, g.return_code, used[])
     while used[] < maxeval
-        g = stage(c, best.p, _leave_rule())
+        g = stage(c, best.p, _leave_rule(found))
         used[] < maxeval || break
-        b = stage(cb, g.p, _leave_rule())
+        b = stage(cb, g.p, _leave_rule(found))
         score(b) > score(best) || break
         best = b
     end
     if used[] < maxeval
-        b = stage(cb, best.p, (v, n) -> false)
+        b = stage(cb, best.p, (v, n, resonant) -> false)
         score(b) > score(best) && (best = b)
     end
     hist = (value = hv, ω₀ = hw, constraint = (real.(hw) .- c.ω) ./ c.ω)

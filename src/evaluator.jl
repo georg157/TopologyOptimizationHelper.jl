@@ -211,6 +211,18 @@ function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
     log(L)
 end
 
+# Whether the source's pole supplies most of the LDOS at ω, at the last point `o` factorized.
+# One-pole model G(λ) ≈ a + c/(λ₀ − λ), λ = ω²: G′ = xᵀMx = c/(λ₀ − λ)², so the resonant part
+# is R = G′(ω̂₀² − ω²) and the background a = G − R; resonant when Im R > Im a.
+function _resonant(o::PoleObjective)
+    o.last === nothing && return false
+    c = o.problem
+    p, _, (ω̂, _, x, _) = o.last
+    G = transpose(c.source) * x
+    R = _bilinear_mass(c.physics, permittivity(c.design, p), x, x) * (ω̂^2 - c.ω^2)
+    imag(R) > imag(G - R)
+end
+
 # Tangent gradient on the ridge with bounds: g − μd, where the scalar μ makes the box-clipped
 # direction tangent, Σ dᵢ clip(gᵢ − μdᵢ) = 0 (clip: ≥ 0 at a lower bound, ≤ 0 at an upper
 # one). That sum is monotone in μ, so bisection finds it; μ is then exact on the unclipped
