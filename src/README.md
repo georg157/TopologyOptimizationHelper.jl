@@ -118,18 +118,40 @@ can gain at most about 2 there, so the broad stage optimizes a near-field reflec
 a resonator, and continuation cannot help. The room left is at high Q, up to the
 single-frequency bound.
 
-**How tight is it?** (2D, source at the centre, ε = 6 + 10⁻⁴i, resolution 20). Optimized
-designs reach LDOS ≈ 6×10⁴; the bound with one cluster is 1.2×10⁶, a 20× gap. The gap is
-neither the filter (smaller or no filter never beat filter radius 0.1) nor the resolution
-(bound 1.22e6 at resolution 12 and 1.21e6 at 20; designs at 30 equal those at 20). Over three
-decades of loss both scale as 1/Im ε (designs: Q ≈ 1.1–1.4× the material limit 6/Im ε,
-LDOS/Q ≈ 0.8 at every loss), so the gap is a constant 17–20× in mode volume: designs reach
-V = 0.53 (λ/2n)², the diffraction scale of TM fields (which no slot can concentrate), while
-the bound would allow ~20× less. More clusters tighten it, then level off: 7.2×10⁵ at 8 and at 18 clusters
-per side (resolution 12, interior point; 18 is one constraint per pixel). So the relaxation,
-not the designs, accounts for most of the gap: about 12× remains even with a constraint on
-every pixel, where the relaxed problem is the exact one and the rest is the duality gap of a
-nonconvex QCQP.
+**How tight is it?** It depends on the regime (2D TM, source at the centre, resolution 16–30).
+
+*Bandwidth-averaged LDOS, the regime of Chao et al.: near-tight.* Designs optimized directly
+for `averaged_ldos` (L-BFGS, 2–3 random starts) against the bound with 8 clusters:
+
+| q_bandwidth | 10 – 10³ | 10⁴ | 10⁵ | ∞ (single frequency) |
+|---|---|---|---|---|
+| lossless | 1.6–1.7× | 1.8× | 1.9× | bound infinite |
+| ε = 6 + 10⁻⁴i (Q_mat = 6×10⁴) | – | 1.8× | 3.2× | 5× (12× from random starts) |
+
+Equality constraints (valid for binary designs) give the same bound: the multipliers stay
+positive.
+
+*Single frequency with material loss: the gap was mostly the optimizer.* From random starts
+the designs reach LDOS ≈ 6×10⁴ with Q ≈ 1.1–1.4× Q_mat, for every loss over three decades.
+They are *dielectric modes*: 70–90% of the field energy sits in the lossy material (f), so
+Q_abs ≈ Q_mat/f is capped. The bound only charges absorption inside material, and it allows
+about 12× more (7.2×10⁵ with 8 clusters or one constraint per pixel, at resolution 12; it is
+resolution-independent). *Air modes* close half of that gap. Seeding with a circular Bragg
+grating around an air core (core radius 2.405/2π, the first zero of J₀, then quarter-wave
+rings; clamped to [0.1, 0.9]) gives f ≈ 0.22–0.25, Q ≈ 2.2–2.5×10⁵ and
+
+| start | LDOS at res 20 | refined at res 30 |
+|---|---|---|
+| random | 5.5×10⁴ | 5.9×10⁴ |
+| dielectric core (same grating) | 2.3×10⁴ | – |
+| air core: 4 rings / with noise ±0.2 (4 seeds) | 1.1×10⁵ / 0.7–1.4×10⁵ | 1.4×10⁵ / 1.3×10⁵ |
+
+The two families are separate basins, and the optimizer never crosses between them. The
+basin is robust to ±50% ring-width changes and to noise, but not to doubling the dielectric
+width, to fewer than 4 rings, or to a core radius of 0.42. Run directly at resolution 30, the
+air seed stalls at 2×10⁴, with Q limited by radiation. Starting at 20 and refining at 30
+does not stall. The remaining 5× is open: the duality gap of the nonconvex QCQP, or further
+basins.
 
 **Starting from the bound** (`ldos_bound(problem).info.design`). The dual's optimal
 polarization p* defines a relaxed permittivity on each node, ρ = Re(p*/u)/Δ, clamped to
@@ -149,7 +171,7 @@ on every node; over 1–8 clusters about half of |p*|² (49–58%) sits where Re
 design destroys the field: the seed itself has LDOS 0.3–3 (the bound is 10⁶) and its nearest
 mode has Q ≈ 30. It is not a cavity, and as a near-binary start it also stalls the gray climb
 (blended toward 0.5 it is on par with random starts at the centre and worse elsewhere). The
-same unphysical polarization is what makes the bound loose. The best designs reach about 5% of the bound with
+same unphysical polarization is what makes the bound loose. The best random-start designs reach about 5% of the bound (air-core starts about 20%) with
 the source in the design region and a third of it with the source outside.
 Use `ldos_bound` to see how much room is left.
 
