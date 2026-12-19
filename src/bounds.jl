@@ -266,12 +266,14 @@ function _barrier_dual(x, U, ed, Δ, lin, blocks; inner = 100)
     μ = 1e-2 * abs(best) / nd
     function φ(x, μ)
         rg = _dual(x, U, ed, Δ, lin, blocks)
-        rb = rg === nothing ? nothing : _logdet_barrier(x, U, blocks)
+        rg === nothing && return nothing
+        rb = _logdet_barrier(x, U, blocks)
         rb === nothing && return nothing
         rg[1] + μ * rb[1], rg[2] .+ μ .* rb[2], rg[3] .+ μ .* rb[3], rg[1]
     end
     while μ * nd > 1e-7 * abs(best)
         cur = φ(x, μ)
+        cur === nothing && break
         for _ in 1:inner
             total += 1
             v, gr, Hs, gx = cur
@@ -290,7 +292,7 @@ function _barrier_dual(x, U, ed, Δ, lin, blocks; inner = 100)
                 t /= 2
             end
             accepted || break
-            x, cur = xn, rn
+            x, cur = xn, something(rn)
         end
         cur[4] < best && ((best, xbest) = (cur[4], x))
         μ /= 10
