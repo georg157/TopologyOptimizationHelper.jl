@@ -47,3 +47,13 @@ jobs:
         run: |
           julia --project=test/typecheck -e 'using Pkg; Pkg.develop(path="."); Pkg.instantiate()'
           julia --project=test/typecheck test/typecheck/jet.jl
+  proofs:
+    name: Proofs (Lean)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check proofs/Guarantees.lean
+        run: |
+          v=$(sed 's/.*:v//' proofs/lean-toolchain)
+          curl -sSfL "https://github.com/leanprover/lean4/releases/download/v$v/lean-$v-linux.tar.zst" | tar --zstd -x
+          "lean-$v-linux/bin/lean" proofs/Guarantees.lean

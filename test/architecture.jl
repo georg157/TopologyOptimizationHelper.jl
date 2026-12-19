@@ -25,6 +25,7 @@ const DOC_DIRS = Dict(
     "benchmark" => "",
     "paper" => "",
     "ext" => "",
+    "proofs" => "",
     ".github" => "",
     ".github/workflows" => ".github",
 )

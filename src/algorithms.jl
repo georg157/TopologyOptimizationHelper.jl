@@ -117,7 +117,10 @@ function _wolfe(trial, x0, d, more; c1 = 1e-4, c2 = 0.9)
         moving = [d[i] > 0 ? r.z[i] < 1 : d[i] < 0 ? r.z[i] > 0 : false for i in eachindex(d)]
         merge(r, (t = t, s = dot(r.g, d .* moving)))
     end
-    armijo(r) = isfinite(r.φ) && r.φ <= x0.φ + c1 * dot(x0.g, r.z .- x)
+    # sufficient decrease, and strict decrease even where clamping makes the predicted change
+    # gᵀ(z − x) nonnegative: accepted points always improve, so no point is revisited
+    # (proofs/README.md, Theorem 2)
+    armijo(r) = isfinite(r.φ) && r.φ <= x0.φ + c1 * dot(x0.g, r.z .- x) && r.φ < x0.φ
     curvature(r) = abs(r.s) <= -c2 * s0
     function zoom(lo, hi)
         for _ in 1:30

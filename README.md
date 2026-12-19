@@ -74,6 +74,7 @@ linked in the same tree as the repository:
 ├── paper/           pointer to the paper code    → paper/README.md
 ├── benchmark/       performance + legacy code    → benchmark/README.md
 ├── ext/             optional extensions (Pardiso) → ext/README.md
+├── proofs/          optimizer guarantees (Lean)  → proofs/README.md
 └── .github/         CI configuration             → .github/README.md
     └── workflows/                                → .github/workflows/README.md
 ```
