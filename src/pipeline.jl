@@ -91,7 +91,7 @@ factorization per evaluation and no eigensolve until the end.
 
 `maxeval` counts factorizations. Every stage ends on a condition; `leave(L, n, resonant)`, checked
 on the ridge at every evaluation with the best LDOS so far, the factorizations used and
-whether the source's pole supplies most of the LDOS at ω,
+whether the source's pole is a resonance (it outlives one light transit of the design region),
 ends the run early (as [`optimize_binary`](@ref) does). The result is reported with its exact resonance
 (one eigensolve near ω̂₀) and the LDOS at Re ω₀; `history` holds the objective's LDOS and
 ω̂₀ per evaluation.
@@ -164,8 +164,8 @@ design of `problem` (e.g. a `TanhProjection`) and its exactly binary version (th
 1. **Gray stage** from the current design, then a **binary stage** from where it stopped.
    A stage leaves once progress has slowed: its second half gained log LDOS three times
    more slowly per factorization than its first. No stage leaves before the run has found a
-   resonance (the source's pole supplies most of the LDOS at ω): before that, progress
-   comes in bursts, a plateau and then the mode forms.
+   resonance (a pole that outlives one light transit of the design region, Q > ωnD/2):
+   before that, progress comes in bursts, a plateau and then the mode forms.
 2. If the binary stage beat the best binary design (one resonant within its linewidth of ω
    beats any that is not), go back to 1 from it: the gray stage
    can move material continuously again where the binary one is stuck.

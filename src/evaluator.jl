@@ -211,16 +211,18 @@ function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
     log(L)
 end
 
-# Whether the source's pole supplies most of the LDOS at ω, at the last point `o` factorized.
-# One-pole model G(λ) ≈ a + c/(λ₀ − λ), λ = ω²: G′ = xᵀMx = c/(λ₀ − λ)², so the resonant part
-# is R = G′(ω̂₀² − ω²) and the background a = G − R; resonant when Im R > Im a.
+# Whether the source's pole ω̂₀ is a resonance of the structure: physical (Im ω̂₀ < 0) and
+# living longer than light takes to cross the design region, 2Q/ω̂ > n D (amplitude lifetime
+# against transit time; n = √Re ε_max, D the region's largest extent), i.e. Q > ω n D / 2.
+# A broad pole (Q ≈ 1) is the background's response to the source, not a cavity mode.
 function _resonant(o::PoleObjective)
-    o.last === nothing && return false
-    c = o.problem
-    p, _, (ω̂, _, x, _) = o.last
-    G = transpose(c.source) * x
-    R = _bilinear_mass(c.physics, permittivity(c.design, p), x, x) * (ω̂^2 - c.ω^2)
-    imag(R) > imag(G - R)
+    ω̂, d = o.pole, o.problem.design
+    (isfinite(ω̂) && imag(ω̂) < 0) || return false
+    cart = CartesianIndices(size(d.grid))[d.indices]
+    D = maximum(
+        (maximum(I[a] for I in cart) - minimum(I[a] for I in cart) + 1) * d.grid.h[a] for a in eachindex(d.grid.h)
+    )
+    real(ω̂) / (-2imag(ω̂)) > real(ω̂) * sqrt(real(d.ε_max)) * D / 2
 end
 
 # Tangent gradient on the ridge with bounds: g − μd, where the scalar μ makes the box-clipped

@@ -75,9 +75,9 @@ along the ridge is a narrow valley (2–4 stiff concave directions, the rest fla
 
 **Binary designs** ([`optimize_binary`](pipeline.jl)). Gray (tanh) and exactly binary
 (β = ∞, subpixel-smoothed) stages alternate; each leaves once its second half progressed three
-times more slowly than its first, but none before the run has found a resonance (the source's
-pole supplies most of the LDOS at ω). While binary stages improve, the next gray stage starts from the best binary
-design; then the rest of the budget goes to a binary stage. See benchmark/README.md for the
+times more slowly than its first, but none before the run has found a resonance (a pole that
+outlives one light transit of the design region). While binary stages improve, the next gray
+stage starts from the best binary design; then the rest of the budget goes to a binary stage. See benchmark/README.md for the
 comparison with the previous default (branch `george-paper`).
 
 **Measured negative** (don't redo without a new idea): Newton–Krylov ridge steps (+20 % per
