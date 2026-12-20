@@ -82,7 +82,9 @@ factorization per evaluation and no eigensolve until the end.
 
 1. **Climb** with [`lbfgs_box`](@ref) on the pole-matched objective ([`PoleObjective`](@ref)),
    log LDOS at `ω + i|ω̂₀ − ω|`, with the detuning gradient as the known stiff direction,
-   until ω lies within the pole's linewidth (`|δ| ≤ Γ`), or L-BFGS converges.
+   until the pole is a resonance of the structure (narrower than the design region's
+   transit linewidth, see [`PoleObjective`](@ref)) and ω lies within its linewidth
+   (`|δ| ≤ Γ`), or L-BFGS converges.
 2. **Ridge**: then follow the ridge δ = 0 until L-BFGS converges or the budget is spent.
    Each trial point is pulled back onto it by Newton's method on δ ([`retract`](@ref)), and
    the gradient is taken tangent to it. At high Q the ridge is narrower than any useful step
@@ -138,7 +140,7 @@ function optimize_grey(
         (p = pb, f = fb, code = code)
     end
     # the ridge exists once the target lies within the pole's linewidth, |δ| ≤ Γ
-    x = run(up, p0, (v, n) -> abs(real(up.pole) - c.ω) <= -imag(up.pole))
+    x = run(up, p0, (v, n) -> _resonant(up) && abs(real(up.pole) - c.ω) <= -imag(up.pole))
     best = x
     if used[] < maxeval
         # the ridge starts where the climb stopped: hand over its factorization (one object,

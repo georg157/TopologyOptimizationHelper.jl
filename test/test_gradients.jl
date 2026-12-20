@@ -138,6 +138,12 @@ end
             gp = zeros(length(p0))
             o(p0, gp)
             @test check_gradient(p -> o(p, zeros(length(p))), gp, p0; rng = rngp, h = 1e-6, rtol = 1e-5)
+            # capped window W = Γt (no resonance near ω yet): W no longer moves with the pole
+            oc = PoleObjective(cc)
+            oc.Γt = abs(o.pole - ω) / 2
+            gc = zeros(length(p0))
+            oc(p0, gc)
+            @test check_gradient(p -> oc(p, zeros(length(p))), gc, p0; rng = rngp, h = 1e-6, rtol = 1e-5)
             if !binary    # ∇δ, the stiff direction handed to lbfgs_box
                 o(p0, zeros(length(p0)))
                 dδ = copy(o.stiff[1])

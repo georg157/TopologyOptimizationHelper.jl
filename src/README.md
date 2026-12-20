@@ -59,11 +59,16 @@ give x = A⁻¹b, y = A⁻¹Mx, w = A⁻¹My, and from them the Padé estimate o
 source excites, ω̂₀² = ω² + xᵀMx / xᵀMy, with an exact holomorphic gradient. The objective is
 log LDOS at ω + iW, W = |ω̂₀ − ω|: the LDOS averaged over a Lorentzian as wide as the pole's
 distance from the target. On target it is the LDOS averaged over the mode's own linewidth;
-detuning lowers it smoothly. No eigensolve, mode tracking or frequency constraint.
+detuning lowers it smoothly. No eigensolve, mode tracking or frequency constraint. W is capped
+at the transit linewidth Γₜ = 1/(nD) (D the design region's extent, n = √Re ε_max): before any
+mode dominates, the one-pole fit can land anywhere, even in the upper half-plane (3D, res 14:
+the uncapped run averaged over a broad band and stalled at LDOS 3; capped, 5.4 × 10³ in 1000
+LUs).
 
 **Climb, then ridge** ([`optimize_grey`](pipeline.jl)). L-BFGS ([`lbfgs_box`](algorithms.jl))
 climbs with the detuning gradient ∇δ, δ = Re ω̂₀ − ω, built into its initial Hessian as a
-known stiff direction (curvature Γ²/(δ² + Γ²)²), until ω is within the pole's linewidth. It
+known stiff direction (curvature Γ²/(δ² + Γ²)²), until the pole is a resonance (below) and ω
+is within its linewidth. It
 then follows the ridge δ = 0: every trial point is pulled back by Newton's method on δ
 ([`retract`](evaluator.jl), active-set steps, to within 0.1 linewidth: usually one
 factorization), and the gradient is taken tangent to the ridge on the free pixels. Retracting

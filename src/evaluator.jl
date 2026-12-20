@@ -148,8 +148,12 @@ Base.showerror(io::IO, e::PrecisionLimitError) = print(
 Callable objective `o(p, g) -> f` for [`lbfgs_box`](@ref): `f = log L`, with the gradient
 written into `g`. One factorization of `A(ω)` per call, no eigensolve.
 
-The LDOS at `ω + iW`, `W = |ω̂₀ − ω|`, with ω̂₀ the [`source_pole`](@ref): the LDOS
-averaged over a Lorentzian as wide as the pole's distance from the target. On target
+The LDOS at `ω + iW`, `W = min(|ω̂₀ − ω|, Γ_t)`, with ω̂₀ the [`source_pole`](@ref): the LDOS
+averaged over a Lorentzian as wide as the pole's distance from the target, but never wider than
+`Γ_t = 1/(n D)`, the linewidth of a mode that lives one light transit of the design region
+(`n = √Re ε_max`, `D` its largest extent). Broader "poles" are not cavity modes: with no
+dominant mode (a random start) the one-pole estimate is arbitrary, even unphysical, and the
+window then stays at `Γ_t`. On target
 (`δ = Re ω̂₀ − ω = 0`) it is the LDOS averaged over the mode's own linewidth, and detuning
 lowers it smoothly. `W` depends on `δ² + Γ²` only, so the objective is smooth even where the
 estimate crosses the real axis. With `pinned=true` the gradient is projected tangent to the
@@ -168,9 +172,19 @@ mutable struct PoleObjective{C <: CavityProblem}
     factorizations::Int
     history::NamedTuple{(:value, :ω₀), Tuple{Vector{Float64}, Vector{ComplexF64}}}
     last::Any             # (p, solver, pole) of the last factorization; reused at the same p only
+    Γt::Float64           # widest window: the transit linewidth of the design region (`_transit_width`)
 end
-PoleObjective(c::CavityProblem; pinned = false) =
-    PoleObjective(c, nothing, complex(NaN, NaN), nothing, pinned, 0, (value = Float64[], ω₀ = ComplexF64[]), nothing)
+PoleObjective(c::CavityProblem; pinned = false) = PoleObjective(
+    c,
+    nothing,
+    complex(NaN, NaN),
+    nothing,
+    pinned,
+    0,
+    (value = Float64[], ω₀ = ComplexF64[]),
+    nothing,
+    _transit_width(c.design),
+)
 
 function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
     c = o.problem
@@ -187,14 +201,14 @@ function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
     end
     ω̂, gω̂, x, (y, w) = reuse ? last[3] : source_pole(prob, ε, ω, b; solver = S)
     e = ω̂ - ω
-    W = abs(e)
+    W = min(abs(e), o.Γt)    # never wider than the broadest mode the region can hold
     ωc = ω + im * W
     u = x ./ norm(x)
     S.mode = (ω̂^2, u, _bilinear_mass(prob, ε, u, u))   # deflates the pole from the GMRES solve at ωc
     L, gε, _, v = ldos_gradient(prob, ε, ωc, b; solver = S, x0 = _krylov_guess(prob, ε, ω, ωc, b, x, y, w))
     λ = isreal(b) ? v : solve(S, ωc, conj(b))
     dz = 2ωc * _bilinear_mass(prob, ε, λ, v)          # ∂z/∂ω at ωc;  ∂L/∂W = Re(∂z/∂ω)
-    gε = gε .+ real(dz) .* ((conj(e) / W) .* gω̂)        # δW = Re(conj(e)/W ⋅ δω̂₀)
+    abs(e) < o.Γt && (gε = gε .+ real(dz) .* ((conj(e) / W) .* gω̂))   # δW = Re(conj(e)/W ⋅ δω̂₀)
     δ, Γ = real(e), -imag(ω̂)
     o.stiff = (design_vjp(design, p, gω̂), Γ^2 / (δ^2 + Γ^2)^2)
     L /= c.ldos_scale
@@ -211,19 +225,21 @@ function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
     log(L)
 end
 
-# Whether the source's pole ω̂₀ is a resonance of the structure: physical (Im ω̂₀ < 0) and
-# living longer than light takes to cross the design region, 2Q/ω̂ > n D (amplitude lifetime
-# against transit time; n = √Re ε_max, D the region's largest extent), i.e. Q > ω n D / 2.
-# A broad pole (Q ≈ 1) is the background's response to the source, not a cavity mode.
-function _resonant(o::PoleObjective)
-    ω̂, d = o.pole, o.problem.design
-    (isfinite(ω̂) && imag(ω̂) < 0) || return false
+# The widest linewidth a mode of the design region can have: Γ_t = 1/(n D), the inverse time light
+# takes to cross it (n = √Re ε_max, D the region's largest extent; c = 1). A cavity mode lives
+# longer than one transit, 2/Γ > n D, i.e. Γ < Γ_t, or Q > ω n D / 2. Anything broader is the
+# background's response to the source (or, with no dominant mode, an artifact of the one-pole
+# fit, which can then even land in the upper half plane).
+function _transit_width(d::DesignRegion)
     cart = CartesianIndices(size(d.grid))[d.indices]
     D = maximum(
         (maximum(I[a] for I in cart) - minimum(I[a] for I in cart) + 1) * d.grid.h[a] for a in eachindex(d.grid.h)
     )
-    real(ω̂) / (-2imag(ω̂)) > real(ω̂) * sqrt(real(d.ε_max)) * D / 2
+    1 / (sqrt(real(d.ε_max)) * D)
 end
+
+# Whether the source's pole ω̂₀ is a resonance of the structure: 0 < −Im ω̂₀ < Γ_t.
+_resonant(o::PoleObjective) = isfinite(o.pole) && 0 < -imag(o.pole) < o.Γt
 
 # Tangent gradient on the ridge with bounds: g − μd, where the scalar μ makes the box-clipped
 # direction tangent, Σ dᵢ clip(gᵢ − μdᵢ) = 0 (clip: ≥ 0 at a lower bound, ≤ 0 at an upper
