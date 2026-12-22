@@ -2,9 +2,10 @@
 #
 # p lives only on the design-region nodes (a mask); everything outside keeps its
 # background permittivity. Each stage has an explicit forward map and vector-Jacobian
-# product, so no automatic differentiation is needed for the (linear) filter and
-# ForwardDiff is used only for the per-pixel scalar projection functions.
+# product, written by hand.
 
+# A projection defines `_project(P, x̃, h2, R) -> (ρ̂, ∂ρ̂/∂x̃, ∂ρ̂/∂h2)` for one pixel of radius
+# `R`, with `h2 = |∇ρ̃|²` (0 unless `uses_spatial_gradient(P)`).
 abstract type AbstractProjection end
 
 """
@@ -13,7 +14,7 @@ abstract type AbstractProjection end
 Identity projection: ρ̂ = ρ̃.
 """
 struct NoProjection <: AbstractProjection end
-_project(::NoProjection, x̃, h2) = x̃
+_project(::NoProjection, x̃, h2, R) = x̃, 1.0, 0.0
 
 """
     TanhProjection(β, η=0.5)
@@ -27,7 +28,7 @@ struct TanhProjection <: AbstractProjection
     η::Float64
 end
 TanhProjection(β; η = 0.5) = TanhProjection(β, η)
-_project(P::TanhProjection, x̃, h2) = threshold(x̃, P.β, P.η)
+_project(P::TanhProjection, x̃, h2, R) = threshold(x̃, P.β, P.η), _threshold′(x̃, P.β, P.η), 0.0
 
 """
     threshold(x, β, η)
@@ -38,6 +39,7 @@ function threshold(x, β, η)
     isinf(β) && return x > η ? one(x) : zero(x)
     (tanh(β * η) + tanh(β * (x - η))) / (tanh(β * η) + tanh(β * (1 - η)))
 end
+_threshold′(x, β, η) = isinf(β) ? 0.0 : β * sech(β * (x - η))^2 / (tanh(β * η) + tanh(β * (1 - η)))
 
 """
     SubpixelProjection(β, η=0.5; radius_factor=0.55)
@@ -54,23 +56,20 @@ struct SubpixelProjection <: AbstractProjection
 end
 SubpixelProjection(β; η = 0.5, radius_factor = 0.55) = SubpixelProjection(β, η, radius_factor)
 
-# Per-pixel smoothed projection. `h2 = |∇ρ̃|²` (any dimension). `R` (the pixel radius) is
-# folded in at construction of the design region; here it is passed through a closure.
-function _subpixel(x̃, h2, β, η, R)
-    helper = h2
-    nonzero = helper > 0
-    gnorm = sqrt(nonzero ? helper : one(helper))
-    d = (η - x̃) / gnorm
-    needs = nonzero && abs(d) <= R
-    xproj = threshold(x̃, β, η)
-    needs || return xproj + zero(gnorm)        # promote type for ForwardDiff
+# Within reach of the interface the pixel mixes the projections of the filtered density at its
+# two ends, x̃ ± |∇ρ̃|R, the end across the interface measured from η, by fill factor F
+function _project(P::SubpixelProjection, x̃, h2, R)
+    β, η = P.β, P.η
+    s = sqrt(h2)
+    d = (η - x̃) / s                 # signed distance to the interface
+    (h2 > 0 && abs(d) <= R) || return threshold(x̃, β, η), _threshold′(x̃, β, η), 0.0
     r = d / R
-    fill = 0.5 - 15 / 16 * r + 5 / 8 * r^3 - 3 / 16 * r^5
-    x_minus = x̃ - gnorm * R
-    x_plus = x̃ + gnorm * R
-    x_minus_eff = d > 0 ? (x̃ * d + x_minus * (R - d)) / R : x_minus
-    x_plus_eff = d > 0 ? x_plus : (-x̃ * d + x_plus * (R + d)) / R
-    (1 - fill) * threshold(x_minus_eff, β, η) + fill * threshold(x_plus_eff, β, η)
+    F, dF = 0.5 - 15 / 16 * r + 5 / 8 * r^3 - 3 / 16 * r^5, -15 / 16 * (1 - r^2)^2 / R
+    lo, hi = max(x̃, η) - s * R, min(x̃, η) + s * R
+    jump = threshold(hi, β, η) - threshold(lo, β, η)
+    tlo, thi = (1 - F) * _threshold′(lo, β, η), F * _threshold′(hi, β, η)
+    ρ = threshold(lo, β, η) + F * jump
+    ρ, -dF / s * jump + (x̃ < η ? thi : tlo), (-dF * d / s * jump + R * (thi - tlo)) / 2s
 end
 
 uses_spatial_gradient(::AbstractProjection) = false
@@ -343,11 +342,9 @@ end
 # --------------------------------------------------------------------------------------
 # forward / backward
 
-_pixel_fun(d::DesignRegion{N, SubpixelProjection}) where {N} =
-    (x, h2) -> _subpixel(x, h2, d.projection.β, d.projection.η, d.pixel_radius)
-_pixel_fun(d::DesignRegion) = (x, h2) -> _project(d.projection, x, h2)
-
-_gradient_norm2(d::DesignRegion, x̃) = sum(abs2.(G * x̃) for G in d.G)
+_gradient_norm2(d::DesignRegion, x̃) = uses_spatial_gradient(d.projection) ? sum(abs2.(G * x̃) for G in d.G) : zero(x̃)
+# (ρ̂, ∂ρ̂/∂ρ̃, ∂ρ̂/∂|∇ρ̃|²) of every pixel
+_project_all(d::DesignRegion, x̃) = _project.(Ref(d.projection), x̃, _gradient_norm2(d, x̃), d.pixel_radius)
 
 """
     filtered_density(design, p) -> ρ̃
@@ -355,15 +352,7 @@ _gradient_norm2(d::DesignRegion, x̃) = sum(abs2.(G * x̃) for G in d.G)
 """
 filtered_density(d::DesignRegion, p) = d.W * (d.S * p)
 
-function projected_density(d::DesignRegion, p)
-    x̃ = filtered_density(d, p)
-    d.projection isa NoProjection && return x̃
-    f = _pixel_fun(d)
-    if uses_spatial_gradient(d.projection)
-        return f.(x̃, _gradient_norm2(d, x̃))
-    end
-    f.(x̃, 0.0)
-end
+projected_density(d::DesignRegion, p) = first.(_project_all(d, filtered_density(d, p)))
 
 """
     permittivity(design, p) -> Vector{ComplexF64}
@@ -385,19 +374,12 @@ Pull back a permittivity gradient through the design map. `gε` is the complex v
 """
 function design_vjp(d::DesignRegion, p, gε)
     gρ̂ = real.(gε[d.indices] .* (d.ε_max - d.ε_min))
-    gx̃ = if d.projection isa NoProjection
-        gρ̂
-    else
-        x̃ = filtered_density(d, p)
-        f = _pixel_fun(d)
-        if uses_spatial_gradient(d.projection)
-            h2 = _gradient_norm2(d, x̃)
-            J = [ForwardDiff.gradient(v -> f(v[1], v[2]), SVector(x̃[i], h2[i])) for i in eachindex(x̃)]
-            w = 2 .* getindex.(J, 2) .* gρ̂            # ∂ρ̂/∂|∇ρ̃|² · 2∇ρ̃ per axis
-            getindex.(J, 1) .* gρ̂ .+ sum(G' * (w .* (G * x̃)) for G in d.G)
-        else
-            ForwardDiff.derivative.(x -> f(x, 0.0), x̃) .* gρ̂
-        end
+    x̃ = filtered_density(d, p)
+    J = _project_all(d, x̃)
+    gx̃ = getindex.(J, 2) .* gρ̂
+    if uses_spatial_gradient(d.projection)
+        w = 2 .* getindex.(J, 3) .* gρ̂            # ∂ρ̂/∂|∇ρ̃|² · 2∇ρ̃ per axis
+        gx̃ = gx̃ .+ sum(G' * (w .* (G * x̃)) for G in d.G)
     end
     d.S' * (d.W' * gx̃)
 end

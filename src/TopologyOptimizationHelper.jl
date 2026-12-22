@@ -13,8 +13,6 @@ module TopologyOptimizationHelper
 
 using LinearAlgebra
 using SparseArrays
-using ForwardDiff: ForwardDiff
-using StaticArrays: SVector
 
 include("grid.jl")
 include("physics.jl")
