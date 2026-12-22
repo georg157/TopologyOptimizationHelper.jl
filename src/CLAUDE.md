@@ -10,16 +10,22 @@
   positions, which keeps the sparsity pattern fixed. Keep it that way: every factorization
   after the first reuses the symbolic analysis (`lu!`, Pardiso's numeric phase).
 - **Every objective runs on the condensed problem** (`condense`, done once by `PoleObjective` and
-  the optimizers). An evaluation factorizes the small system twice: at ω for the pole and at
-  ω + iW for the LDOS. Both share one factorization object (same pattern: symbolic analysis is
-  reused), so nothing may solve with it after the next factorization. `o.last` keeps the last
-  pole, not the factorization. There is no iterative solver: don't add one without measuring.
+  the optimizers). An evaluation factorizes the small system at ω for the pole; `_solve_in_span`
+  then finds the field at ω + iW from the pole's fields, and a second factorization runs only
+  when it returns `nothing` (wide window). Its `tol` bounds the residual, not the error: a sharp
+  mode nearby amplifies it, so don't loosen it. Both factorizations share one object (same
+  pattern: symbolic analysis is reused). `o.last` keeps the last pole, not the factorization.
+- `Condensed.inner` holds only the kept unknowns (`Restricted`) when K is fixed and M linear in ε
+  (`_mass_map`); a new physics of that kind should define `_mass_map` to get it.
+- `optimize_binary` compares stages by the objective. The exact resonance on the whole grid costs
+  two full factorizations, so `_report` runs once, at the end.
 - `Condensed` is not linear in ω²: anything that solves on it must take its mass from
   `_mass_times`/`_bilinear_mass` at the frequency of the solve and add `_curvature_times` to the
   third pole solve. It is only valid on the segment from ω to ω + iΓt, so `resonance` and the
   bounds use `c.physics`, never `c.condensed`.
 - Factorizations go through `_FACTORIZE[]` (`set_linear_solver!`); the Pardiso extension
-  (ext/) swaps it in. Callers only use `F \ r`, with one or several right-hand sides.
+  (ext/) swaps it in. Callers only use `F \ r`, with one or several right-hand sides, and
+  `_eliminated` for the exterior's Schur complement.
 - `PoleObjective` is a pure function of `p` (invariant 4): its only state is the reused
   factorization, the retraction cache and the history, none of which changes the result.
 - When adding exports, update the export block and add a docstring. Aqua checks for

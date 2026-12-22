@@ -113,6 +113,12 @@ function optimize_grey(
     verbose::Bool = false,
 )
     c = condense(c)
+    r = _climb_and_ridge(c, p0; maxeval, leave, verbose)
+    _report(c, r.p, r.history, r.code, r.used)
+end
+
+# One stage: (best p, its objective f = log L and pole ω̂₀, history, code, pole solves used)
+function _climb_and_ridge(c, p0; maxeval, leave, verbose)
     up, on = PoleObjective(c), PoleObjective(c; pinned = true)
     used = Ref(0)
     function run(o, p, leave)
@@ -156,10 +162,12 @@ function optimize_grey(
         y = run(on, x.p, (v, n) -> leave(v, used[] + n, _resonant(on)))
         y.f > x.f && (best = y)
     end
-    hist = (value = [up.history.value; on.history.value], ω₀ = [up.history.ω₀; on.history.ω₀])
-    # report with the objective that last factorized the best point, if one did
+    history = (value = [up.history.value; on.history.value], ω₀ = [up.history.ω₀; on.history.ω₀])
+    # evaluate the best point with the objective that last factorized it, if one did
     o = on.last !== nothing && on.last[1] == best.p ? on : up
-    _grey_result(c, best.p, o, (hist..., constraint = (real.(hist.ω₀) .- c.ω) ./ c.ω), best.code, used[])
+    f = o(best.p, zeros(length(best.p)))
+    code = used[] >= length(history.value) && best.code in (:LEFT, :FAILURE) ? :STALLED : best.code
+    (p = best.p, f, pole = o.pole, history, code, used = used[])
 end
 
 """
@@ -198,29 +206,27 @@ function optimize_binary(c::CavityProblem, p0::AbstractVector; maxeval::Integer 
     used = Ref(0)
     hv, hw = Float64[], ComplexF64[]
     function stage(prob, p, leave)
-        r = optimize_grey(prob, p; maxeval = maxeval - used[], leave, verbose)
-        used[] += r.evaluations
+        r = _climb_and_ridge(prob, p; maxeval = maxeval - used[], leave, verbose)
+        used[] += r.used
         append!(hv, r.history.value)
         append!(hw, r.history.ω₀)
         verbose && println(
             prob === cb ? "binary" : "gray",
             " stage: L = ",
-            r.value,
-            ", Q = ",
-            r.Q,
+            exp(r.f),
+            ", ω̂ = ",
+            r.pole,
             ", ",
             used[],
-            " factorizations",
+            " pole solves",
         )
         r
     end
     # a design counts only with its resonance within its linewidth of ω
-    score(r) = (abs(real(r.resonance.ω) - c.ω) <= -imag(r.resonance.ω), r.value)
+    score(r) = (abs(real(r.pole) - c.ω) <= -imag(r.pole), r.f)
     found = Ref(false)           # a resonance has formed: stages may leave from then on
-    g = stage(c, p0, _leave_rule(found))
-    best =
-        used[] < maxeval ? stage(cb, g.p, _leave_rule(found)) :
-        _grey_result(cb, g.p, PoleObjective(cb), g.history, g.return_code, used[])
+    best = stage(c, p0, _leave_rule(found))
+    used[] < maxeval && (best = stage(cb, best.p, _leave_rule(found)))
     while used[] < maxeval
         g = stage(c, best.p, _leave_rule(found))
         used[] < maxeval || break
@@ -232,19 +238,15 @@ function optimize_binary(c::CavityProblem, p0::AbstractVector; maxeval::Integer 
         b = stage(cb, best.p, (v, n, resonant) -> false)
         score(b) > score(best) && (best = b)
     end
-    hist = (value = hv, ω₀ = hw, constraint = (real.(hw) .- c.ω) ./ c.ω)
-    code = used[] >= maxeval ? :MAXEVAL_REACHED : best.return_code
-    CavityResult(best.p, best.ε, best.value, best.resonance, best.Q, best.constraint, hist, code, used[])
+    _report(cb, best.p, (value = hv, ω₀ = hw), used[] >= maxeval ? :MAXEVAL_REACHED : best.code, used[])
 end
 
-# The design with its exact resonance: the eigenvalue nearest the pole estimate.
-function _grey_result(c, p, up, hist, code, used)
+# The design with its exact resonance on the whole grid: the eigenvalue nearest the pole
+function _report(c, p, history, code, used)
     ε = permittivity(c.design, p)
-    g = zeros(length(p))
-    up(p, g)
-    r = resonance(c.physics, ε, up.pole; x0 = c.source)
+    pole, = source_pole(c.condensed, ε, c.ω, c.source[c.condensed.keep])
+    r = resonance(c.physics, ε, pole; x0 = c.source)
     L = ldos(c.physics, ε, real(r.ω), c.source) / c.ldos_scale
-    code = used >= length(hist.value) && code in (:LEFT, :FAILURE) ? :STALLED : code
     r = Resonance(r.ω, expand_field(c.physics, r.u), r.converged)   # on the full grid
     CavityResult(
         collect(Float64, p),
@@ -253,7 +255,7 @@ function _grey_result(c, p, up, hist, code, used)
         r,
         quality_factor(r),
         (real(r.ω) - c.ω) / c.ω,
-        hist,
+        (; history..., constraint = (real.(history.ω₀) .- c.ω) ./ c.ω),
         code,
         used,
     )

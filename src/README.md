@@ -59,8 +59,10 @@ Only the design changes between evaluations. [`condense(problem)`](condense.jl) 
 every other unknown (air, PML) once: with λ = ω², `A(λ)x = b` becomes
 `(A_II(λ) − Σ(λ))x = b` on the unknowns the design touches, where
 `Σ(λ) = A_IE A_EE(λ)⁻¹ A_EI` never changes. Every objective
-runs on this system and solves it directly, twice per evaluation (at ω for the pole, at ω + iW
-for the LDOS); no iterative solver is needed. The optimizers do the set-up themselves; call
+runs on this system with one factorization per evaluation, at ω: it gives the three fields
+behind the pole, and the field at ω + iW for the LDOS is a combination of them, plus F⁻¹r for the
+remaining residual r (one or two of those bring it to 10⁻⁶). Only a wide window, early in a run,
+needs a second factorization: 0–8 % of evaluations in 1D, 2D and 3D. The optimizers do the set-up themselves; call
 `condense(problem)` to share it between runs. The reported LDOS, resonance and Q come from the
 full problem. An exterior with a sharp resonance of its own near ω is not eliminated (a
 warning says so). Measured time per evaluation (3D: cube, three mirrors, Pardiso on 4 threads; 2D:
@@ -69,9 +71,11 @@ two mirrors, UMFPACK). LDOS and gradient agree with the full problem to 1e-7 or 
 | | unknowns | set-up | random design | finished design |
 |---|---|---|---|---|
 | 2D, res 40 | 6 400 → 1 600 | 0.3 s | 40 → 11 ms | |
-| 3D, res 10 | 10 350 → 1 078 | 8 s | 0.15 → 0.038 s | |
-| 3D, res 14 | 28 224 → 3 100 | 18 s | 0.74 → 0.18 s | 0.43 → 0.17 s |
-| 3D, res 20 | 81 900 → 8 428 | 125 s | 3.5 → 0.84 s | 2.7 → 0.81 s |
+| 3D, res 10 | 10 350 → 1 078 | 6 s | 0.15 → 0.019 s | |
+| 3D, res 14 | 28 224 → 3 100 | 6–10 s | 0.74 → 0.15 s | 0.43 → 0.09 s |
+| 3D, res 20 | 81 900 → 8 428 | 35 s | 3.5 → 0.81 s | 2.7 → 0.47 s |
+
+A random design has a wide window and needs the second factorization; a finished one does not.
 
 ## The optimizer
 

@@ -342,6 +342,32 @@ function system_matrix(p::SymmetryReduced, ε, ω)
     A
 end
 
+# M(ε) = diag(Bε): the matrix B of a physics whose mass is linear in ε (`nothing` otherwise)
+_mass_map(::AbstractResonanceProblem) = nothing
+_mass_map(p::ScalarHelmholtz) = sparse(1.0I, length(p.grid), length(p.grid))
+_mass_map(p::SymmetryReduced) = (B = _mass_map(p.full); B === nothing ? nothing : transpose(p.P2) * B)
+
+# A physics with a fixed K and a linear mass restricted to some unknowns: small enough that
+# nothing in an optimizer step scales with the grid but the vector ε itself
+struct Restricted <: AbstractResonanceProblem
+    K::SparseMatrixCSC{ComplexF64, Int}
+    B::SparseMatrixCSC{ComplexF64, Int}
+end
+function _restrict(p::AbstractResonanceProblem, keep)
+    B = fixed_stiffness(p) ? _mass_map(p) : nothing
+    B === nothing && return nothing
+    Restricted(stiffness(p, ones(ComplexF64, parameter_length(p)))[keep, keep], B[keep, :])
+end
+parameter_length(p::Restricted) = size(p.B, 2)
+system_size(p::Restricted) = size(p.K, 1)
+fixed_stiffness(::Restricted) = true
+stiffness(p::Restricted, ε) = p.K
+mass_matrix_is_diagonal(::Restricted) = true
+mass_diagonal(p::Restricted, ε) = p.B * vec(ε)
+mass(p::Restricted, ε) = spdiagm(0 => mass_diagonal(p, ε))
+stiffness_vjp(p::Restricted, ε, a, c) = zeros(ComplexF64, length(ε))
+mass_vjp(p::Restricted, ε, a, c) = transpose(p.B) * (a .* c)
+
 """
     signed_orbit_map(n, maps) -> P (n × orbits, entries ±1)
 

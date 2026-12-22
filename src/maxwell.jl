@@ -113,6 +113,7 @@ stiffness(p::Maxwell3D, ε) = first(_stiffness_and_diagonal(p))
 mass_matrix_is_diagonal(::Maxwell3D) = true
 mass_diagonal(p::Maxwell3D, ε) = p.Λ .* (p.average * vec(ε))
 mass(p::Maxwell3D, ε) = spdiagm(0 => mass_diagonal(p, ε))
+_mass_map(p::Maxwell3D) = spdiagm(0 => p.Λ) * p.average
 stiffness_vjp(p::Maxwell3D, ε, a, c) = zeros(ComplexF64, length(ε))
 # aᵀMc = Σ_e Λ_e a_e c_e Σ_n average[e,n] ε_n
 mass_vjp(p::Maxwell3D, ε, a, c) = transpose(p.average) * (p.Λ .* a .* c)

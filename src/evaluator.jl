@@ -167,8 +167,9 @@ Base.showerror(io::IO, e::PrecisionLimitError) = print(
     PoleObjective(problem; pinned=false)
 
 Callable objective `o(p, g) -> f` for [`lbfgs_box`](@ref): `f = log L`, with the gradient
-written into `g`. Two factorizations of the condensed system ([`condense`](@ref)) per call, at ω
-for the pole and at the window frequency for the LDOS; no eigensolve.
+written into `g`. One factorization of the condensed system ([`condense`](@ref)) per call, at ω:
+its three fields give the pole, and in their span also lies the field at the window frequency,
+unless the window is wide (then a second factorization finds it). No eigensolve.
 
 The LDOS at `ω + iW`, `W = min(|ω̂₀ − ω|, Γ_t)`, with ω̂₀ the [`source_pole`](@ref): the LDOS
 averaged over a Lorentzian as wide as the pole's distance from the target, but never wider than
@@ -225,12 +226,17 @@ function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
     c = o.problem
     prob, design, ω = c.condensed, c.design, c.ω
     ε = permittivity(design, p)
-    ω̂, gω̂ = _pole!(o, p, ε)
+    ω̂, gω̂, V = _pole!(o, p, ε)
     e = ω̂ - ω
     W = min(abs(e), o.Γt)    # never wider than the broadest mode the region can hold
     ωc = ω + im * W
-    o.factorization = _FACTORIZE[](system_matrix(prob, ε, ωc), o.factorization)
-    L, gε, _, dW = ldos_gradient(prob, ε, ωc, c.source[prob.keep]; F = o.factorization)
+    A, b = system_matrix(prob, ε, ωc), c.source[prob.keep]
+    v = isreal(b) ? _solve_in_span(A, b, V, o.factorization) : nothing
+    if v === nothing
+        o.factorization = _FACTORIZE[](A, o.factorization)
+        v = o.factorization \ b
+    end
+    L, gε, _, dW = ldos_gradient(prob, ε, ωc, b; F = o.factorization, v)
     abs(e) < o.Γt && (gε = gε .+ dW .* ((conj(e) / W) .* gω̂))   # δW = Re(conj(e)/W ⋅ δω̂₀)
     δ, Γ = real(e), -imag(ω̂)
     o.stiff = (design_vjp(design, p, gω̂), Γ^2 / (δ^2 + Γ^2)^2)

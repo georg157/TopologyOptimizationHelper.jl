@@ -63,15 +63,14 @@ averaged_ldos(prob::AbstractResonanceProblem, ε, ω, b; q_bandwidth::Real) =
     ldos(prob, ε, complex_frequency(ω, q_bandwidth), b)
 
 """
-    ldos_gradient(prob, ε, ω, b; F) -> (L, gε, ∂L∂ω, ∂L∂W)
+    ldos_gradient(prob, ε, ω, b; F, v = F \\ b) -> (L, gε, ∂L∂ω, ∂L∂W)
 
 LDOS together with its gradient `gε` (δL = Re(gε ⋅ δε)) and its derivatives with respect to
 the real and the imaginary part of the frequency `ω` at fixed ε (PML held at `ω_pml`). `F`
-may be a precomputed factorization of `A(ε, ω)`. One linear solve for real `b`, two for
-complex `b`.
+may be a precomputed factorization of `A(ε, ω)`, and `v` the field `A⁻¹b` if it is already
+known. One linear solve for real `b`, two for complex `b`.
 """
-function ldos_gradient(prob::AbstractResonanceProblem, ε, ω, b; F = _factor(system_matrix(prob, ε, ω)))
-    v = F \ b
+function ldos_gradient(prob::AbstractResonanceProblem, ε, ω, b; F = _factor(system_matrix(prob, ε, ω)), v = F \ b)
     # z = b†v is holomorphic in ε; adjoint λ = A⁻ᵀ conj(b) = A⁻¹ conj(b)  (A symmetric)
     λ = isreal(b) ? v : F \ conj(b)
     z = dot(b, v)
@@ -81,7 +80,7 @@ function ldos_gradient(prob::AbstractResonanceProblem, ε, ω, b; F = _factor(sy
 end
 
 """
-    source_pole(prob, ε, ω, b; F) -> (ω̂₀, gω̂₀)
+    source_pole(prob, ε, ω, b; F) -> (ω̂₀, gω̂₀, [x y w])
 
 The resonance that the source `b` excites near `ω`, without an eigensolve. Two steps of
 inverse iteration from `b`, `x = A⁻¹b` and `y = A⁻¹Mx`, give the Rayleigh quotient
@@ -94,22 +93,42 @@ enters weighted by its coupling to `b` and by its distance from ω, so ω̂₀ i
 source sees; when no single mode dominates (a gray start) it is an effective, broad pole.
 
 `gω̂₀` is the holomorphic derivative, δω̂₀ = Σ gω̂₀ δε; it costs one more solve, `w = A⁻¹My`.
-Three solves in all, on one factorization `F` of `A(ε, ω)`.
+Three solves in all, on one factorization `F` of `A(ε, ω)`; the three fields are returned too.
 """
 function source_pole(prob::AbstractResonanceProblem, ε, ω, b; F = _factor(system_matrix(prob, ε, ω)))
     x = F \ b
-    y = F \ _mass_times(prob, ε, x)
+    Mx = _mass_times(prob, ε, x)
+    y = F \ Mx
     h = _curvature_times(prob, x)      # 0 when A is linear in ω²
     w = F \ (_mass_times(prob, ε, y) .+ h)
-    N = _bilinear_mass(prob, ε, x, x)
-    D = _bilinear_mass(prob, ε, x, y) + sum(x .* h)
+    N = sum(x .* Mx)
+    D = sum(y .* Mx) + sum(x .* h)
     ω̂ = sqrt(ω^2 + N / D)
     # aᵀ δA c = δ(aᵀKc) − ω² δ(aᵀMc) and δx = −A⁻¹ δA x:
     #   δN = xᵀδM x − 2 yᵀδA x,   δD = 2 xᵀδM y − 2 wᵀδA x − yᵀδA y
     # and δω̂ = (δN/D − N δD/D²)/2ω̂: one VJP of all five bilinear terms, (α_K, β_M, a, c)
     cN, cD = 1 / (2ω̂ * D), -N / (2ω̂ * D^2)
     terms = ((0, cN, x, x), (-2cN, 2ω^2 * cN, y, x), (0, 2cD, x, y), (-2cD, 2ω^2 * cD, w, x), (-cD, ω^2 * cD, y, y))
-    ω̂, _bilinear_vjp(prob, ε, terms)
+    ω̂, _bilinear_vjp(prob, ε, terms), hcat(x, y, w)
+end
+
+# A⁻¹b by Galerkin projection on the span of the columns of `V` (A = Aᵀ, so bᵀA⁻¹b is in error
+# only at second order). While the residual r exceeds `tol`, F⁻¹r joins the span, where `F`
+# factorizes a matrix close to A; `nothing` if `most` directions are not enough.
+function _solve_in_span(A, b, V, F; tol = 1e-6, most = 8)
+    Q = Matrix(qr(V ./ sqrt.(sum(abs2, V; dims = 1))).Q)
+    AQ = transpose(A) * Q              # = A Q, and faster for a sparse A
+    while true
+        c = (transpose(Q) * AQ) \ (transpose(Q) * b)
+        r = b - AQ * c
+        norm(r) <= tol * norm(b) && return Q * c
+        size(Q, 2) < most || return nothing
+        q = normalize(F \ r)
+        for _ in 1:2                   # Gram–Schmidt, twice: orthogonal to round-off
+            q = normalize(q - Q * (Q' * q))
+        end
+        Q, AQ = hcat(Q, q), hcat(AQ, transpose(A) * q)
+    end
 end
 
 # aᵀ M(ε) c. A problem that is not linear in ω² (`Condensed`) uses −∂A/∂(ω²) at ω for M, and

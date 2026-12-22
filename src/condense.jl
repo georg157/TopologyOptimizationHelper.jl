@@ -23,11 +23,12 @@ to ω that no short polynomial fits, every unknown is kept: slower, but still ex
 [`condense`](@ref).
 """
 struct Condensed{P <: AbstractResonanceProblem} <: AbstractResonanceProblem
-    full::P
+    inner::P                                    # physics holding A_II: restricted to `keep` if it can be
     ω::Float64
-    keep::Vector{Int}
+    keep::Vector{Int}                           # the kept unknowns, numbered as in `prob` ...
+    at::Vector{Int}                             # ... and as in `inner`
     pattern::SparseMatrixCSC{ComplexF64, Int}   # of R; values unused
-    from::Vector{Int}                           # stored entries of the full A inside keep × keep ...
+    from::Vector{Int}                           # stored entries of `inner`'s A inside keep × keep ...
     to::Vector{Int}                             # ... and their positions in R
     rim::Vector{Int}                            # kept unknowns next to the exterior
     lower::Vector{Int}                          # positions in R of the lower triangle of rim × rim ...
@@ -58,10 +59,13 @@ function Condensed(prob::AbstractResonanceProblem, design::DesignRegion, ω::Rea
     end
     nodes, Σ = fit
 
+    small = _restrict(prob, keep)
+    inner, at = small === nothing ? (prob, keep) : (small, collect(eachindex(keep)))
+    A = system_matrix(inner, ε1, ω)
     pos = zeros(Int, size(A, 1))
-    pos[keep] = eachindex(keep)
+    pos[at] = eachindex(at)
     I, J, from = Int[], Int[], Int[]
-    for j in keep, k in nzrange(A, j)
+    for j in at, k in nzrange(A, j)
         i = rowvals(A)[k]
         pos[i] > 0 && (push!(I, pos[i]); push!(J, pos[j]); push!(from, k))
     end
@@ -72,18 +76,25 @@ function Condensed(prob::AbstractResonanceProblem, design::DesignRegion, ω::Rea
     lower = Int[slot(rim[i], rim[j]) for j in 1:nr for i in j:nr]
     upper = Int[slot(rim[j], rim[i]) for j in 1:nr for i in j:nr]
     _, d1, d2 = _newton_basis(nodes, ω^2)
-    Condensed(prob, Float64(ω), keep, pattern, from, slot.(I, J), rim, lower, upper, nodes, Σ, Σ * d1, Σ * d2)
+    Condensed(inner, Float64(ω), keep, at, pattern, from, slot.(I, J), rim, lower, upper, nodes, Σ, Σ * d1, Σ * d2)
 end
 
 # Σ(ω²) between the unknowns `rim`: its lower triangle, column by column
-function _exterior(prob, ε, ω, out, rim; batch = 64)
+function _exterior(prob, ε, ω, out, rim)
     A = system_matrix(prob, ε, ω)
-    F, B = _factor(A[out, out]), A[out, rim]
-    Σ = zeros(ComplexF64, length(rim), length(rim))
-    for js in Iterators.partition(eachindex(rim), batch)
+    Σ = _eliminated(_FACTORIZE[], A[[out; rim], [out; rim]], length(out))
+    ComplexF64[(Σ[i, j] + Σ[j, i]) / 2 for j in eachindex(rim) for i in j:length(rim)]
+end
+
+# A_IE A_EE⁻¹ A_EI, with E the first `n` unknowns of A and I the others
+function _eliminated(backend, A, n; batch = 64)
+    E, I = 1:n, (n + 1):size(A, 1)
+    F, B = _factor(A[E, E]), A[E, I]
+    Σ = zeros(ComplexF64, length(I), length(I))
+    for js in Iterators.partition(eachindex(I), batch)
         Σ[:, js] = transpose(B) * (F \ Matrix(B[:, js]))
     end
-    ComplexF64[(Σ[i, j] + Σ[j, i]) / 2 for j in eachindex(rim) for i in j:length(rim)]
+    Σ
 end
 
 # Newton interpolation of f(λ), λ = (ω + iΓt)², on t ∈ [0, 1] at Leja points (each new point
@@ -120,11 +131,11 @@ function _newton_basis(nodes, λ)
     n, d, h
 end
 
-parameter_length(p::Condensed) = parameter_length(p.full)
+parameter_length(p::Condensed) = parameter_length(p.inner)
 system_size(p::Condensed) = length(p.keep)
 
 function system_matrix(p::Condensed, ε, ω)
-    A = system_matrix(p.full, ε, ω)
+    A = system_matrix(p.inner, ε, ω)
     R = SparseMatrixCSC(size(p.pattern)..., p.pattern.colptr, p.pattern.rowval, zeros(ComplexF64, nnz(p.pattern)))
     @inbounds for (f, t) in zip(p.from, p.to)
         R.nzval[t] = A.nzval[f]
@@ -159,12 +170,12 @@ end
 # −R′(λ) x, and ½Σ″(ω²) x
 function _mass_times(p::Condensed, ε, x, ω = p.ω)
     s = ω == p.ω ? p.Σ1 : p.Σ * _newton_basis(p.nodes, ω^2)[2]
-    _add_rim!(_mass_times(p.full, ε, _lift(p, x))[p.keep], p, s, x)
+    _add_rim!(_mass_times(p.inner, ε, _lift(p, x))[p.at], p, s, x)
 end
 _curvature_times(p::Condensed, x) = _add_rim!(zeros(ComplexF64, length(x)), p, p.Σ2, x)
 _bilinear_mass(p::Condensed, ε, a, c, ω = p.ω) = sum(a .* _mass_times(p, ε, c, ω))
 
 # Only A_II depends on ε, so gradients need the fields on `keep` alone
-_lift(p::Condensed, x) = (z = zeros(ComplexF64, system_size(p.full)); z[p.keep] = x; z)
+_lift(p::Condensed, x) = (z = zeros(ComplexF64, system_size(p.inner)); z[p.at] = x; z)
 _bilinear_vjp(p::Condensed, ε, terms) =
-    _bilinear_vjp(p.full, ε, map(((α, β, a, c),) -> (α, β, _lift(p, a), _lift(p, c)), terms))
+    _bilinear_vjp(p.inner, ε, map(((α, β, a, c),) -> (α, β, _lift(p, a), _lift(p, c)), terms))

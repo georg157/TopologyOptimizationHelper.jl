@@ -276,6 +276,25 @@ TOH.mass_vjp(g::GeneralMass, a...) = TOH.mass_vjp(g.P, a...)
             @test ldos(q.condensed, ε, ωc, c.source[q.condensed.keep]) ≈ ldos(c.physics, ε, ωc, c.source) rtol = 1e-8
         end
     end
+    @testset "window field in the span of the pole's fields" begin
+        c = last(cases[1])
+        q = condense(c).condensed
+        bk = c.source[q.keep]
+        ε = permittivity(c.design, fill(0.5, length(c.design)))
+        F = TOH._factor(system_matrix(q, ε, ω))
+        V = source_pole(q, ε, ω, bk; F)[3]
+        for W in (1e-3, 1e-2)
+            A = system_matrix(q, ε, ω + im * W)
+            @test TOH._solve_in_span(A, bk, V, F) ≈ A \ bk rtol = 1e-5
+        end
+        @test TOH._solve_in_span(system_matrix(q, ε, ω + 2im), bk, V, F; most = 3) === nothing
+    end
+    @testset "Schur complement of the $backend backend" for backend in unique((TOH._umfpack, TOH._FACTORIZE[]))
+        A = system_matrix(TM, ones(ComplexF64, length(g)), ω)
+        n = size(A, 1) - 20
+        E, I = 1:n, (n + 1):size(A, 1)
+        @test TOH._eliminated(backend, A, n) ≈ transpose(A[E, I]) * (lu(A[E, E]) \ Matrix(A[E, I])) rtol = 1e-10
+    end
     @testset "sharp resonance outside the design: every unknown is kept" begin
         g = Grid(8.0; resolution = 30)
         x = coordinates(g)[1]
@@ -288,7 +307,7 @@ TOH.mass_vjp(g::GeneralMass, a...) = TOH.mass_vjp(g.P, a...)
         o, gp = PoleObjective(q), zeros(length(p))
         ε = permittivity(d, p)
         ω̂ = source_pole(c.physics, ε, c.ω, c.source)[1]
-        @test o(p, gp) ≈ log(ldos(c.physics, ε, c.ω + im * min(abs(ω̂ - c.ω), o.Γt), c.source) / c.ldos_scale) rtol =
-            1e-10
+        @test o(p, gp) ≈ log(ldos(c.physics, ε, c.ω + im * min(abs(ω̂ - c.ω), o.Γt), c.source) / c.ldos_scale) atol =
+            1e-7
     end
 end
