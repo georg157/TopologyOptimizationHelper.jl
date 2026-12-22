@@ -29,8 +29,8 @@ objective is the log LDOS at `ω + i|ω̂₀ − ω|`: the LDOS averaged over a 
 resonance's distance from the target, which pulls the resonance onto ω by itself — no
 eigensolve, mode tracking or frequency constraint. A bound-constrained L-BFGS climbs until ω
 lies within the resonance's linewidth, then follows the ridge Re ω̂₀ = ω, pulling every trial
-point back by Newton's method. `optimize_binary` alternates gray and exactly binary
-(subpixel-smoothed) stages, each ending on a condition, never on a count.
+point back by Newton's method. `optimize_binary` ramps from gray to exactly
+binary (subpixel-smoothed) designs, each stage ending on a condition, never on a count.
 
 The paper's method (maximize the LDOS at Re ω₀ under a frequency constraint, with an
 eigensolve per step and CCSA) is on the `george-paper` branch (with bug fixes) and at tag `paper-v1` (as published).

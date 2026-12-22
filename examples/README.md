@@ -15,7 +15,7 @@ julia --project=examples examples/te_acoustic_2d.jl # RESOLUTION=…, MAXEVAL=�
 | file | shows |
 |---|---|
 | [`cavity_1d.jl`](cavity_1d.jl) | `optimize_grey`: climb until the resonance reaches ω, then follow the ridge Re ω̂₀ = ω; compared with the Fabry–Pérot reference |
-| [`cavity_2d.jl`](cavity_2d.jl) | `optimize_binary`: 2D E_z cavity with conic filter and mirror symmetry, alternating gray (tanh) and exactly binary (β = ∞, sub-pixel-smoothed) stages |
+| [`cavity_2d.jl`](cavity_2d.jl) | `optimize_binary`: 2D E_z cavity with conic filter and mirror symmetry, ramped from gray (tanh) to exactly binary (β = ∞, sub-pixel-smoothed) |
 | [`cavity_3d.jl`](cavity_3d.jl) | `optimize_binary` in 3D: scalar Helmholtz cavity in a cube, three mirror symmetries (1/8 of the grid); 1 minute at the default resolution |
 | [`maxwell_3d.jl`](maxwell_3d.jl) | `optimize_binary` with the full vector Maxwell equations (`Maxwell3D`, Yee grid): z-dipole at the centre of a cube, three mirrors with the dipole's parities (1/8 of the unknowns); 1 minute at the default resolution |
 | [`mechanical_2d.jl`](mechanical_2d.jl) | plane-stress mechanical resonator in a stiff substrate with a PML (anchor loss): `optimize_binary` maximizes the power a point force injects at a resonance at the target frequency, with two elastic materials |
