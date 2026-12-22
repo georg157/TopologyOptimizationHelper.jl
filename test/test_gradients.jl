@@ -31,11 +31,12 @@ rng = MersenneTwister(10)
     @testset "bandwidth-averaged LDOS (complex frequency)" begin
         for b in (b_real, b_cplx), Qbw in (5.0, 50.0)
             ω̃ = complex_frequency(ω, Qbw)
-            L, gε, dω, _ = ldos_gradient(P, ε0, ω̃, b)
+            L, gε, dω, dW = ldos_gradient(P, ε0, ω̃, b)
             @test L ≈ averaged_ldos(P, ε0, ω, b; q_bandwidth = Qbw)
             fa(ε) = averaged_ldos(P, ε, ω, b; q_bandwidth = Qbw)
             @test check_gradient(fa, gε, ε0; rng)
             @test check_gradient(w -> ldos(P, ε0, w[1] + im * imag(ω̃), b), [dω], [real(ω̃)]; directions = 1, rng)
+            @test check_gradient(w -> ldos(P, ε0, real(ω̃) + im * w[1], b), [dW], [imag(ω̃)]; directions = 1, rng)
         end
     end
 end
@@ -124,7 +125,7 @@ end
     p0 = 0.3 .+ 0.4rand(rngp, length(d))
     ε0 = permittivity(d, p0)
     @testset "source_pole (holomorphic)" begin
-        _, gω̂, _ = source_pole(c.physics, ε0, ω, c.source)
+        _, gω̂ = source_pole(c.physics, ε0, ω, c.source)
         for w in (1.0, 1.0im)       # Re(w δω̂) checks both the real and the imaginary part
             f(ε) = real(w * source_pole(c.physics, ε, ω, c.source)[1])
             @test check_gradient(f, w .* gω̂, ε0; rng = rngp, h = 1e-7, rtol = 1e-5)
@@ -218,47 +219,76 @@ end
     end
 end
 
-@testset "condensed problem: same objective, gradient-checked" begin
-    # Real and design-dependent stiffness, a vector field, and a source outside the design
+# A physics that claims a general mass matrix
+struct GeneralMass{P} <: AbstractResonanceProblem
+    P::P
+end
+TOH.parameter_length(g::GeneralMass) = parameter_length(g.P)
+TOH.stiffness(g::GeneralMass, ε) = stiffness(g.P, ε)
+TOH.mass(g::GeneralMass, ε) = mass(g.P, ε)
+TOH.stiffness_vjp(g::GeneralMass, a...) = TOH.stiffness_vjp(g.P, a...)
+TOH.mass_vjp(g::GeneralMass, a...) = TOH.mass_vjp(g.P, a...)
+
+@testset "condensed objective = direct solves on the full grid" begin
+    # Fixed and design-dependent stiffness, a vector field, a source outside the design, a
+    # general mass matrix
     ω = 2π
     g = Grid((1.2, 1.2); resolution = 12, dpml = 0.4)
     g3 = Grid((0.6, 0.6, 0.6); resolution = 8, dpml = 0.25)
-    region(g, side, εmax) =
-        DesignRegion(g, box_mask(g, side); ε_max = εmax, filter_radius = 0.15, projection = TanhProjection(4.0))
-    d, m3 = region(g, (0.6, 0.6), 6 + 1e-3im), Maxwell3D(g3; ω_pml = ω)
+    region(g, side) =
+        DesignRegion(g, box_mask(g, side); ε_max = 6 + 1e-3im, filter_radius = 0.15, projection = TanhProjection(4.0))
+    d, m3 = region(g, (0.6, 0.6)), Maxwell3D(g3; ω_pml = ω)
     elastic = Elasticity2D(g; ω_pml = ω, ν = 0.3, modulus = (e -> e, one), density = (e -> e, one))
+    TM, b = ScalarHelmholtz(g; ω_pml = ω), point_source(g, center(g))
     cases = (
-        "TM" => CavityProblem(ScalarHelmholtz(g; ω_pml = ω), d, point_source(g, center(g)), ω),
-        "TM, source outside" =>
-            CavityProblem(ScalarHelmholtz(g; ω_pml = ω), d, point_source(g, center(g) .+ (0.45, 0.0)), ω),
-        "TE" => CavityProblem(TEHelmholtz(g; ω_pml = ω), d, point_source(g, center(g)), ω),
+        "TM" => CavityProblem(TM, d, b, ω),
+        "TM, source outside" => CavityProblem(TM, d, point_source(g, center(g) .+ (0.45, 0.0)), ω),
+        "TM, general mass" => CavityProblem(GeneralMass(TM), d, b, ω),
+        "TE" => CavityProblem(TEHelmholtz(g; ω_pml = ω), d, b, ω),
         "elastic" => CavityProblem(elastic, d, point_force(g, center(g), (1.0, 0.0)), ω),
-        "Maxwell" =>
-            CavityProblem(m3, region(g3, (0.3, 0.3, 0.3), 6 + 1e-3im), dipole_source(m3, center(g3), 3), ω),
+        "Maxwell" => CavityProblem(m3, region(g3, (0.3, 0.3, 0.3)), dipole_source(m3, center(g3), 3), ω),
     )
     @testset "$name" for (name, c) in cases
-        q = condense(c)
         rng = MersenneTwister(5)
         p = 0.3 .+ 0.4rand(rng, length(c.design))
+        q = condense(c)
+        @test condense(q) === q
         @test system_size(q.condensed) < system_size(c.physics)
         ε = permittivity(c.design, p)
         R = system_matrix(q.condensed, ε, ω + 0.1im)
         @test norm(R - transpose(R)) <= 1e-12 * norm(R)
-        width = PoleObjective(c).Γt
-        # the widest window, and one set by the pole (narrow cap lifted)
-        for Γt in (width, width / 3), pinned in (false, true)
-            o, oq = PoleObjective(c; pinned), PoleObjective(q; pinned)
-            o.Γt = oq.Γt = Γt
-            a, b = zeros(length(p)), zeros(length(p))
-            @test o(p, a) ≈ oq(p, b) atol = 1e-8
-            @test o.pole ≈ oq.pole rtol = 1e-6
-            @test a ≈ b rtol = 1e-5
-            pinned || @test check_gradient(z -> oq(z, zeros(length(z))), b, p; rng, h = 1e-6, rtol = 1e-4)
+        width = PoleObjective(q).Γt
+        pole(p) = source_pole(c.physics, permittivity(c.design, p), ω, c.source)[1]
+        for Γt in (width, width / 3)
+            reference(p) = log(
+                ldos(c.physics, permittivity(c.design, p), ω + im * min(abs(pole(p) - ω), Γt), c.source) / c.ldos_scale,
+            )
+            o = PoleObjective(q)
+            o.Γt = Γt
+            gp = zeros(length(p))
+            @test o(p, gp) ≈ reference(p) atol = 1e-8
+            @test o.pole ≈ pole(p) rtol = 1e-6
+            @test check_gradient(reference, gp, p; rng, h = 1e-6, rtol = 1e-4)
         end
         # frequencies between the sample points of the exterior
         for t in (0.13, 0.62)
-            ωc, bq = ω + im * t * width, c.source[q.condensed.keep]
-            @test ldos(q.condensed, ε, ωc, bq) ≈ ldos(c.physics, ε, ωc, c.source) rtol = 1e-8
+            ωc = ω + im * t * width
+            @test ldos(q.condensed, ε, ωc, c.source[q.condensed.keep]) ≈ ldos(c.physics, ε, ωc, c.source) rtol = 1e-8
         end
+    end
+    @testset "sharp resonance outside the design: every unknown is kept" begin
+        g = Grid(8.0; resolution = 30)
+        x = coordinates(g)[1]
+        εb = ComplexF64[xi < 5 ? fabry_perot_permittivity(5.0, xi) : 1.0 for xi in x]      # Q ≈ 4e7 at ω
+        d = DesignRegion(g, [6 < xi < 7 for xi in x]; ε_max = 6, ε_background = εb)
+        c = CavityProblem(g, d, point_source(g, (6.5,)), real(resonance(ScalarHelmholtz(g; ω_pml = ω), εb, ω).ω))
+        q = @test_logs (:warn, r"sharp resonance") match_mode = :any condense(c)
+        @test system_size(q.condensed) == system_size(c.physics)
+        p = fill(0.4, length(d))
+        o, gp = PoleObjective(q), zeros(length(p))
+        ε = permittivity(d, p)
+        ω̂ = source_pole(c.physics, ε, c.ω, c.source)[1]
+        @test o(p, gp) ≈ log(ldos(c.physics, ε, c.ω + im * min(abs(ω̂ - c.ω), o.Γt), c.source) / c.ldos_scale) rtol =
+            1e-10
     end
 end

@@ -8,9 +8,9 @@
 | [`grid.jl`](grid.jl) | `Grid` (1D/2D/3D Cartesian + PML), coordinates, masks (box, ball, annulus, PML), point sources |
 | [`physics.jl`](physics.jl) | `AbstractResonanceProblem` interface; PML-stretched Laplacian; `ScalarHelmholtz` |
 | [`design.jl`](design.jl) | `DesignRegion`: symmetry reduction (mirror / C2 / C4), fixed solid/void regions, mask-aware conic filter, tanh / sub-pixel projections, interpolation, adjoints |
-| [`solve.jl`](solve.jl) | LDOS (also bandwidth-averaged, at a complex frequency) and its adjoint gradient; the Padé source pole ω̂₀ and its holomorphic gradient; shift-invert resonances with mode tracking (reporting); `ShiftedSolver` (one factorization serves every nearby frequency), pluggable factorization (`set_linear_solver!`) |
-| [`condense.jl`](condense.jl) | `Condensed`: the problem on the unknowns the design touches, with the fixed exterior eliminated once and interpolated between ω and ω + iΓt; used through `condense(problem)` |
-| [`evaluator.jl`](evaluator.jl) | `CavityProblem`; `PoleObjective`, the pole-matched LDOS objective (one factorization per call, no eigensolve), its ridge tangent and `retract` onto the ridge Re ω̂₀ = ω; `PrecisionLimitError` |
+| [`solve.jl`](solve.jl) | LDOS (also bandwidth-averaged, at a complex frequency) and its adjoint gradient; the Padé source pole ω̂₀ and its holomorphic gradient; the resonance nearest a frequency (shift-invert Arnoldi, for reporting); pluggable sparse factorization (`set_linear_solver!`) |
+| [`condense.jl`](condense.jl) | `Condensed`: the problem on the unknowns the design touches, with the fixed exterior eliminated once and interpolated between ω and ω + iΓt; every objective runs on it |
+| [`evaluator.jl`](evaluator.jl) | `CavityProblem`; `PoleObjective`, the pole-matched LDOS objective (no eigensolve), its ridge tangent and `retract` onto the ridge Re ω̂₀ = ω; `PrecisionLimitError` |
 | [`algorithms.jl`](algorithms.jl) | `lbfgs_box`: bound-constrained L-BFGS with a known stiff direction, strong-Wolfe line search, optional retraction |
 | [`pipeline.jl`](pipeline.jl) | `optimize_grey` (climb, then follow the ridge), `optimize_binary` (cyclic gray/binary stages), `CavityResult`, the stage-leaving rule |
 | [`physics.jl`](physics.jl) | the physics interface; dimension-generic (1D/2D/3D) scalar operators with PML: `ScalarHelmholtz` (E_z), `TEHelmholtz` (H_z, design in the stiffness), `ScalarWave` (design in stiffness and mass: acoustics); `SymmetryReduced`, the exact restriction to symmetric fields (used automatically) |
@@ -58,9 +58,12 @@ full grid.
 Only the design changes between evaluations. [`condense(problem)`](condense.jl) eliminates
 every other unknown (air, PML) once: with λ = ω², `A(λ)x = b` becomes
 `(A_II(λ) − Σ(λ))x = b` on the unknowns the design touches, where
-`Σ(λ) = A_IE A_EE(λ)⁻¹ A_EI` never changes. The optimizers take the result unchanged:
-`optimize_grey(condense(problem), p)`. The reported LDOS, resonance and Q still come from the
-full problem. Measured time per evaluation (3D: cube, three mirrors, Pardiso on 4 threads; 2D:
+`Σ(λ) = A_IE A_EE(λ)⁻¹ A_EI` never changes. Every objective
+runs on this system and solves it directly, twice per evaluation (at ω for the pole, at ω + iW
+for the LDOS); no iterative solver is needed. The optimizers do the set-up themselves; call
+`condense(problem)` to share it between runs. The reported LDOS, resonance and Q come from the
+full problem. An exterior with a sharp resonance of its own near ω is not eliminated (a
+warning says so). Measured time per evaluation (3D: cube, three mirrors, Pardiso on 4 threads; 2D:
 two mirrors, UMFPACK). LDOS and gradient agree with the full problem to 1e-7 or better:
 
 | | unknowns | set-up | random design | finished design |

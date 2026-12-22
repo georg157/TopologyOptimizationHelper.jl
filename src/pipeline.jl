@@ -84,8 +84,8 @@ end
 """
     optimize_grey(problem, p0; maxeval=1000, leave, verbose=false) -> CavityResult
 
-Maximize the LDOS of a resonance at the target ω over gray designs `p ∈ [0,1]ⁿ`, with one
-factorization per evaluation and no eigensolve until the end.
+Maximize the LDOS of a resonance at the target ω over gray designs `p ∈ [0,1]ⁿ`, with no
+eigensolve until the end.
 
 1. **Climb** with [`lbfgs_box`](@ref) on the pole-matched objective ([`PoleObjective`](@ref)),
    log LDOS at `ω + i|ω̂₀ − ω|`, with the detuning gradient as the known stiff direction,
@@ -98,8 +98,8 @@ factorization per evaluation and no eigensolve until the end.
    (its width in `p` is about `Γ/|∇δ|`), so straight steps fall off it while steps along it
    stay long.
 
-`maxeval` counts factorizations. Every stage ends on a condition; `leave(L, n, resonant)`, checked
-on the ridge at every evaluation with the best LDOS so far, the factorizations used and
+`maxeval` counts pole solves (one per design tried, retractions included). Every stage ends on
+a condition; `leave(L, n, resonant)`, checked on the ridge at every evaluation with the best LDOS so far, the factorizations used and
 whether the source's pole is a resonance (it outlives one light transit of the design region),
 ends the run early (as [`optimize_binary`](@ref) does). The result is reported with its exact resonance
 (one eigensolve near ω̂₀) and the LDOS at Re ω₀; `history` holds the objective's LDOS and
@@ -112,6 +112,7 @@ function optimize_grey(
     leave = (v, n, resonant) -> false,
     verbose::Bool = false,
 )
+    c = condense(c)
     up, on = PoleObjective(c), PoleObjective(c; pinned = true)
     used = Ref(0)
     function run(o, p, leave)
@@ -150,9 +151,8 @@ function optimize_grey(
     x = run(up, p0, (v, n) -> _resonant(up) && abs(real(up.pole) - c.ω) <= -imag(up.pole))
     best = x
     if used[] < maxeval
-        # the ridge starts where the climb stopped: hand over its factorization (one object,
-        # refactorized in place, so `up` forgets its point)
-        on.factorization, on.last, up.last = up.factorization, up.last, nothing
+        # the ridge starts where the climb stopped
+        on.factorization, on.last = up.factorization, up.last
         y = run(on, x.p, (v, n) -> leave(v, used[] + n, _resonant(on)))
         y.f > x.f && (best = y)
     end
@@ -182,7 +182,7 @@ design of `problem` (e.g. a `TanhProjection`) and its exactly binary version (th
    to the end of the budget.
 
 The design must be filtered (`filter_radius > 0`), so that interfaces can move.
-`maxeval` counts factorizations over all stages (a last retraction may run a few past it).
+`maxeval` counts pole solves over all stages (a last retraction may run a few past it).
 The result is the best binary design
 (its `ε` is exactly two-valued away from interfaces), with its exact resonance; `history`
 spans every stage.
@@ -193,6 +193,7 @@ function optimize_binary(c::CavityProblem, p0::AbstractVector; maxeval::Integer 
             "optimize_binary needs a filtered design (filter_radius > 0): the binary map of unfiltered pixels has no gradient",
         ),
     )
+    c = condense(c)
     cb = _binary(c)
     used = Ref(0)
     hv, hw = Float64[], ComplexF64[]

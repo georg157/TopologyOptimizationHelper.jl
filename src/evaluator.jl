@@ -29,19 +29,19 @@ CavityProblem(physics::AbstractResonanceProblem, design::DesignRegion, source, �
     condense(problem::CavityProblem; tol=1e-10) -> CavityProblem
 
 The same problem with everything outside the design eliminated once ([`Condensed`](@ref)), so
-that every step of the optimizers factorizes only the unknowns the design touches. Results
-agree to about 1e-7 or better. The set-up costs about ten factorizations of the full problem
-and as many solves per unknown on the rim of the design region.
+that every step of the optimizers factorizes only the unknowns the design touches. LDOS and
+gradient agree with the full problem to about 1e-7 or better. The set-up costs about ten
+factorizations of the full problem and as many solves per unknown on the rim of the design.
+
+The optimizers and [`PoleObjective`](@ref) do this themselves. Call it to share one set-up
+between several runs of the same problem; a condensed problem is returned as is.
 """
 function condense(c::CavityProblem; tol::Real = 1e-10)
+    c.condensed === nothing || return c
     q = Condensed(c.physics, c.design, c.ω, _transit_width(c.design), c.source; tol)
     CavityProblem(c.physics, c.design, c.source, c.ω, c.ldos_scale, q)
 end
 
-# The problem and source the pole solves run on
-_working(c::CavityProblem) = _working(c, c.condensed)
-_working(c, ::Nothing) = c.physics, c.source
-_working(c, q::Condensed) = q, c.source[q.keep]
 function CavityProblem(
     physics::AbstractResonanceProblem,
     design::DesignRegion,
@@ -167,7 +167,8 @@ Base.showerror(io::IO, e::PrecisionLimitError) = print(
     PoleObjective(problem; pinned=false)
 
 Callable objective `o(p, g) -> f` for [`lbfgs_box`](@ref): `f = log L`, with the gradient
-written into `g`. One factorization of `A(ω)` per call, no eigensolve.
+written into `g`. Two factorizations of the condensed system ([`condense`](@ref)) per call, at ω
+for the pole and at the window frequency for the LDOS; no eigensolve.
 
 The LDOS at `ω + iW`, `W = min(|ω̂₀ − ω|, Γ_t)`, with ω̂₀ the [`source_pole`](@ref): the LDOS
 averaged over a Lorentzian as wide as the pole's distance from the target, but never wider than
@@ -184,7 +185,7 @@ After each call `o.stiff` holds `(∇δ, a)`: the gradient of the detuning in `p
 single-pole curvature `−∂²f/∂δ² ≈ a = Γ²/(δ² + Γ²)²` along it (`nothing` when pinned).
 `o.pole` holds ω̂₀, and `o.history` the per-call `L` and ω̂₀.
 """
-mutable struct PoleObjective{C <: CavityProblem}
+mutable struct PoleObjective{C <: CavityProblem{<:Any, <:Any, <:Condensed}}
     problem::C
     factorization::Any
     pole::ComplexF64
@@ -192,12 +193,11 @@ mutable struct PoleObjective{C <: CavityProblem}
     pinned::Bool          # on the ridge δ = 0: gradient projected along it (see `retract`)
     factorizations::Int
     history::NamedTuple{(:value, :ω₀), Tuple{Vector{Float64}, Vector{ComplexF64}}}
-    last::Any             # (p, solver, pole) of the last factorization; reused at the same p only
-    window::Any           # factorization at the window frequency (condensed problems only)
+    last::Any             # (p, pole) of the last pole solve; reused at the same p only
     Γt::Float64           # widest window: the transit linewidth of the design region (`_transit_width`)
 end
 PoleObjective(c::CavityProblem; pinned = false) = PoleObjective(
-    c,
+    condense(c),
     nothing,
     complex(NaN, NaN),
     nothing,
@@ -205,43 +205,33 @@ PoleObjective(c::CavityProblem; pinned = false) = PoleObjective(
     0,
     (value = Float64[], ω₀ = ComplexF64[]),
     nothing,
-    nothing,
     _transit_width(c.design),
 )
 
-# A solver for A(ωc) and its starting guess. The full problem refines from the factorization
-# at ω; the condensed one is small enough to factorize again.
-_window_solver(o, prob, S, ε, ωc, b, pole) = S, _krylov_guess(prob, ε, o.problem.ω, ωc, b, pole...)
-function _window_solver(o, prob::Condensed, S, ε, ωc, b, pole)
-    S = ShiftedSolver(prob, ε, ωc; F = o.window)
-    o.window = S.F
-    S, nothing
+# The source pole at p, reusing the last one if it was solved at the same p
+function _pole!(o::PoleObjective, p, ε)
+    c = o.problem
+    if o.last === nothing || o.last[1] != p
+        o.last = nothing
+        q = c.condensed
+        o.factorization = _FACTORIZE[](system_matrix(q, ε, c.ω), o.factorization)
+        o.factorizations += 1
+        o.last = (collect(Float64, p), source_pole(q, ε, c.ω, c.source[q.keep]; F = o.factorization))
+    end
+    o.last[2]
 end
 
 function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
     c = o.problem
-    (prob, b), design, ω = _working(c), c.design, c.ω
+    prob, design, ω = c.condensed, c.design, c.ω
     ε = permittivity(design, p)
-    last, o.last = o.last, nothing
-    reuse = last !== nothing && last[1] == p
-    if reuse
-        S = last[2]
-    else
-        S = ShiftedSolver(prob, ε, ω; F = o.factorization)
-        o.factorization = S.F
-        o.factorizations += 1
-    end
-    ω̂, gω̂, x, (y, w) = reuse ? last[3] : source_pole(prob, ε, ω, b; solver = S)
+    ω̂, gω̂ = _pole!(o, p, ε)
     e = ω̂ - ω
     W = min(abs(e), o.Γt)    # never wider than the broadest mode the region can hold
     ωc = ω + im * W
-    u = x ./ norm(x)
-    S.mode = (ω̂^2, u, _bilinear_mass(prob, ε, u, u))   # deflates the pole from the GMRES solve at ωc
-    Sc, x0 = _window_solver(o, prob, S, ε, ωc, b, (x, y, w))
-    L, gε, _, v = ldos_gradient(prob, ε, ωc, b; solver = Sc, x0)
-    λ = isreal(b) ? v : solve(Sc, ωc, conj(b))
-    dz = 2ωc * _bilinear_mass(prob, ε, λ, v, ωc)      # ∂z/∂ω at ωc;  ∂L/∂W = Re(∂z/∂ω)
-    abs(e) < o.Γt && (gε = gε .+ real(dz) .* ((conj(e) / W) .* gω̂))   # δW = Re(conj(e)/W ⋅ δω̂₀)
+    o.factorization = _FACTORIZE[](system_matrix(prob, ε, ωc), o.factorization)
+    L, gε, _, dW = ldos_gradient(prob, ε, ωc, c.source[prob.keep]; F = o.factorization)
+    abs(e) < o.Γt && (gε = gε .+ dW .* ((conj(e) / W) .* gω̂))   # δW = Re(conj(e)/W ⋅ δω̂₀)
     δ, Γ = real(e), -imag(ω̂)
     o.stiff = (design_vjp(design, p, gω̂), Γ^2 / (δ^2 + Γ^2)^2)
     L /= c.ldos_scale
@@ -252,7 +242,6 @@ function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
         o.stiff = nothing
     end
     o.pole = ω̂
-    o.last = (copy(p), S, (ω̂, gω̂, x, (y, w)))
     push!(o.history.value, L)
     push!(o.history.ω₀, ω̂)
     log(L)
@@ -306,18 +295,6 @@ function _tangent!(g, d, p)
     g .-= μ .* d
 end
 
-# The best A(ωc)⁻¹b in span{x, y, w} (x = A⁻¹b, y = A⁻¹Mx, w = A⁻¹My at ω): with
-# A(ωc) = A(ω) − ΔM, Δ = ωc² − ω², the images of x, y, w are b − ΔMx, Mx − ΔMy, My − ΔMw, so
-# the least-squares fit costs three mass products and no solve. These are the first vectors
-# of the Krylov space that GMRES would build; at moderate Q they already give A(ωc)⁻¹b to
-# 1e-7 or better (at very high Q, x, y and w are nearly parallel and `solve` falls back).
-function _krylov_guess(prob, ε, ω, ωc, b, x, y, w)
-    Δ = ωc^2 - ω^2
-    Mx, My, Mw = _mass_times(prob, ε, x), _mass_times(prob, ε, y), _mass_times(prob, ε, w)
-    C = hcat(b .- Δ .* Mx, Mx .- Δ .* My, My .- Δ .* Mw)
-    hcat(x, y, w) * (C \ b)
-end
-
 """
     retract(o::PoleObjective, p; tol=0.1) -> p′
 
@@ -336,21 +313,12 @@ equal LUs in 2D and 3D. Far looser fails: with no retraction the follower drifts
 """
 function retract(o::PoleObjective, p::AbstractVector; tol = 0.1)
     c = o.problem
-    (prob, b), design, ω = _working(c), c.design, c.ω
+    design, ω = c.design, c.ω
     q = collect(Float64, p)
     δprev = Inf
     for _ in 1:20
-        ε = permittivity(design, q)
-        if o.last !== nothing && o.last[1] == q    # the point was just evaluated: reuse it
-            S, pole = o.last[2], o.last[3]
-        else
-            S = ShiftedSolver(prob, ε, ω; F = o.factorization)
-            o.factorization = S.F
-            o.factorizations += 1
-            pole = source_pole(prob, ε, ω, b; solver = S)
-        end
+        pole = _pole!(o, q, permittivity(design, q))
         δ, Γ = real(pole[1]) - ω, -imag(pole[1])
-        o.last = (copy(q), S, pole)
         # converged, or at round-off: Newton converges quadratically, so a step that does not
         # halve |δ| means δ is no longer resolved in double precision
         (abs(δ) <= tol * abs(Γ) || abs(δ) > abs(δprev) / 2) && break

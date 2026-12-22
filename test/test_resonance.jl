@@ -12,15 +12,6 @@ r = resonance(P, ε, ω)
 @test norm(P.K * r.u - r.ω^2 * (ε .* r.u)) < 1e-8 * norm(P.K * r.u)
 @test imag(r.ω) < 0                                               # leaky, e^{-iωt}
 
-# mode tracking: from the previous eigenvector, stay on that mode even when shifted
-# closer to a neighbour
-order = sortperm(abs.(λs .- ω^2))
-ω_other = real(ωs[order[2]])
-r_tracked = resonance(P, ε, ω_other; u_prev = r.u)
-@test r_tracked.ω ≈ r.ω rtol = 1e-8
-r_untracked = resonance(P, ε, ω_other)
-@test !(r_untracked.ω ≈ r.ω)
-
 # Fabry–Pérot reference cavity: very high Q near ω = 2π
 gfp = Grid(5.0; resolution = 50)
 Pfp = ScalarHelmholtz(gfp; ω_pml = ω)

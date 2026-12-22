@@ -34,7 +34,7 @@
     r = resonance(P, ε, ωm)
     @test norm(K * r.u - r.ω^2 * (M * r.u)) <= 1e-6 * norm(K * r.u)
     # the Padé source pole is holomorphic in ε: Re(w δω̂) checks real and imaginary parts
-    _, gω̂, _ = source_pole(P, ε, ωm, b)
+    _, gω̂ = source_pole(P, ε, ωm, b)
     for w in (1.0, 1.0im)
         @test check_gradient(e -> real(w * source_pole(P, e, ωm, b)[1]), w .* gω̂, ε; rng, h = 1e-7, rtol = 1e-5)
     end

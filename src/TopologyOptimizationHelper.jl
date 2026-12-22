@@ -13,7 +13,6 @@ module TopologyOptimizationHelper
 
 using LinearAlgebra
 using SparseArrays
-using KrylovKit: eigsolve, linsolve, Arnoldi, GMRES
 using ForwardDiff: ForwardDiff
 using StaticArrays: SVector
 
@@ -80,16 +79,7 @@ export DesignRegion,
     gradient_matrices,
     threshold
 # solves & sensitivities
-export ldos,
-    vacuum_ldos,
-    averaged_ldos,
-    complex_frequency,
-    ldos_gradient,
-    Resonance,
-    resonance,
-    quality_factor,
-    ShiftedSolver,
-    solve
+export ldos, vacuum_ldos, averaged_ldos, complex_frequency, ldos_gradient, Resonance, resonance, quality_factor
 # optimization
 export CavityProblem, condense, CavityResult, PrecisionLimitError, ldos_bound
 # references

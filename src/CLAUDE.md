@@ -9,17 +9,17 @@
 - `ScalarHelmholtz.system_matrix` writes into a copy of `K.nzval` at cached diagonal
   positions, which keeps the sparsity pattern fixed. Keep it that way: every factorization
   after the first reuses the symbolic analysis (`lu!`, Pardiso's numeric phase).
-- **One factorization per evaluation**: `PoleObjective` builds one `ShiftedSolver` and every
-  solve (the three pole solves, the LDOS at ω + iW, adjoints) goes through it. Don't add a
-  second `lu`. The retraction's last factorization and pole are reused by the evaluation at
-  the same point (`o.last`). The one exception is a condensed problem (`condense`), which is
-  small enough to factorize again at ω + iW. KrylovKit's `tol` is *absolute*: scale it by the right-hand side.
+- **Every objective runs on the condensed problem** (`condense`, done once by `PoleObjective` and
+  the optimizers). An evaluation factorizes the small system twice: at ω for the pole and at
+  ω + iW for the LDOS. Both share one factorization object (same pattern: symbolic analysis is
+  reused), so nothing may solve with it after the next factorization. `o.last` keeps the last
+  pole, not the factorization. There is no iterative solver: don't add one without measuring.
 - `Condensed` is not linear in ω²: anything that solves on it must take its mass from
   `_mass_times`/`_bilinear_mass` at the frequency of the solve and add `_curvature_times` to the
   third pole solve. It is only valid on the segment from ω to ω + iΓt, so `resonance` and the
   bounds use `c.physics`, never `c.condensed`.
 - Factorizations go through `_FACTORIZE[]` (`set_linear_solver!`); the Pardiso extension
-  (ext/) swaps it in. Keep `ShiftedSolver` backend-agnostic: it only needs `F \ r`.
+  (ext/) swaps it in. Callers only use `F \ r`, with one or several right-hand sides.
 - `PoleObjective` is a pure function of `p` (invariant 4): its only state is the reused
   factorization, the retraction cache and the history, none of which changes the result.
 - When adding exports, update the export block and add a docstring. Aqua checks for
@@ -29,8 +29,8 @@
 - A non-finite or non-positive LDOS raises `PrecisionLimitError`. Don't clamp or hide it.
 - `DesignRegion` maps `p` (one variable per symmetry orbit) through `S` and then `W`. Code that
   needs per-node values must go through `S` (`length(design) ≠ count(mask)` with symmetry).
-- `averaged_ldos` and the pole objective evaluate at a *complex* frequency. `ShiftedSolver.σ`
-  and the `resonance` shift are therefore complex-typed.
+- `averaged_ldos` and the pole objective evaluate at a *complex* frequency: keep frequencies
+  generic (`Number`), never `Real`.
 - `ldos_bound` (bounds.jl): any dual-feasible κ is a valid bound, so a non-converged dual
   is still correct, only loose. Never return a value from an infeasible κ (H not negative
   definite). The linear term is `conj(-im*ω̃^2) .* conj.(w)`: the sign was once wrong and the

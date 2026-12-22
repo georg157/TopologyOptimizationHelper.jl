@@ -1,4 +1,4 @@
-# MKL Pardiso as the sparse factorization behind ShiftedSolver: selected when Pardiso is
+# MKL Pardiso as the sparse factorization behind every solve: selected when Pardiso is
 # loaded on a multi-core machine; set_linear_solver!(:umfpack) / (:pardiso; threads) to change
 module TopologyOptimizationHelperPardisoExt
 
@@ -9,10 +9,7 @@ const TOH = TopologyOptimizationHelper
 mutable struct PardisoFactorization
     ps::MKLPardisoSolver
     L::SparseMatrixCSC{ComplexF64, Int}
-    perturbed::Bool     # MKL replaced small pivots (iparm 14 > 0): solves are approximate
 end
-
-TOH._inexact(F::PardisoFactorization) = F.perturbed
 
 function _factorize(A, old, threads)
     L = SparseMatrixCSC{ComplexF64, Int}(tril(A))
@@ -20,7 +17,6 @@ function _factorize(A, old, threads)
         old.L = L                                  # same pattern: numerical phase only
         set_phase!(old.ps, Pardiso.NUM_FACT)
         pardiso(old.ps, ComplexF64[], L, ComplexF64[])
-        old.perturbed = get_iparm(old.ps, 14) > 0
         return old
     end
     ps = MKLPardisoSolver()
@@ -28,14 +24,12 @@ function _factorize(A, old, threads)
     set_nprocs!(ps, threads)
     pardisoinit(ps)
     fix_iparm!(ps, :N)
-    # iparm 8 = 0: MKL refines (two steps) only after perturbing small pivots; the
-    # perturbation count (iparm 14) then marks the factorization inexact, and ShiftedSolver
-    # checks and refines even the solves at σ. Not seen on our systems (1D Q 4e7, 2D Q 7e4,
-    # 3D Maxwell to resolution 18: no perturbed pivots, backward errors ~3e-16).
+    # iparm 8 = 0: MKL refines (two steps) only after perturbing small pivots. Not seen on our
+    # systems (1D Q 4e7, 2D Q 7e4, 3D Maxwell to resolution 18: backward errors ~3e-16).
     set_iparm!(ps, 8, 0)
     set_phase!(ps, Pardiso.ANALYSIS_NUM_FACT)
     pardiso(ps, ComplexF64[], L, ComplexF64[])
-    F = PardisoFactorization(ps, L, get_iparm(ps, 14) > 0)
+    F = PardisoFactorization(ps, L)
     finalizer(F) do F
         set_phase!(F.ps, Pardiso.RELEASE_ALL)
         pardiso(F.ps)

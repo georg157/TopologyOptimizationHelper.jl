@@ -23,8 +23,8 @@ frozen at the git tag [`paper-v1`](https://github.com/georg157/TopologyOptimizat
 
 A design `p ∈ [0,1]ⁿ` is mapped (filter → projection → interpolation) to a permittivity
 `ε`. The physics supplies complex-symmetric operators with `A(ω) = K − ω²M(ε)`; the LDOS of
-a source `b` is `Im(bᵀA⁻¹b)`. One factorization of `A(ω)` per step gives three solves and from
-them a Padé estimate ω̂₀ of the resonance the source excites, with an exact gradient. The
+a source `b` is `Im(bᵀA⁻¹b)`. Everything the design cannot reach (air, absorber) is
+eliminated once. One factorization of what remains per step gives three solves and from them a Padé estimate ω̂₀ of the resonance the source excites, with an exact gradient. The
 objective is the log LDOS at `ω + i|ω̂₀ − ω|`: the LDOS averaged over a window as wide as the
 resonance's distance from the target, which pulls the resonance onto ω by itself — no
 eigensolve, mode tracking or frequency constraint. A bound-constrained L-BFGS climbs until ω
@@ -50,7 +50,7 @@ result.value, result.Q, result.resonance.ω     # LDOS enhancement, Q, ω₀
 2D works the same way with `Grid((Lx, Ly); ...)`; for binary designs give the design a
 filter radius and call `optimize_binary`. See [`examples/`](examples/README.md).
 `import Pardiso` (MKL) makes every factorization multithreaded (`ext/`). Loading the package
-sets BLAS to one thread, which is fastest for its Krylov work; `BLAS.set_num_threads` overrides it.
+sets BLAS to one thread, which is fastest for its many small operations; `BLAS.set_num_threads` overrides it.
 
 ## Measured
 

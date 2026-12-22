@@ -18,7 +18,9 @@ polynomial in λ. Points are added until the polynomial predicts the next sample
 (`_mass_times`), and `½Σ″` corrects the third pole solve (`_curvature_times`). All
 derivatives are those of the polynomial, so objective and gradient agree to rounding.
 
-Needs a diagonal mass. In 3D about a tenth of the unknowns remain. See [`condense`](@ref).
+In 3D about a tenth of the unknowns remain. If a sharp resonance of the exterior sits so close
+to ω that no short polynomial fits, every unknown is kept: slower, but still exact. See
+[`condense`](@ref).
 """
 struct Condensed{P <: AbstractResonanceProblem} <: AbstractResonanceProblem
     full::P
@@ -37,7 +39,6 @@ struct Condensed{P <: AbstractResonanceProblem} <: AbstractResonanceProblem
 end
 
 function Condensed(prob::AbstractResonanceProblem, design::DesignRegion, ω::Real, Γ::Real, b; tol = 1e-10)
-    mass_matrix_is_diagonal(prob) || throw(ArgumentError("condensation needs a diagonal mass matrix"))
     # the entries of A that move with the design: compare two generic designs
     ε(s) =
         (e = copy(design.ε_background); e[design.indices] .+= [1 + mod(s * i, 1) for i in eachindex(design.indices)]; e)
@@ -49,7 +50,13 @@ function Condensed(prob::AbstractResonanceProblem, design::DesignRegion, ω::Rea
     end
     keep, out = findall(kept), findall(.!kept)
     rim = findall(>(0), diff(A[out, keep].colptr))
-    nodes, Σ = _interpolate(λ -> _exterior(prob, ε1, sqrt(λ), out, keep[rim]), ω, Γ, tol)
+    fit = _interpolate(λ -> _exterior(prob, ε1, sqrt(λ), out, keep[rim]), ω, Γ, tol)
+    if fit === nothing
+        @warn "a sharp resonance outside the design sits near ω: solving on the whole grid"
+        keep, rim = collect(1:size(A, 1)), Int[]
+        fit = [ComplexF64(ω^2)], zeros(ComplexF64, 0, 1)
+    end
+    nodes, Σ = fit
 
     pos = zeros(Int, size(A, 1))
     pos[keep] = eachindex(keep)
@@ -62,8 +69,8 @@ function Condensed(prob::AbstractResonanceProblem, design::DesignRegion, ω::Rea
     BI, BJ = repeat(rim; outer = nr), repeat(rim; inner = nr)
     pattern = sparse([I; BI], [J; BJ], ones(ComplexF64, length(I) + nr^2), length(keep), length(keep))
     slot(i, j) = (r = nzrange(pattern, j); first(r) - 1 + searchsortedfirst(view(rowvals(pattern), r), i))
-    lower = [slot(rim[i], rim[j]) for j in 1:nr for i in j:nr]
-    upper = [slot(rim[j], rim[i]) for j in 1:nr for i in j:nr]
+    lower = Int[slot(rim[i], rim[j]) for j in 1:nr for i in j:nr]
+    upper = Int[slot(rim[j], rim[i]) for j in 1:nr for i in j:nr]
     _, d1, d2 = _newton_basis(nodes, ω^2)
     Condensed(prob, Float64(ω), keep, pattern, from, slot.(I, J), rim, lower, upper, nodes, Σ, Σ * d1, Σ * d2)
 end
@@ -76,11 +83,12 @@ function _exterior(prob, ε, ω, out, rim; batch = 64)
     for js in Iterators.partition(eachindex(rim), batch)
         Σ[:, js] = transpose(B) * (F \ Matrix(B[:, js]))
     end
-    [(Σ[i, j] + Σ[j, i]) / 2 for j in eachindex(rim) for i in j:length(rim)]
+    ComplexF64[(Σ[i, j] + Σ[j, i]) / 2 for j in eachindex(rim) for i in j:length(rim)]
 end
 
 # Newton interpolation of f(λ), λ = (ω + iΓt)², on t ∈ [0, 1] at Leja points (each new point
-# is the one farthest, in the product sense, from the earlier ones; the first is t = 0)
+# is the one farthest, in the product sense, from the earlier ones; the first is t = 0).
+# `nothing` if 30 points are not enough.
 function _interpolate(f, ω, Γ, tol)
     λ(t) = ComplexF64(ω + im * Γ * t)^2
     grid = range(0, 1, 513)
@@ -96,7 +104,7 @@ function _interpolate(f, ω, Γ, tol)
         Σ = hcat(Σ, miss ./ n[end])
         norm(miss) <= tol * scale && return nodes, Σ
     end
-    error("a sharp resonance outside the design sits near ω: use the problem without `condense`")
+    nothing
 end
 
 # Values, first derivatives and halved second derivatives at λ of the Newton polynomials
@@ -151,7 +159,7 @@ end
 # −R′(λ) x, and ½Σ″(ω²) x
 function _mass_times(p::Condensed, ε, x, ω = p.ω)
     s = ω == p.ω ? p.Σ1 : p.Σ * _newton_basis(p.nodes, ω^2)[2]
-    _add_rim!(ComplexF64.(view(mass_diagonal(p.full, ε), p.keep) .* x), p, s, x)
+    _add_rim!(_mass_times(p.full, ε, _lift(p, x))[p.keep], p, s, x)
 end
 _curvature_times(p::Condensed, x) = _add_rim!(zeros(ComplexF64, length(x)), p, p.Σ2, x)
 _bilinear_mass(p::Condensed, ε, a, c, ω = p.ω) = sum(a .* _mass_times(p, ε, c, ω))

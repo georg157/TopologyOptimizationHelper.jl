@@ -53,13 +53,17 @@ end
     c2 = CavityProblem(g2, d2, point_source(g2, center(g2)), ω)
     p2 = 0.4 .+ 0.2rand(MersenneTwister(4), length(d2))
     cb = TOH._binary(c2)
-    L0 = ldos(cb.physics, permittivity(cb.design, p2), ω, cb.source) / cb.ldos_scale
     r = optimize_binary(c2, p2; maxeval = 200)
     # the result is the exact-step (subpixel) design, not the tanh-projected one
     @test vec(r.ε) ≈ permittivity(TOH._binary(c2).design, r.p)
     @test !(vec(r.ε) ≈ permittivity(d2, r.p))
     @test abs(real(r.resonance.ω) - ω) <= -imag(r.resonance.ω)
-    # where it ends is chaotic (it differed between Julia 1.10 and 1.13); over 20 seeds every
-    # run improved on its binary start by at least 18× (median 160×)
-    @test r.value > 5L0
+    # where one run ends is chaotic (over 40 seeds the gain on the binary start spans 0.6× to
+    # above 1000×, median 160–175×), so the median over several seeds is tested
+    gains = map(1:9) do seed
+        p = 0.4 .+ 0.2rand(MersenneTwister(seed), length(d2))
+        L = ldos(cb.physics, permittivity(cb.design, p), ω, cb.source) / cb.ldos_scale
+        optimize_binary(c2, p; maxeval = 200).value / L
+    end
+    @test sort(gains)[5] > 20
 end
