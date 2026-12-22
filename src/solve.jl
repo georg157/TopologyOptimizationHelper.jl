@@ -78,7 +78,7 @@ function ldos_gradient(prob::AbstractResonanceProblem, ε, ω, b; F = nothing, s
     λ = isreal(b) ? v : linsolve_(conj(b))
     z = dot(b, v)
     dz_dε = _bilinear_vjp(prob, ε, ((-1, ω^2, λ, v),))
-    dz_dω = 2ω * _bilinear_mass(prob, ε, λ, v)
+    dz_dω = 2ω * _bilinear_mass(prob, ε, λ, v, ω)
     imag(z), -im .* dz_dε, imag(dz_dω), v
 end
 
@@ -105,9 +105,10 @@ function source_pole(prob::AbstractResonanceProblem, ε, ω, b; F = nothing, sol
     linsolve_(r) = solver === nothing ? F \ r : solve(solver, ω, r)
     x = linsolve_(b)
     y = linsolve_(_mass_times(prob, ε, x))
-    w = linsolve_(_mass_times(prob, ε, y))
+    h = _curvature_times(prob, x)      # 0 when A is linear in ω²
+    w = linsolve_(_mass_times(prob, ε, y) .+ h)
     N = _bilinear_mass(prob, ε, x, x)
-    D = _bilinear_mass(prob, ε, x, y)
+    D = _bilinear_mass(prob, ε, x, y) + sum(x .* h)
     ω̂ = sqrt(ω^2 + N / D)
     # aᵀ δA c = δ(aᵀKc) − ω² δ(aᵀMc) and δx = −A⁻¹ δA x:
     #   δN = xᵀδM x − 2 yᵀδA x,   δD = 2 xᵀδM y − 2 wᵀδA x − yᵀδA y
@@ -117,8 +118,9 @@ function source_pole(prob::AbstractResonanceProblem, ε, ω, b; F = nothing, sol
     ω̂, _bilinear_vjp(prob, ε, terms), x, (y, w)
 end
 
-# aᵀ M(ε) c
-_bilinear_mass(prob, ε, a, c) =
+# aᵀ M(ε) c. A problem that is not linear in ω² (`Condensed`) uses −∂A/∂(ω²) at ω for M, and
+# `_curvature_times` returns −½ ∂²A/∂(ω²)² x.
+_bilinear_mass(prob, ε, a, c, ω = nothing) =
     mass_matrix_is_diagonal(prob) ? sum(a .* mass_diagonal(prob, ε) .* c) : transpose(a) * (mass(prob, ε) * c)
 
 # --------------------------------------------------------------------------------------
@@ -218,6 +220,8 @@ function _rayleigh(prob, ε, u)
     K = stiffness(prob, ε)
     transpose(u) * (K * u) / _bilinear_mass(prob, ε, u, u)
 end
+
+_curvature_times(prob, x) = false
 
 # M(ε) u
 _mass_times(prob, ε, u) = mass_matrix_is_diagonal(prob) ? mass_diagonal(prob, ε) .* u : mass(prob, ε) * u

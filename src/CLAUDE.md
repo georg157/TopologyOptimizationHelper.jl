@@ -3,7 +3,7 @@
 ↑ [root CLAUDE.md](../CLAUDE.md) · human docs: [README.md](README.md)
 
 - File dependencies must stay acyclic (checked by `test/architecture.jl`). Include order
-  (grid → physics → design → solve → evaluator → algorithms → pipeline → bounds → references)
+  (grid → physics → design → solve → condense → evaluator → algorithms → pipeline → bounds → references)
   matters only for types:
   a type must be defined before a signature or field uses it.
 - `ScalarHelmholtz.system_matrix` writes into a copy of `K.nzval` at cached diagonal
@@ -12,7 +12,12 @@
 - **One factorization per evaluation**: `PoleObjective` builds one `ShiftedSolver` and every
   solve (the three pole solves, the LDOS at ω + iW, adjoints) goes through it. Don't add a
   second `lu`. The retraction's last factorization and pole are reused by the evaluation at
-  the same point (`o.last`). KrylovKit's `tol` is *absolute*: scale it by the right-hand side.
+  the same point (`o.last`). The one exception is a condensed problem (`condense`), which is
+  small enough to factorize again at ω + iW. KrylovKit's `tol` is *absolute*: scale it by the right-hand side.
+- `Condensed` is not linear in ω²: anything that solves on it must take its mass from
+  `_mass_times`/`_bilinear_mass` at the frequency of the solve and add `_curvature_times` to the
+  third pole solve. It is only valid on the segment from ω to ω + iΓt, so `resonance` and the
+  bounds use `c.physics`, never `c.condensed`.
 - Factorizations go through `_FACTORIZE[]` (`set_linear_solver!`); the Pardiso extension
   (ext/) swaps it in. Keep `ShiftedSolver` backend-agnostic: it only needs `F \ r`.
 - `PoleObjective` is a pure function of `p` (invariant 4): its only state is the reused

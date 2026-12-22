@@ -23,6 +23,7 @@ include("elasticity.jl")
 include("maxwell.jl")
 include("design.jl")
 include("solve.jl")
+include("condense.jl")
 include("evaluator.jl")
 include("algorithms.jl")
 include("pipeline.jl")
@@ -90,7 +91,7 @@ export ldos,
     ShiftedSolver,
     solve
 # optimization
-export CavityProblem, CavityResult, PrecisionLimitError, ldos_bound
+export CavityProblem, condense, CavityResult, PrecisionLimitError, ldos_bound
 # references
 export fabry_perot_permittivity
 export source_pole, PoleObjective, retract, lbfgs_box, optimize_grey, optimize_binary

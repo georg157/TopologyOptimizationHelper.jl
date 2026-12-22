@@ -41,7 +41,8 @@ replaces it with the pole-matched objective (`optimize_grey`, `optimize_binary`)
    name first defined in g (adding methods to g's function counts). Any direction is fine; a
    cycle is not. Types used in signatures or fields must still be included before their use.
 2. **File roles:** grid (geometry, no physics) · physics (operators K, M, sources) · design
-   (p → ε maps) · solve (LDOS, source pole, resonances, adjoints, linear solvers) · evaluator
+   (p → ε maps) · solve (LDOS, source pole, resonances, adjoints, linear solvers) · condense
+   (eliminate the fixed exterior once) · evaluator
    (`CavityProblem`, objectives, retraction) · algorithms (`lbfgs_box`) · pipeline
    (`optimize_grey`, `optimize_binary`, stages) · bounds (dual bounds) · references (analytic
    reference structures).

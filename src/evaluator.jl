@@ -14,13 +14,34 @@ acoustic, elastic, Maxwell) is reduced automatically (`symmetry_reduction=true`)
 design region's symmetries leave the background invariant and the source has a parity (±1)
 under each of them; vector fields transform as polar vectors.
 """
-struct CavityProblem{P <: AbstractResonanceProblem, D <: DesignRegion}
+struct CavityProblem{P <: AbstractResonanceProblem, D <: DesignRegion, C <: Union{Nothing, Condensed}}
     physics::P
     design::D
     source::Vector{ComplexF64}
     ω::Float64
     ldos_scale::Float64
+    condensed::C          # the same problem on the design's unknowns only, see `condense`
 end
+CavityProblem(physics::AbstractResonanceProblem, design::DesignRegion, source, ω, ldos_scale) =
+    CavityProblem(physics, design, source, ω, ldos_scale, nothing)
+
+"""
+    condense(problem::CavityProblem; tol=1e-10) -> CavityProblem
+
+The same problem with everything outside the design eliminated once ([`Condensed`](@ref)), so
+that every step of the optimizers factorizes only the unknowns the design touches. Results
+agree to about 1e-7 or better. The set-up costs about ten factorizations of the full problem
+and as many solves per unknown on the rim of the design region.
+"""
+function condense(c::CavityProblem; tol::Real = 1e-10)
+    q = Condensed(c.physics, c.design, c.ω, _transit_width(c.design), c.source; tol)
+    CavityProblem(c.physics, c.design, c.source, c.ω, c.ldos_scale, q)
+end
+
+# The problem and source the pole solves run on
+_working(c::CavityProblem) = _working(c, c.condensed)
+_working(c, ::Nothing) = c.physics, c.source
+_working(c, q::Condensed) = q, c.source[q.keep]
 function CavityProblem(
     physics::AbstractResonanceProblem,
     design::DesignRegion,
@@ -172,6 +193,7 @@ mutable struct PoleObjective{C <: CavityProblem}
     factorizations::Int
     history::NamedTuple{(:value, :ω₀), Tuple{Vector{Float64}, Vector{ComplexF64}}}
     last::Any             # (p, solver, pole) of the last factorization; reused at the same p only
+    window::Any           # factorization at the window frequency (condensed problems only)
     Γt::Float64           # widest window: the transit linewidth of the design region (`_transit_width`)
 end
 PoleObjective(c::CavityProblem; pinned = false) = PoleObjective(
@@ -183,12 +205,22 @@ PoleObjective(c::CavityProblem; pinned = false) = PoleObjective(
     0,
     (value = Float64[], ω₀ = ComplexF64[]),
     nothing,
+    nothing,
     _transit_width(c.design),
 )
 
+# A solver for A(ωc) and its starting guess. The full problem refines from the factorization
+# at ω; the condensed one is small enough to factorize again.
+_window_solver(o, prob, S, ε, ωc, b, pole) = S, _krylov_guess(prob, ε, o.problem.ω, ωc, b, pole...)
+function _window_solver(o, prob::Condensed, S, ε, ωc, b, pole)
+    S = ShiftedSolver(prob, ε, ωc; F = o.window)
+    o.window = S.F
+    S, nothing
+end
+
 function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
     c = o.problem
-    prob, design, b, ω = c.physics, c.design, c.source, c.ω
+    (prob, b), design, ω = _working(c), c.design, c.ω
     ε = permittivity(design, p)
     last, o.last = o.last, nothing
     reuse = last !== nothing && last[1] == p
@@ -205,9 +237,10 @@ function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
     ωc = ω + im * W
     u = x ./ norm(x)
     S.mode = (ω̂^2, u, _bilinear_mass(prob, ε, u, u))   # deflates the pole from the GMRES solve at ωc
-    L, gε, _, v = ldos_gradient(prob, ε, ωc, b; solver = S, x0 = _krylov_guess(prob, ε, ω, ωc, b, x, y, w))
-    λ = isreal(b) ? v : solve(S, ωc, conj(b))
-    dz = 2ωc * _bilinear_mass(prob, ε, λ, v)          # ∂z/∂ω at ωc;  ∂L/∂W = Re(∂z/∂ω)
+    Sc, x0 = _window_solver(o, prob, S, ε, ωc, b, (x, y, w))
+    L, gε, _, v = ldos_gradient(prob, ε, ωc, b; solver = Sc, x0)
+    λ = isreal(b) ? v : solve(Sc, ωc, conj(b))
+    dz = 2ωc * _bilinear_mass(prob, ε, λ, v, ωc)      # ∂z/∂ω at ωc;  ∂L/∂W = Re(∂z/∂ω)
     abs(e) < o.Γt && (gε = gε .+ real(dz) .* ((conj(e) / W) .* gω̂))   # δW = Re(conj(e)/W ⋅ δω̂₀)
     δ, Γ = real(e), -imag(ω̂)
     o.stiff = (design_vjp(design, p, gω̂), Γ^2 / (δ^2 + Γ^2)^2)
@@ -303,7 +336,7 @@ equal LUs in 2D and 3D. Far looser fails: with no retraction the follower drifts
 """
 function retract(o::PoleObjective, p::AbstractVector; tol = 0.1)
     c = o.problem
-    prob, design, b, ω = c.physics, c.design, c.source, c.ω
+    (prob, b), design, ω = _working(c), c.design, c.ω
     q = collect(Float64, p)
     δprev = Inf
     for _ in 1:20

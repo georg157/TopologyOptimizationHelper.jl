@@ -71,7 +71,14 @@ end
 function _binary(c::CavityProblem)
     P = c.design.projection
     η = P isa NoProjection ? 0.5 : P.η
-    CavityProblem(c.physics, with_projection(c.design, SubpixelProjection(Inf; η)), c.source, c.ω, c.ldos_scale)
+    CavityProblem(
+        c.physics,
+        with_projection(c.design, SubpixelProjection(Inf; η)),
+        c.source,
+        c.ω,
+        c.ldos_scale,
+        c.condensed,
+    )
 end
 
 """
