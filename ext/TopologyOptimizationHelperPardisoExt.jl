@@ -43,8 +43,9 @@ function _factorize(A, old, threads)
     F
 end
 
-function Base.:\(F::PardisoFactorization, b::AbstractVector)
-    x = zeros(ComplexF64, length(b))
+# one or many right-hand sides (many at once are several times cheaper each)
+function Base.:\(F::PardisoFactorization, b::AbstractVecOrMat)
+    x = zeros(ComplexF64, size(b))
     set_phase!(F.ps, Pardiso.SOLVE_ITERATIVE_REFINE)
     pardiso(F.ps, x, F.L, ComplexF64.(b))
     x
