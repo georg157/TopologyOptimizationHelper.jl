@@ -112,18 +112,30 @@ function source_pole(prob::AbstractResonanceProblem, ε, ω, b; F = _factor(syst
     ω̂, _bilinear_vjp(prob, ε, terms), hcat(x, y, w)
 end
 
-# A⁻¹b by Galerkin projection on the span of the columns of `V` (A = Aᵀ, so bᵀA⁻¹b is in error
-# only at second order). While the residual r exceeds `tol`, F⁻¹r joins the span, where `F`
-# factorizes a matrix close to A; `nothing` if `most` directions are not enough.
-function _solve_in_span(A, b, V, F; tol = 1e-6, most = 8)
+# v = A⁻¹b from the span of the columns of `V` and a factorization `F` of a nearby matrix, or
+# `nothing` if factorizing A is cheaper. The choice is about cost only: v is accepted when both
+# ways give the same objective in double precision.
+#
+# Galerkin projection gives v with residual r = b − Av ⟂ span (without conjugation), so, as A = Aᵀ,
+#     bᵀA⁻¹b − bᵀv = rᵀA⁻¹r :   the LDOS error is second order in the field error e = A⁻¹r.
+# d = F⁻¹r measures e. (On the resonance, which dominates, it overestimates it: ω + iW is farther
+# from the pole than ω is.) With ‖d‖ ≤ √eps ‖v‖ the gradient is exact to √eps and the LDOS to
+# round-off. Otherwise d joins the span. The errors fall geometrically; when at the measured rate
+# `most` directions would not do, the work is better spent on factorizing A.
+function _solve_in_span(A, b, V, F; tol = sqrt(eps()), most = 8)
     Q = Matrix(qr(V ./ sqrt.(sum(abs2, V; dims = 1))).Q)
     AQ = transpose(A) * Q              # = A Q, and faster for a sparse A
+    last = Inf
     while true
-        c = (transpose(Q) * AQ) \ (transpose(Q) * b)
-        r = b - AQ * c
-        norm(r) <= tol * norm(b) && return Q * c
-        size(Q, 2) < most || return nothing
-        q = normalize(F \ r)
+        v = Q * ((transpose(Q) * AQ) \ (transpose(Q) * b))
+        d = F \ (b - transpose(A) * v)
+        e = norm(d) / norm(v)
+        e <= tol && return v
+        k = most - size(Q, 2)
+        # NaN (nothing resolvable) must give up too
+        (k > 0 && e < last && (last == Inf || e * (e / last)^k <= tol)) || return nothing
+        last = e
+        q = normalize(d)
         for _ in 1:2                   # Gram–Schmidt, twice: orthogonal to round-off
             q = normalize(q - Q * (Q' * q))
         end
@@ -226,7 +238,8 @@ _mass_times(prob, ε, u) = mass_matrix_is_diagonal(prob) ? mass_diagonal(prob, �
 
 # The sparse factorization behind every solve: (A, previous factorization or nothing) -> F
 # with F \\ r. The previous one is reused for its symbolic analysis (A's pattern is fixed).
-_umfpack(A, F) = F isa SparseArrays.UMFPACK.UmfpackLU ? lu!(F, A) : lu(A)
+# `dense_block` tells that A holds one (the rim of a condensed problem), for the ordering.
+_umfpack(A, F; dense_block = false) = F isa SparseArrays.UMFPACK.UmfpackLU ? lu!(F, A) : lu(A)
 const _FACTORIZE = Ref{Any}(_umfpack)
 # a fresh factorization with the selected backend (see set_linear_solver!)
 _factor(A) = _FACTORIZE[](A, nothing)

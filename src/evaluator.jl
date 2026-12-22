@@ -215,7 +215,7 @@ function _pole!(o::PoleObjective, p, ε)
     if o.last === nothing || o.last[1] != p
         o.last = nothing
         q = c.condensed
-        o.factorization = _FACTORIZE[](system_matrix(q, ε, c.ω), o.factorization)
+        o.factorization = _factor(q, system_matrix(q, ε, c.ω), o.factorization)
         o.factorizations += 1
         o.last = (collect(Float64, p), source_pole(q, ε, c.ω, c.source[q.keep]; F = o.factorization))
     end
@@ -233,7 +233,7 @@ function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
     A, b = system_matrix(prob, ε, ωc), c.source[prob.keep]
     v = isreal(b) ? _solve_in_span(A, b, V, o.factorization) : nothing
     if v === nothing
-        o.factorization = _FACTORIZE[](A, o.factorization)
+        o.factorization = _factor(prob, A, o.factorization)
         v = o.factorization \ b
     end
     L, gε, _, dW = ldos_gradient(prob, ε, ωc, b; F = o.factorization, v)

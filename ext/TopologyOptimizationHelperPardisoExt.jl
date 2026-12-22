@@ -11,7 +11,7 @@ mutable struct PardisoFactorization
     L::SparseMatrixCSC{ComplexF64, Int}
 end
 
-function _factorize(A, old, threads)
+function _factorize(A, old, threads, dense_block)
     L = SparseMatrixCSC{ComplexF64, Int}(tril(A))
     if old isa PardisoFactorization && old.L.colptr == L.colptr && old.L.rowval == L.rowval
         old.L = L                                  # same pattern: numerical phase only
@@ -20,6 +20,9 @@ function _factorize(A, old, threads)
         return old
     end
     ps = _solver(threads)
+    # Nested dissection (the default) splits a dense block among its separators. Minimum degree
+    # keeps it whole: 1.2-2× faster on every condensed problem, 2× slower on full grids.
+    dense_block && set_iparm!(ps, 2, 0)
     set_phase!(ps, Pardiso.ANALYSIS_NUM_FACT)
     pardiso(ps, ComplexF64[], L, ComplexF64[])
     F = PardisoFactorization(ps, L)
@@ -44,7 +47,7 @@ _release(ps) = (set_phase!(ps, Pardiso.RELEASE_ALL); pardiso(ps))
 struct Backend
     threads::Int
 end
-(P::Backend)(A, F) = _factorize(A, F, P.threads)
+(P::Backend)(A, F; dense_block = false) = _factorize(A, F, P.threads, dense_block)
 
 # Pardiso can stop its factorization at the last unknowns and return their Schur complement,
 # −A_IE A_EE⁻¹ A_EI once A_II is set to zero: about twice as fast as solving for every column

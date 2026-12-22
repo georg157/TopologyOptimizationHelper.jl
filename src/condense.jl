@@ -149,6 +149,8 @@ function system_matrix(p::Condensed, ε, ω)
     R
 end
 
+_factor(p::Condensed, A, F) = _FACTORIZE[](A, F; dense_block = !isempty(p.rim))
+
 # y += S x on the rim, S symmetric and given by its lower triangle
 function _add_rim!(y, p::Condensed, s, x)
     q = 0

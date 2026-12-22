@@ -60,9 +60,12 @@ every other unknown (air, PML) once: with λ = ω², `A(λ)x = b` becomes
 `(A_II(λ) − Σ(λ))x = b` on the unknowns the design touches, where
 `Σ(λ) = A_IE A_EE(λ)⁻¹ A_EI` never changes. Every objective
 runs on this system with one factorization per evaluation, at ω: it gives the three fields
-behind the pole, and the field at ω + iW for the LDOS is a combination of them, plus F⁻¹r for the
-remaining residual r (one or two of those bring it to 10⁻⁶). Only a wide window, early in a run,
-needs a second factorization: 0–8 % of evaluations in 1D, 2D and 3D. The optimizers do the set-up themselves; call
+behind the pole, and the field v at ω + iW for the LDOS is sought in their span. The correction
+d = F⁻¹(b − A(ω + iW)v) measures what is missing; it joins the span until ‖d‖ ≤ √eps ‖v‖ (one or
+two solves). The LDOS error is second order in the field error, because A = Aᵀ and the projection
+is Galerkin, so it is then at round-off: whether an evaluation takes one factorization or two
+changes its cost, not its result. Two are taken when the measured convergence rate says that the
+corrections would not get there in 8 directions (a wide window: 5–20 % of evaluations). The optimizers do the set-up themselves; call
 `condense(problem)` to share it between runs. The reported LDOS, resonance and Q come from the
 full problem. An exterior with a sharp resonance of its own near ω is not eliminated (a
 warning says so). Measured time per evaluation (3D: cube, three mirrors, Pardiso on 4 threads; 2D:
@@ -103,14 +106,23 @@ useful step, so straight steps fall off it while steps along it stay long. The l
 along the ridge is a narrow valley (2–4 stiff concave directions, the rest flat; measured
 2D, res 30), which sets the step lengths L-BFGS can take.
 
-**Binary designs** ([`optimize_binary`](pipeline.jl)). Gray (tanh) and exactly binary
-(β = ∞, subpixel-smoothed) stages alternate; each leaves once its second half progressed three
-times more slowly than its first, but none before the run has found a resonance (a pole that
-outlives one light transit of the design region). While binary stages improve, the next gray
-stage starts from the best binary design; then the rest of the budget goes to a binary stage. See benchmark/README.md for the
-comparison with the previous default (branch `george-paper`).
+**Binary designs** ([`optimize_binary`](pipeline.jl)). Each pass runs gray (tanh) → ramp → exactly
+binary (β = ∞, subpixel-smoothed). In the ramp β doubles until the resonance survives the step to
+β = ∞: pulled back onto the ridge, the binary design keeps at least half the LDOS, what a detuning
+of one linewidth costs. A stage leaves once its second half progressed three times more slowly
+than its first, but none before the run has found a resonance (a pole that outlives one light
+transit of the design region), and a binary stage gets at least as many pole solves as everything
+before it. While passes improve, the next one starts from the best binary design; then the rest
+of the budget goes to a binary stage. Against jumping from gray to β = ∞ in every pass (2D, res
+16, LDOS geometric mean): centred 1.08× at 300 pole solves (70 seeds) and 1.09× at 1000 (36),
+off-centre 1.25× at 300 (25); from a softer start (β = 4, ε = 12, res 10) 2.0× at 200 and 2.8× at
+600 (60 seeds). In 3D (Maxwell, res 14, 1000 solves, 3 seeds) 6.0 / 7.3 / 6.2 × 10³
+against 5.4 / 6.2 / 6.1 × 10³.
 
-**Measured negative** (don't redo without a new idea): Newton–Krylov ridge steps (+20 % per
+**Measured negative** (don't redo without a new idea): ramping β only as far as ω stays inside the linewidth
+without a retraction (β crawls: 0.3–0.6×), or by the largest step that keeps half the LDOS (still
+crawls: 0.6–0.9×); a single gray → ramp → binary pass (best at 300 solves, but it locks in: 3D
+seed 2 stuck at 1.6 × 10³); Newton–Krylov ridge steps (+20 % per
 factorization, slower at equal time); L-BFGS memory 30–300; BB1 or geometric-mean initial
 scaling; a line-search drift predictor; LU reuse with GMRES in the retraction (2× slower in
 2D); chord Newton in the retraction (more factorizations per retraction, lower LDOS);

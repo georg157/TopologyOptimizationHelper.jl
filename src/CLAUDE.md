@@ -12,12 +12,15 @@
 - **Every objective runs on the condensed problem** (`condense`, done once by `PoleObjective` and
   the optimizers). An evaluation factorizes the small system at ω for the pole; `_solve_in_span`
   then finds the field at ω + iW from the pole's fields, and a second factorization runs only
-  when it returns `nothing` (wide window). Its `tol` bounds the residual, not the error: a sharp
-  mode nearby amplifies it, so don't loosen it. Both factorizations share one object (same
+  when it returns `nothing` (wide window). `tol = √eps` is what makes the two ways agree to
+  round-off in the LDOS (its error is second order): test the correction F⁻¹r, never the residual,
+  which a sharp mode nearby amplifies. Both factorizations share one object (same
   pattern: symbolic analysis is reused). `o.last` keeps the last pole, not the factorization.
 - `Condensed.inner` holds only the kept unknowns (`Restricted`) when K is fixed and M linear in ε
   (`_mass_map`); a new physics of that kind should define `_mass_map` to get it.
-- `optimize_binary` compares stages by the objective. The exact resonance on the whole grid costs
+- A factorization of a condensed matrix passes `dense_block = true` (`_factor(::Condensed, ...)`):
+  Pardiso then orders by minimum degree, 1.2–2× faster there and 2× slower on full grids.
+- `optimize_binary` compares passes by the objective. The exact resonance on the whole grid costs
   two full factorizations, so `_report` runs once, at the end.
 - `Condensed` is not linear in ω²: anything that solves on it must take its mass from
   `_mass_times`/`_bilinear_mass` at the frequency of the solve and add `_curvature_times` to the
