@@ -33,6 +33,16 @@ this before touching a factorization, a gradient formula or `Condensed`.
 - Factorizations go through `_FACTORIZE[]` (`set_linear_solver!`); the Pardiso extension
   (ext/) swaps it in. Callers only use `F \ r`, with one or several right-hand sides, and
   `_eliminated` for the exterior's Schur complement.
+- **Extensions** (`ext/`, listed in `Project.toml` under `[extensions]`; Julia loads them only from there) plug into the
+  hook `_factorizer(::Val{backend}, threads)` in `linear_solver.jl`. The core never imports them and works fully without
+  them. A backend is a callable `(A, F_old; dense_block) -> F`; the Pardiso one also has its own `_eliminated` (a partial
+  factorization returns the Schur complement), which halves the set-up of `condense` or better.
+- Pardiso factors only the lower triangle: it relies on A = Aᵀ (invariant 3). Its internal
+  iterative refinement runs only when it had to perturb a pivot.
+- `set_linear_solver!(:pardiso)` sets BLAS to one thread: with MKL's threads on top of
+  OpenBLAS's, the same runs were 3× slower.
+- The extension's `__init__` selects Pardiso on load when `Sys.CPU_THREADS > 1`: loading the package is the
+  opt-in. Tests that compare against UMFPACK must select it explicitly.
 - `averaged_ldos` and the pole objective evaluate at a *complex* frequency: keep frequencies
   generic (`Number`), never `Real`.
 - `SymmetryReduced` (symmetry_reduced.jl): `ε` keeps its full-grid length (`parameter_length`), while
@@ -47,10 +57,10 @@ this before touching a factorization, a gradient formula or `Condensed`.
 ## Tests that guard this
 `test/test_gradients.jl` (LDOS, pole, `_solve_in_span`, condensed against full),
 `test/test_symmetry_reduction.jl` (reduced against full grid), `test/test_resonance.jl` (against a dense
-eigensolver), `test/test_solvers.jl` (UMFPACK and Pardiso).
+eigensolver), `test/test_solvers.jl` (UMFPACK and Pardiso, which is a test dependency).
 
 ## Common changes
-- **New linear solver:** a package extension that defines `_factorizer(::Val{:name}, threads)`; see
-  `ext/CLAUDE.md`. Do not call a solver directly.
+- **New linear solver:** a package extension in `ext/` that defines `_factorizer(::Val{:name}, threads)`; see
+  "Extensions" above. Do not call a solver directly.
 - **New quantity with a gradient:** build it from `_bilinear_vjp` terms so that every wave type and the
   condensed problem get it for free, then add a finite-difference test.

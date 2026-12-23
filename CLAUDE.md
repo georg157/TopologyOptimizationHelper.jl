@@ -2,7 +2,7 @@
 
 Guidance for coding agents. Human-facing overview: [README.md](README.md).
 Child guides: [src/](src/CLAUDE.md) · [test/](test/CLAUDE.md) · [examples/](examples/CLAUDE.md) ·
-[docs/](docs/CLAUDE.md) · [benchmark/](benchmark/CLAUDE.md) · [ext/](ext/CLAUDE.md) · [proofs/](proofs/CLAUDE.md)
+[docs/](docs/CLAUDE.md) · [benchmark/](benchmark/CLAUDE.md) · [proofs/](proofs/CLAUDE.md)
 
 Read this file, then the guide of the folder you will change. Each guide gives the context, the rules with
 their reasons, and the tests that guard that code.
@@ -47,6 +47,7 @@ replaces it with the pole-matched objective (`optimize_gray`, `optimize_binary`)
 3. **Docs:** every folder of code has a README.md (humans who know Maxwell's equations: what problem it solves, how, an
    example that runs, limitations) and a CLAUDE.md (agents: context, rules with reasons, tests, common changes). Each
    CLAUDE.md links ↑ to its parent's only, and the parent links ↓ to it. All relative links resolve.
+   `ext/` has neither: Julia requires the folder, and `src/solve/` documents its one file.
    `.github/` has neither: GitHub would show a README there on the front page instead of the root one.
 4. Core code never depends on `examples/` or `benchmark/`, and never on plotting.
 

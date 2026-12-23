@@ -107,7 +107,8 @@ commands to reproduce them are in [`benchmark/`](benchmark/README.md).
 └── ext/             optional multithreaded solver (MKL Pardiso)
 ```
 
-Every code folder has a `README.md` that documents it and a `CLAUDE.md` with rules for coding agents.
+Every code folder has a `README.md` that documents it and a `CLAUDE.md` with rules for coding agents. The exception is
+`ext/`, a single file documented in [`src/solve/`](src/solve/README.md#pardiso).
 
 ## Contributing
 

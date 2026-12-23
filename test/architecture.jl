@@ -17,7 +17,8 @@ const ROOT = normpath(joinpath(@__DIR__, ".."))
 const SRC = joinpath(ROOT, "src")
 const MAIN = joinpath(SRC, "TopologyOptimizationHelper.jl")
 
-# Directories that must carry both a README.md and a CLAUDE.md, and their parent guide.
+# Directories that must carry both a README.md and a CLAUDE.md, and their parent guide. `ext/`
+# is not one: it holds a single file, documented in src/solve/.
 const DOC_DIRS = Dict(
     "src" => "",
     "test" => "",
@@ -25,7 +26,6 @@ const DOC_DIRS = Dict(
     "docs" => "",
     "examples" => "",
     "benchmark" => "",
-    "ext" => "",
     "proofs" => "",
     "src/grid" => "src",
     "src/waves" => "src",
