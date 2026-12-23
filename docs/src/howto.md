@@ -85,7 +85,6 @@ limit is not always reachable.
    using TopologyOptimizationHelper; import Pardiso
    ```
 
-3. Start on a coarse grid to explore, and run the final design on a fine one.
 
 ## How to continue a run
 

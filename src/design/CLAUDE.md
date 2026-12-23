@@ -21,7 +21,7 @@ the projection, symmetry of designs or anything that sizes a design vector.
   mixes in fixed regions. (Wrapping was a bug in the paper code.)
 
 ## Tests that guard this
-`test/test_design.jl` (filter, symmetry, fixed regions, transfer between grids), and in
+`test/test_design.jl` (filter, symmetry, fixed regions), and in
 `test/test_gradients.jl` every projection with and without a filter, in 1D and 2D.
 
 ## Common changes

@@ -13,7 +13,6 @@ include("ssp/SSP.jl")
 using .SSP: SubpixelProjection, gradient_matrices
 include("filter.jl")
 include("region.jl")
-include("transfer.jl")
 
 export DesignRegion, TanhProjection, permittivity
 

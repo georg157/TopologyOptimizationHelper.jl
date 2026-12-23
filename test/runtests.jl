@@ -14,7 +14,7 @@ using TopologyOptimizationHelper.Waves:
     stiffness_vjp,
     system_matrix,
     system_size
-using TopologyOptimizationHelper.Design: NoProjection, density_from_permittivity, design_vjp, threshold, transfer_design
+using TopologyOptimizationHelper.Design: NoProjection, density_from_permittivity, design_vjp, threshold
 using TopologyOptimizationHelper.Design.SSP: SubpixelProjection
 using TopologyOptimizationHelper.Solve:
     SymmetryReduced, averaged_ldos, complex_frequency, ldos_gradient, source_pole, vacuum_ldos

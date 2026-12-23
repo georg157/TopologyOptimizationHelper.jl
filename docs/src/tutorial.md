@@ -67,34 +67,10 @@ The ones in between sit on edges: a pixel cut by an edge takes the average of bo
 else is solid or empty. To look at the design, plot `ε` with any package, for example `heatmap(ε)`
 in Plots.jl.
 
-## Finish on a finer grid
+## Before you trust the numbers
 
-Fifteen nodes per wavelength is enough to explore, not to trust. Copy the design to a grid twice as fine
-and look at it again:
-
-```@example tutorial
-using TopologyOptimizationHelper.Design: transfer_design
-
-fine = Grid((3.0, 3.0); resolution = 30)
-fine_design = DesignRegion(
-    fine, box_mask(fine, (2.0, 2.0)); ε_min = 1, ε_max = 6 + 1e-4im, filter_radius = 0.1,
-    projection = TanhProjection(8.0), symmetry = (:mirror_x, :mirror_y),
-)
-fine_problem = CavityProblem(fine, fine_design, point_source(fine, center(fine)), ω)
-p = transfer_design(design, fine_design, result.p)
-mode = resonance(ScalarHelmholtz(fine; ω_pml = ω), permittivity(fine_design, p), ω)
-(Q = quality_factor(mode), frequency = mode.ω / ω)
-```
-
-The copy is off target and its Q is far lower. That is expected: a sharp resonance notices a shift of
-one part in Q, and the coarse grid gets the frequency wrong by a few percent. So use the copy as the
-*start* of a run on the fine grid:
-
-```@example tutorial
-fine_result = optimize_binary(fine_problem, p; maxeval = 150)
-```
-
-The value to quote is this one. Repeat with a still finer grid until it stops changing much.
+Fifteen nodes per wavelength keeps this example short, but it gets the resonance frequency wrong by a few
+percent. For a design you mean to use, set `resolution = 30` or more in step 1 and run it again.
 
 ## What you built
 

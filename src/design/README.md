@@ -54,4 +54,3 @@ p = fill(0.5, length(design))                 # one variable per orbit, not per 
 | [`filter.jl`](filter.jl) | the conic filter, which sets the smallest feature size |
 | [`projection.jl`](projection.jl) | `TanhProjection`, from gray toward binary |
 | [`ssp/`](ssp/README.md) | subpixel-smoothed projection, for exactly binary designs |
-| [`transfer.jl`](transfer.jl) | move a design to another grid |
