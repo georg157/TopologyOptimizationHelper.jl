@@ -21,7 +21,9 @@ The redesigned optimizer is on the `main` branch.
 | density filter tiled the design periodically | material at one edge leaked to the opposite edge | edge padding (Meep's non-periodic convention) |
 | operators rebuilt for reporting dropped dpml/Rpml | ω₀, Q of a different PML when not using defaults | caller's arguments passed through |
 
-Every gradient is now checked against finite differences (`test/`).
+Every gradient is now checked against finite differences (`test/`). CI runs the tests, lint, formatting
+and type checks, and runs the unmodified published code with the Julia version and
+packages it was published with.
 
 ## Repository map
 
@@ -35,6 +37,9 @@ Every gradient is now checked against finite differences (`test/`).
 ```
 
 ```bash
-julia --project -e 'using Pkg; Pkg.test()'
-julia test/architecture.jl          # src/ dependencies acyclic, docs tree complete
+make install       # dependencies of the checks below
+make test          # the test suite
+make check-full    # folder rules, lint (Aqua), formatting (JuliaFormatter) and types (JET)
+make fmt           # format the code
+make published     # run the code exactly as published (commit 8a0b588); needs Julia 1.11 and matplotlib
 ```

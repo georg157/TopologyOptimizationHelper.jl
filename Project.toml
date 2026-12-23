@@ -14,6 +14,13 @@ Zygote = "e88e6eb3-aa80-5325-afca-941959d7151f"
 
 [compat]
 FFTW = "1.8.1"
+KrylovKit = "0.10"
+LinearAlgebra = "1.10"
+NLopt = "1"
+Random = "1.10"
+SparseArrays = "1.10"
+Statistics = "1.10"
+Test = "1.10"
 Zygote = "0.7.7"
 julia = "1.10"
 

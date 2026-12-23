@@ -12,6 +12,7 @@ changes, no new features, no performance work. Improvements go to `main`.
 ## Rules
 - A bug fix comes with a test that fails before it and passes after, and its row in the
   README's bug table.
+- `make test` and `make check-full` must pass. `make fmt` formats everything except `paper/`.
 - Every gradient has a finite-difference test (`test/test_solve.jl`).
 - Keep function names and signatures: the notebooks in `paper/` call them. New keywords must
   default to the old behaviour.

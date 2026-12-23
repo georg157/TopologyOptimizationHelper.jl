@@ -46,7 +46,7 @@ function LDOS_Optimize(L, ε, ω, b; dpml=0.5, resolution=20, Rpml=1e-20, ftol=1
 end
 export LDOS_Optimize
 
-function mod_LDOS_Optimize(L, ε, ω, b, x₀; dpml=0.5, resolution=20, Rpml=1e-20, ftol=1e-4, max_eval=500, ω_pml=ω, design_width=L)
+function mod_LDOS_Optimize(L, ε::AbstractVector, ω, b, x₀; dpml=0.5, resolution=20, Rpml=1e-20, ftol=1e-4, max_eval=500, ω_pml=ω, design_width=L)
     A, x = Maxwell1d(L, ε, ω; dpml, resolution, Rpml)
     D² = A + ω^2 .* spdiagm(ε)
     M = length(x)
