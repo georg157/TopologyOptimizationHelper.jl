@@ -1,17 +1,17 @@
 # TopologyOptimizationHelper.jl — paper code
 
-[![CI](https://github.com/georg157/TopologyOptimizationHelper.jl/actions/workflows/CI.yml/badge.svg?branch=george-paper)](https://github.com/georg157/TopologyOptimizationHelper.jl/actions/workflows/CI.yml?query=branch%3Ageorge-paper)
+[![CI](https://github.com/georg157/TopologyOptimizationHelper.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/georg157/TopologyOptimizationHelper.jl/actions/workflows/CI.yml)
 
 The code of **Eigenvalue-accelerated LDOS optimization of high-Q optical resonances**,
 Optics Express 34(5), 7629 (2026), arXiv:2511.16643:
 maximize the local density of states (LDOS) at a resonance's own frequency Re ω₀, with the
 resonance kept at the target frequency by an inequality constraint, in 1D and 2D, with
-NLopt's CCSAQ. The code exactly as published is frozen at tag
-[`paper-v1`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/paper-v1).
-This branch keeps that algorithm and adds only structure, tests and bug fixes. The
-redesigned optimizer is developed on the `george-elegant` branch.
+NLopt's CCSAQ. This is release `paper-v1`: the paper's algorithm with structure, tests and bug
+fixes added. The code exactly as published is commit
+[`8a0b588`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/8a0b58817b0f53a0f281217ae9c898c3a75260c7).
+The redesigned optimizer is on the `main` branch.
 
-## Bugs fixed since `paper-v1`
+## Bugs fixed since publication
 
 | bug | effect | fix |
 |---|---|---|

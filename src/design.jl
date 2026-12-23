@@ -108,7 +108,7 @@ function convolvefft(x; h)
         npy += 1  # Ensure npy is an odd number
     end
     # Non-periodic design region: extend x by its edge values on every side (as Meep does
-    # without periodic axes). paper-v1 tiled x instead, which wrapped the filter around.
+    # without periodic axes). The published code tiled x instead, which wrapped the filter around.
     x = edgepad(
         x, ((sx, sx), (sy, sy))
     )

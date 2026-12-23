@@ -5,9 +5,9 @@ Child guides: [src/](src/CLAUDE.md) · [test/](test/CLAUDE.md) · [paper/](paper
 [.github/](.github/CLAUDE.md)
 
 ## What this is
-The code of Optics Express 34(5), 7629. Tag `paper-v1` is the published code: never move or
-delete it. This branch changes **structure, tests and bug fixes only**: no algorithm
-changes, no new features, no performance work. Improvements go to `george-elegant`.
+The code of Optics Express 34(5), 7629. This is release `paper-v1`. The code exactly as
+published is commit `8a0b588`. The release changes **structure, tests and bug fixes only**: no algorithm
+changes, no new features, no performance work. Improvements go to `main`.
 
 ## Rules
 - A bug fix comes with a test that fails before it and passes after, and its row in the

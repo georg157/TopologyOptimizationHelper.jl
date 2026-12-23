@@ -16,5 +16,5 @@ cd paper
 julia --project=. -e 'using Pkg; Pkg.develop(path=".."); Pkg.add("PyPlot")'
 ```
 
-They were run with the code at tag `paper-v1`; with this branch's bug fixes, 2D results
+They were run with the code as published (commit `8a0b588`); with the bug fixes made since, 2D results
 differ (see the bug table in the root README).

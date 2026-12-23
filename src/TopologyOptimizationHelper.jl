@@ -3,8 +3,8 @@
 
 The code of *Eigenvalue-accelerated LDOS optimization of high-Q optical resonances*
 (Optics Express 34(5), 7629): maximize the LDOS at a resonance's own frequency Re ω₀ under a
-frequency constraint, in 1D and 2D, with NLopt's CCSAQ. Frozen as published at tag
-`paper-v1`; this branch adds structure, tests and bug fixes only.
+frequency constraint, in 1D and 2D, with NLopt's CCSAQ. The code as published is
+commit 8a0b588; this release adds structure, tests and bug fixes only.
 """
 module TopologyOptimizationHelper
 using SparseArrays
