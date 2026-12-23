@@ -1,6 +1,6 @@
-# Internal, by layer
+# Internal functions
 
-For people changing the package. These names are not exported: write, for example,
+These names are not exported and may change. Import them from their layer, for example
 `using TopologyOptimizationHelper.Solve: source_pole`. Each layer uses only the ones above it.
 
 ## Grids

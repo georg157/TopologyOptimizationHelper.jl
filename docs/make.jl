@@ -2,7 +2,7 @@
 #     julia cli.jl docs
 using Documenter, TopologyOptimizationHelper
 
-# the list of failed ideas is kept once, next to the code it is about
+# the list of dropped variants is kept once, next to the code it is about
 readme = read(joinpath(@__DIR__, "..", "src", "optimize", "README.md"), String)
 failed = split(readme, "## What did not work")[2]
 write(joinpath(@__DIR__, "src", "notes.md"), "# What did not work\n" * failed)
@@ -14,12 +14,11 @@ makedocs(;
     checkdocs = :exports,
     pages = [
         "Home" => "index.md",
-        "Get started" => "tutorial.md",
-        "How to ..." => "howto.md",
-        "The method" => "method.md",
-        "Function reference" => ["Exported" => "reference.md", "Internal, by layer" => "internals.md"],
-        "What did not work" => "notes.md",
-        "About" => "about.md",
+        "Introduction" => "introduction.md",
+        "Algorithms" => ["Methods" => "algorithms.md", "What did not work" => "notes.md"],
+        "Tutorials" => ["A 2D cavity" => "tutorials/cavity.md", "Common tasks" => "tutorials/tasks.md"],
+        "Reference" => ["Exported functions" => "reference.md", "Internal functions" => "internals.md"],
+        "Citing" => "citing.md",
     ],
 )
 deploydocs(; repo = "github.com/georg157/TopologyOptimizationHelper.jl", devbranch = "main")

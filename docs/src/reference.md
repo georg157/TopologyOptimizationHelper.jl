@@ -1,12 +1,12 @@
-# Function reference
+# Exported functions
 
-The names a script needs, in the order you would use them.
+The 25 exported names, in the order of a typical script.
 
 ```@docs
 TopologyOptimizationHelper
 ```
 
-## Box, shapes and sources
+## Grid, masks and sources
 ```@docs
 Grid
 center
@@ -18,7 +18,7 @@ dipole_source
 point_force
 ```
 
-## Waves
+## Wave equations
 ```@docs
 ScalarHelmholtz
 TEHelmholtz
@@ -42,7 +42,7 @@ optimize_gray
 CavityResult
 ```
 
-## Checking a structure
+## Analysis and solvers
 ```@docs
 ldos
 resonance
