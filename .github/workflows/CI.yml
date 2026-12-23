@@ -36,3 +36,31 @@ jobs:
       - uses: julia-actions/cache@v2
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
+  checks:
+    name: Lint, formatting, types
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v2
+      - run: make check-full
+  published:
+    name: Published code (commit 8a0b588)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # the published commit
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1.11.5' # the version in its Manifest.toml
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install matplotlib
+      - uses: julia-actions/cache@v2
+      - run: make published
