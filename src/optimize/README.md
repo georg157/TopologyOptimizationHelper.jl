@@ -39,8 +39,8 @@ design `p`, the material `ε`, the LDOS enhancement `value`, `Q`, the `resonance
 
 - **Local optima.** Different starts give different cavities. [`proofs/`](../../proofs/README.md) states what is
   guaranteed, and [`bounds/`](../bounds/README.md) computes an upper bound.
-- **One factorization per design.** Direct solves make sharp resonances tractable, and their memory limits the
-  size of 3D problems.
+- **Direct solves.** Every design needs at least one sparse factorization. That makes sharp resonances tractable, but
+  its memory limits the size of 3D problems.
 
 ## Files
 
@@ -73,10 +73,10 @@ factorizations.
 
 **Climb, then ridge** ([`optimize_gray`](gray.jl)). L-BFGS ([`lbfgs_box`](lbfgs.jl))
 climbs with the detuning gradient ∇δ, δ = Re ω̂₀ − ω, built into its initial Hessian as a
-known stiff direction (curvature Γ²/(δ² + Γ²)²), until the pole is a resonance (below) and ω
+known stiff direction (curvature Γ²/(δ² + Γ²)², with Γ = −Im ω̂₀ the half-width, called the linewidth here), until the pole is a resonance (below) and ω
 is within its linewidth. It then follows the ridge δ = 0: every trial point is pulled back by Newton's
 method on δ ([`retract`](ridge.jl), active-set steps, to within 0.1 linewidth: usually one
-factorization), and the gradient is taken tangent to the ridge on the free pixels.
+Newton step, which costs one factorization), and the gradient is taken tangent to the ridge on the free pixels.
 
 Retracting to 10⁻⁶ linewidths took about 3 factorizations per trial point and gave 1.5–4× lower LDOS at
 equal factorizations (2D 8 seeds × 3 cases, 3D 3 seeds, 1D). Without retraction the iterates drift off the

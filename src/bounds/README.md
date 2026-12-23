@@ -29,6 +29,8 @@ limit100, _ = ldos_bound(problem; q_bandwidth = 100)    # averaged over a bandwi
   Give `ε_max` some loss, or a finite `q_bandwidth`.
 - **Only for `ScalarHelmholtz`.** It needs a dense matrix over the design's nodes, so it suits a few
   thousand of them.
+- **Symmetry.** The bound holds for any design by default. If the problem is symmetry-reduced, `symmetric = true`
+  bounds only the designs with that symmetry, at much lower cost.
 - **`clusters`** imposes power conservation on each block of the region separately, which is tighter but slower.
 - The bound is not necessarily attainable. The measurements below give the gaps.
 
@@ -50,7 +52,8 @@ minimized by Newton's method from a closed-form feasible start; with several clu
 minimum lies on the boundary of the feasible set, so an interior-point (log-det barrier)
 method takes over. A 3λ × 3λ region (2025 nodes)
 takes about 10 s. The averaged LDOS is bounded for every Q_bw; the single-frequency LDOS is
-bounded only with material loss. Measured on the problems above, with Q_bw = 10 / 10² / 10³ / 10⁴:
+bounded only with material loss. Measured on the 2D geometry of the
+Optics Express paper (4λ × 4λ, 3λ × 3λ design region), with Q_bw = 10 / 10² / 10³ / 10⁴:
 
 | problem | bound (1 cluster) | achieved |
 |---|---|---|
@@ -97,7 +100,7 @@ air seed stalls at 2×10⁴, with Q limited by radiation. Starting at 20 and ref
 does not stall. The remaining 5× is open: the duality gap of the nonconvex QCQP, or further
 basins.
 
-**Starting from the bound** (`ldos_bound(problem).info.design`). The dual's optimal
+**Starting from the bound** (`info.design` in the example above). The dual's optimal
 polarization p* defines a relaxed permittivity on each node, ρ = Re(p*/u)/Δ, clamped to
 [0, 1]. With the earlier `optimize_cavity` pipeline (branch `george-paper`) a run from it beat
 random starts for the outside source (LDOS 103 against a best of 50). With `optimize_binary`

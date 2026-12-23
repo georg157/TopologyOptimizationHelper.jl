@@ -26,8 +26,7 @@ the minimum over the Lagrange multipliers of the dual of the LDOS problem, with
 power-conservation constraints summed over `clusters` × `clusters` blocks of the design region
 (1D: `clusters` intervals). More clusters give a tighter, but slower, bound.
 
-- `q_bandwidth < Inf` bounds the bandwidth-averaged LDOS (`averaged_ldos`, the
-  `:averaged_ldos` objective) with that window.
+- `q_bandwidth < Inf` bounds the bandwidth-averaged LDOS (`averaged_ldos`) with that window.
 - `q_bandwidth = Inf` bounds the single-frequency LDOS. That is finite only for lossy
   materials (`imag(ε_max) > 0`). Lossless structures can reach unbounded Q, and the result is
   then `Inf`.

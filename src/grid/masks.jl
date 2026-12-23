@@ -16,7 +16,7 @@ end
 """
     ball_mask(grid, radius; center=center(grid)) -> BitArray
 
-Nodes strictly inside a disk (2D) or interval (1D) of the given `radius`.
+Nodes strictly inside a ball (3D), disk (2D) or interval (1D) of the given `radius`.
 """
 function ball_mask(g::Grid{N}, radius; center = center(g)) where {N}
     c = center isa Number ? (center,) : Tuple(center)
@@ -27,7 +27,8 @@ end
 """
     annulus_mask(grid, r_inner, r_outer; center=center(grid)) -> BitArray
 
-Nodes with `r_inner ≤ r < r_outer` from `center` (a ring in 2D, two intervals in 1D).
+Nodes with `r_inner ≤ r < r_outer` from `center` (a shell in 3D, a ring in 2D,
+two intervals in 1D).
 """
 function annulus_mask(g::Grid{N}, r_inner, r_outer; center = center(g)) where {N}
     ball_mask(g, r_outer; center) .& .!ball_mask(g, r_inner; center)

@@ -20,7 +20,7 @@ optimizers use only these matrices, so they apply to every equation unchanged. T
 | light in 2D with H out of plane | `TEHelmholtz` | permittivity |
 | light in 3D, all components | `Maxwell3D` | permittivity |
 | sound | `AcousticHelmholtz` | relative compressibility 1/κ |
-| vibration of a 2D plate | `Elasticity2D` | fraction of stiff material |
+| in-plane vibration of a thin plate | `Elasticity2D` | fraction of stiff material |
 
 `CavityProblem(grid, design, source, ω)` uses `ScalarHelmholtz`. For the others, construct the wave equation
 and pass it in place of the grid:

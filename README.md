@@ -68,7 +68,8 @@ result.Q             # quality factor
 result.ε             # permittivity on the grid
 ```
 
-`maxeval` is the budget in matrix factorizations, one per design evaluated.
+`maxeval` is the budget in pole solves, each one matrix factorization. A design usually costs one or two, because the
+Newton steps that keep the resonance on target count as well.
 [`examples/`](examples/README.md) has 1D, 3D, full-vector Maxwell, acoustic and elastic cavities.
 
 ## Documentation

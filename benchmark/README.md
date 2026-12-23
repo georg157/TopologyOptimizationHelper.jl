@@ -23,8 +23,8 @@ branch `george-paper` (tag `paper-v1` for the paper as published).
 
 The ring resonator of Meep's tutorial (n = 3.4, inner radius 1, width 1, E_z), three modes. Meep
 1.36 runs in the time domain (Harminv); this package solves for the resonance directly. At equal
-resolution the frequencies agree to 0.01% and Q to 0.15%. `test/test_meep.jl` checks this on
-every run.
+resolution the frequencies agree to 0.01% and Q to 0.15%. On every run, `test/test_meep.jl`
+checks this package at resolution 20 against Meep at 40, to 0.1% in frequency and 1% in Q.
 
 | resolution | Meep f, Q | this package f, Q |
 |---|---|---|

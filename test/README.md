@@ -2,7 +2,7 @@
 
 ↑ [Repository root](../README.md) · ↓ [`typecheck/`](typecheck/README.md)
 
-Run with `julia --project -e 'using Pkg; Pkg.test()'` (≈ 1–2 min).
+Run with `julia cli.jl test`. The tests themselves take 2–3 minutes on GitHub's machines.
 
 | file | what it checks |
 |---|---|

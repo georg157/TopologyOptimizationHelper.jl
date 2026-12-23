@@ -12,8 +12,9 @@
 """
     Grid(L; resolution=20, dpml=0.5, Rpml=1e-8)
     Grid((Lx, Ly); resolution=20, dpml=0.5, Rpml=1e-8)
+    Grid((Lx, Ly, Lz); resolution=20, dpml=0.5, Rpml=1e-8)
 
-Uniform Cartesian grid of physical size `L` (1D) or `(Lx, Ly)` (2D) surrounded by a
+Uniform Cartesian grid of physical size `L` (1D), `(Lx, Ly)` (2D) or `(Lx, Ly, Lz)` (3D) surrounded by a
 perfectly matched layer of thickness `dpml` on every side. `Rpml` is the target
 round-trip *power* reflection of the PML at normal incidence (in the continuum limit).
 Lengths are in units of the vacuum wavelength at ω = 2π. `Rpml = 1e-8` is measured to

@@ -18,6 +18,8 @@ material loss. Use `optimize_gray` for studies of the unconstrained problem, or 
 
 ## `optimize_gray`
 
+Below, ``Γ = -\operatorname{Im} \hat ω_0`` is the half-width of the resonance, and *linewidth* means ``Γ``.
+
 [`optimize_gray`](@ref) maximizes the [pole-matched objective](#Pole-matched-objective) over ``p ∈ [0,1]^n`` at a fixed projection, in two
 phases.
 
@@ -29,7 +31,9 @@ phases.
 At high ``Q`` the ridge is narrower than any useful step, so a straight step leaves it, while steps along it can remain long.
 
 - **Assumes** a single dominant resonance near ``ω`` once the climb ends.
-- **Cost**: one factorization per design evaluated, plus the retractions; `maxeval` counts both.
+- **Cost**: `maxeval` counts pole solves, each one factorization: one per design evaluated, plus the Newton steps of the retraction. The second
+  factorization that a [wide window](#Pole-matched-objective) needs is not counted. In a 2D run with `maxeval = 300`, 166 designs were
+  evaluated with 332 factorizations.
 - **Fails** when the material is lossless and ``Q`` reaches about ``10^{14}``–``10^{15}``: ``\operatorname{Im} ω_0`` is then below round-off, and the LDOS is
   noise. The run stops with `:STALLED`. Give `ε_max` a positive imaginary part.
 - **Returns** a local optimum. Along the ridge the landscape is a valley with 2–4 stiff concave directions (2D, resolution 30),
@@ -49,7 +53,7 @@ before the run has found a resonance. While passes improve, the next one starts 
 then goes to a binary stage.
 
 - **Assumes** a filtered design. Without a filter the ``β = ∞`` map has no gradient, and the function throws an error.
-- **Cost**: `maxeval` counts factorizations over all stages.
+- **Cost**: `maxeval` counts pole solves over all stages, as in `optimize_gray`.
 - **Fails** when the budget ends before a resonance has formed. The result then has a low ``Q`` and may be off target; check
   `result.constraint`, the relative detuning, and increase `maxeval` or change the start.
 - **Depends on the start.** With the source outside the design region, two starts gave LDOS 168 and 268 (2D, resolution 30, 1000
@@ -71,9 +75,10 @@ Full results, including the comparison with the earlier CCSA pipeline and 3D run
 Three properties are proven in Lean 4 for a model of the algorithm
 ([statements and proofs](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/main/proofs)):
 
-- every run terminates, after at most as many stages as the budget has factorizations;
-- no design is revisited within a stage, and the successive best binary designs are distinct;
-- only finitely many steps gain more than any given ``ε > 0``.
+- every run terminates, after at most as many stages as the budget has pole solves;
+- no accepted iterate repeats within one run of L-BFGS (the climb or the ridge of a stage), and the successive best binary designs are
+  distinct;
+- if the objective is bounded above, only finitely many steps gain ``ε`` or more, for any ``ε > 0``.
 
 Convergence of the gradient to zero follows from Zoutendijk's theorem [2] only where the gradient is Lipschitz, which fails where the
 dominant pole switches from one mode to another. The global maximum is not guaranteed.
@@ -131,7 +136,7 @@ by contour integration, because ``A^{-1}`` is analytic in the upper half-plane f
 [`retract`](@ref TopologyOptimizationHelper.Optimize.retract) solves ``δ(p) = \operatorname{Re} \hat ω_0(p) - ω = 0`` by Newton's method along ``\nabla δ``, with an active set for the
 bounds: a pixel that the step would push past 0 or 1 is held there and the step recomputed.
 
-- **Stops** within 0.1 linewidth, usually after one factorization; also when a step fails to halve ``|δ|``, or after 20 steps.
+- **Stops** within 0.1 linewidth, usually after one Newton step, which costs one factorization; also when a step fails to halve ``|δ|``, or after 20 steps.
 - **Tolerance**: converging to ``10^{-6}`` linewidths took about 3 factorizations per trial point and gave 1.5–4 times lower LDOS for the same number of
   factorizations (2D: 8 seeds × 3 cases; 3D: 3 seeds; 1D). Without retraction the iterates drift off the ridge.
 - **Fails** when every free pixel is at a bound, in which case it returns the best clamped step.

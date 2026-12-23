@@ -30,12 +30,6 @@ function second_derivative(g::Grid, axis::Integer, ω_pml::Real)
     sqrtS * (transpose(D) * S′ * D) * sqrtS
 end
 
-"""
-    laplacian(grid, ω_pml) -> SparseMatrixCSC{ComplexF64}
-
-Discrete −∇² with PMLs on all sides (complex symmetric), acting on `vec` of an array of
-`size(grid)` (x fastest).
-"""
 # Σ_axes I ⊗ … ⊗ D_axis ⊗ … ⊗ I with x fastest (the last Kronecker factor), any dimension
 function _axis_sum(g::Grid{N}, op) where {N}
     Is = [sparse(1.0I, n, n) for n in g.n]
@@ -44,4 +38,11 @@ function _axis_sum(g::Grid{N}, op) where {N}
         reduce(kron, factors)
     end
 end
+
+"""
+    laplacian(grid, ω_pml) -> SparseMatrixCSC{ComplexF64}
+
+Discrete −∇² with PMLs on all sides (complex symmetric), acting on `vec` of an array of
+`size(grid)` (x fastest).
+"""
 laplacian(g::Grid, ω_pml::Real) = _axis_sum(g, axis -> second_derivative(g, axis, ω_pml))

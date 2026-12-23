@@ -17,12 +17,12 @@ eigensolve until the end.
    (its width in `p` is about `Γ/|∇δ|`), so straight steps fall off it while steps along it
    stay long.
 
-`maxeval` counts pole solves (one per design tried, retractions included). Every stage ends on
-a condition; `leave(L, n, resonant)`, checked on the ridge at every evaluation with the best LDOS so far, the factorizations used and
-whether the source's pole is a resonance (it outlives one light transit of the design region),
-ends the run early (as [`optimize_binary`](@ref) does). The result is reported with its exact resonance
-(one eigensolve near ω̂₀) and the LDOS at Re ω₀; `history` holds the objective's LDOS and
-ω̂₀ per evaluation.
+`maxeval` counts pole solves: one per design evaluated, plus the Newton steps of the
+retraction. `leave(L, n, resonant)` can end the run early, as [`optimize_binary`](@ref) does.
+It is called at every evaluation on the ridge with the best LDOS so far, the pole solves used,
+and whether the source's pole is a resonance (it outlives one light transit of the design
+region). The result is reported with its exact resonance (one eigensolve near ω̂₀) and the LDOS
+at Re ω₀; `history` holds the objective's LDOS and ω̂₀ per evaluation.
 """
 function optimize_gray(
     c::CavityProblem,
