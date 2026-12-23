@@ -5,12 +5,12 @@
 # For holomorphic quantities (ω₀, bᵀA⁻¹b) we return the ordinary complex derivative h,
 # from which g = h (real part) or g = -i h (imaginary part).
 
+# With the normalization of the published paper code (unit point source, no cell-volume factor) this equals its
+# `-imag(v' * b)`. Divide by `vacuum_ldos` for an enhancement factor.
 """
-    ldos(prob, ε, ω, b) -> Float64
+    ldos(physics, ε, ω, b) -> Float64
 
-Local density of states `Im(b† A(ω)⁻¹ b)` for the source `b`, where `A = K − ω²M(ε)`.
-With the normalization of the published paper code (unit point source, no cell-volume factor) this equals
-its `-imag(v' * b)`. Divide by [`vacuum_ldos`](@ref) for an enhancement factor.
+Local density of states `Im(b† A(ω)⁻¹ b)` of the source `b` for the permittivity `ε`, not normalized to vacuum.
 """
 ldos(prob::AbstractResonanceProblem, ε, ω, b) = imag(dot(b, _factor(system_matrix(prob, ε, ω)) \ b))
 

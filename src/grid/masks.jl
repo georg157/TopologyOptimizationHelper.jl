@@ -3,7 +3,7 @@
 """
     box_mask(grid, size; center=center(grid)) -> BitArray
 
-Nodes strictly inside an axis-aligned box of the given `size` (number or tuple).
+Marks the nodes strictly inside a box. `size` is a number, or a tuple with one length per axis.
 """
 function box_mask(g::Grid{N}, sz; center = center(g)) where {N}
     sz = sz isa Number ? ntuple(_ -> sz, N) : Tuple(sz)
@@ -16,7 +16,7 @@ end
 """
     ball_mask(grid, radius; center=center(grid)) -> BitArray
 
-Nodes strictly inside a ball (3D), disk (2D) or interval (1D) of the given `radius`.
+Marks the nodes strictly inside a ball (a disk in 2D, an interval in 1D).
 """
 function ball_mask(g::Grid{N}, radius; center = center(g)) where {N}
     c = center isa Number ? (center,) : Tuple(center)
@@ -27,8 +27,7 @@ end
 """
     annulus_mask(grid, r_inner, r_outer; center=center(grid)) -> BitArray
 
-Nodes with `r_inner ≤ r < r_outer` from `center` (a shell in 3D, a ring in 2D,
-two intervals in 1D).
+Marks the nodes at a distance `r_inner ≤ r < r_outer` from `center`: a ring in 2D, a shell in 3D.
 """
 function annulus_mask(g::Grid{N}, r_inner, r_outer; center = center(g)) where {N}
     ball_mask(g, r_outer; center) .& .!ball_mask(g, r_inner; center)

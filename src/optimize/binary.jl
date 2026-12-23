@@ -35,35 +35,30 @@ _binary(c::CavityProblem) = _sharpened(c, Inf)
 _sharpness(P::AbstractProjection) = P.β
 _sharpness(::NoProjection) = 1.0      # the tanh projection of β = 1 is close to the identity
 
+# Each pass goes from the gray design of the problem to the exactly binary one (`SubpixelProjection(Inf)`), with
+# `optimize_gray` at every sharpness β. No β schedule and no fixed stage lengths:
+# 1. Gray stage at the problem's own β.
+# 2. Ramp: β doubles, which halves what is left of 1/β, and a stage runs at the new β. After each one the exactly binary
+#    design is tried: pulled back onto Re ω̂₀ = ω, does the resonance survive β = ∞? It does if it keeps half its LDOS,
+#    what a detuning of one linewidth costs. If not, β doubles again.
+# 3. Binary stage (β = ∞), given at least as many pole solves as everything before it.
+# 4. If that gave the best binary design so far (one resonant within its linewidth of ω beats any that is not), the next
+#    pass starts from it: a gray stage can move material continuously again where the binary one is stuck. Otherwise the
+#    rest of the budget goes to a binary stage from the best design.
+# A stage leaves once its second half gained log LDOS three times more slowly per pole solve than its first. No stage
+# leaves before the run has found a resonance (a pole that outlives one light transit of the design region, Q > ωnD/2):
+# before that, progress comes in bursts, a plateau and then the mode forms.
 """
     optimize_binary(problem, p0; maxeval=3000, verbose=false) -> CavityResult
 
-Maximize the LDOS of a resonance at ω over **binary** designs. Each pass goes from the gray
-design of `problem` (e.g. a `TanhProjection`) to the exactly binary one (the step
-`SubpixelProjection(Inf)`, kept differentiable by subpixel averaging at interfaces), with
-[`optimize_gray`](@ref) at every sharpness β. No β schedule and no fixed stage lengths:
+Maximizes the LDOS over binary designs, starting from `p0`. The result has exactly two materials, except on pixels
+cut by an interface.
 
-1. **Gray stage** at the problem's own β.
-2. **Ramp**: β doubles, which halves what is left of 1/β, and a stage runs at the new β. After
-   each one the exactly binary design is tried: pulled back onto Re ω̂₀ = ω, does the resonance
-   survive β = ∞? It does if it keeps half its LDOS, what a detuning of one linewidth costs.
-   If not, β doubles again.
-3. **Binary stage** (β = ∞), given at least as many pole solves as everything before it.
-4. If that gave the best binary design so far (one resonant within its linewidth of ω beats any
-   that is not), the next pass starts from it: a gray stage can move material continuously
-   again where the binary one is stuck. Otherwise the rest of the budget goes to a binary stage
-   from the best design.
+- `p0`: `length(design)` numbers between 0 and 1. The result depends on the start, so try several.
+- `maxeval`: budget in pole solves, each one matrix factorization. The last step may exceed it by a few.
+- `verbose`: print progress.
 
-A stage leaves once progress has slowed: its second half gained log LDOS three times
-more slowly per pole solve than its first. No stage leaves before the run has found a
-resonance (a pole that outlives one light transit of the design region, Q > ωnD/2):
-before that, progress comes in bursts, a plateau and then the mode forms.
-
-The design must be filtered (`filter_radius > 0`), so that interfaces can move.
-`maxeval` counts pole solves over all stages (a last retraction may run a few past it).
-The result is the best binary design
-(its `ε` is exactly two-valued away from interfaces), with its exact resonance; `history`
-spans every stage.
+The design needs a filter (`filter_radius > 0`).
 """
 function optimize_binary(c::CavityProblem, p0::AbstractVector; maxeval::Integer = 3000, verbose::Bool = false)
     c.design.W == I && throw(

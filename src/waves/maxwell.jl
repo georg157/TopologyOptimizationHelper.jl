@@ -15,17 +15,18 @@
 # so DesignRegion and every optimizer apply unchanged; each edge sees the mean of its two
 # nodes (the effective permittivity for a field parallel to an interface).
 
+# The three components of E live on the edges of the node lattice, system size (nx+1)ny nz + nx(ny+1)nz + nx ny(nz+1). ε has
+# one value per grid node (`parameter_length = length(grid)`); each edge uses the mean of its two end nodes. PMLs as uniaxial
+# material tensors, evaluated at ω_pml, keep K frequency-independent and K, M complex symmetric. The curl-curl operator has
+# a large null space (static gradient fields at ω = 0), far from any optical ω, so it does not affect driven solves or
+# resonances near ω.
 """
     Maxwell3D(grid; ω_pml)
 
-Full-vector Maxwell equations `∇×∇×E − ω²ε(x)E = b` in 3D (c = 1, ω = 2π/λ) on a Yee grid:
-the three components of `E` on the edges of the node lattice, system size
-`(nx+1)ny nz + nx(ny+1)nz + nx ny(nz+1)`. The material field `ε` has one value per grid node
-(`parameter_length = length(grid)`); each edge uses the mean of its two end nodes. PMLs as
-uniaxial material tensors, evaluated at `ω_pml`, keep K frequency-independent and K, M
-complex symmetric. Sources: [`dipole_source`](@ref). The curl-curl operator has a large
-null space (static gradient fields at ω = 0), far from any optical ω, so it does not affect
-driven solves or resonances near ω.
+Full-vector Maxwell equations in 3D, `∇×∇×E − ω²ε(x)E = b`, on a Yee grid. Its sources are electric dipoles, see
+[`dipole_source`](@ref).
+
+- `ω_pml`: frequency at which the PML is evaluated, normally the target frequency.
 """
 struct Maxwell3D <: AbstractResonanceProblem
     grid::Grid{3}
@@ -128,13 +129,13 @@ function system_matrix(p::Maxwell3D, ε, ω)
     A
 end
 
+# Spread multilinearly over the nearest edges of that component: the weights sum to 1, and a source at the centre of a
+# symmetric grid stays symmetric.
 """
-    dipole_source(prob::Maxwell3D, x, axis) -> source vector
+    dipole_source(physics::Maxwell3D, x, axis) -> Vector
 
-A unit electric point dipole at `x` (a tuple of coordinates, as for `point_source`)
-polarized along `axis` (1, 2 or 3): spread multilinearly over the nearest edges of that
-component, so its weights sum to 1 and a source at the centre of a symmetric grid stays
-symmetric. Its LDOS is the electric LDOS of that polarization.
+Unit electric point dipole at the point `x`, polarized along `axis` (1, 2 or 3 for x, y or z). Its LDOS is the
+electric LDOS of that polarization.
 """
 function dipole_source(prob::Maxwell3D, x, axis::Integer)
     1 <= axis <= 3 || throw(ArgumentError("axis must be 1, 2 or 3"))

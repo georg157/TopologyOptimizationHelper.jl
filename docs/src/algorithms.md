@@ -67,7 +67,7 @@ Measured against jumping from gray to ``β = ∞`` in every pass, as the ratio o
 | source at the centre | 1000 | 36 | 1.09 |
 | source off-centre | 300 | 25 | 1.25 |
 
-Full results, including the comparison with the earlier CCSA pipeline and 3D runs, are in
+Full results, including 3D runs, are in
 [`benchmark/`](https://github.com/georg157/Uriel.jl/tree/main/benchmark).
 
 ## Convergence guarantees
@@ -105,15 +105,14 @@ which equals the LDOS averaged over a Lorentzian of half-width ``W`` [4]. Far fr
 target, ``W`` is the half-width of the resonance. ``D`` is the largest extent of the design region and ``n = \sqrt{\operatorname{Re} ε_{\max}}``, so ``Γ_t`` is the
 linewidth of a mode that survives for one transit of light.
 
-- **Implementation**: [`PoleObjective`](@ref Uriel.Optimize.PoleObjective) and
-  [`source_pole`](@ref Uriel.Solve.source_pole).
+- **Implementation**: [`PoleObjective`](https://github.com/georg157/Uriel.jl/blob/main/src/optimize/objective.jl) and
+  [`source_pole`](https://github.com/georg157/Uriel.jl/blob/main/src/solve/pole.jl).
 - **Assumes** that ``A`` is linear in ``ω^2`` (nondispersive materials and a PML at fixed frequency), up to the correction for
   [condensed](#Condensation) systems.
 - **Exact** for one resonance on a background that is constant in ``λ``.
 - **Cost**: one factorization and three solves; a second factorization is needed in 5–20 % of evaluations, when the window is wide.
 - **Fails** when no mode dominates, for example at a random start: the estimate can then lie anywhere, including the upper half-plane.
-  The cap ``Γ_t`` handles this case. Without it, a 3D run at resolution 14 stalled at LDOS 3; with it, the run reached 5.4 × 10³ in 1000
-  factorizations.
+  The cap ``Γ_t`` handles this case.
 
 ## Bandwidth-averaged LDOS
 
@@ -126,29 +125,27 @@ Averaging the LDOS over a Lorentzian of half-width ``Γ_w = ω/2Q_\mathrm{bw}`` 
 by contour integration, because ``A^{-1}`` is analytic in the upper half-plane for passive media [4]. The response to a resonance saturates at
 ``1/Q_\mathrm{eff} = 1/Q + 1/Q_\mathrm{bw}``.
 
-- **Implementation**: [`averaged_ldos`](@ref Uriel.Solve.averaged_ldos), also the quantity bounded by `ldos_bound(problem; q_bandwidth)`.
+- **Implementation**: [`averaged_ldos`](https://github.com/georg157/Uriel.jl/blob/main/src/solve/ldos.jl), also the quantity bounded by `ldos_bound(problem; q_bandwidth)`.
 - **Assumes** passive materials. With the PML at fixed frequency, the identity holds up to ``O(1/Q_\mathrm{bw})``.
 - **As an objective** at a fixed window it rewards ``Q`` only up to about ``Q_\mathrm{bw}``, which would otherwise have to be raised by a schedule. The
   pole-matched objective sets the window from the resonance instead.
 
 ## Retraction
 
-[`retract`](@ref Uriel.Optimize.retract) solves ``δ(p) = \operatorname{Re} \hat ω_0(p) - ω = 0`` by Newton's method along ``\nabla δ``, with an active set for the
+[`retract`](https://github.com/georg157/Uriel.jl/blob/main/src/optimize/ridge.jl) solves ``δ(p) = \operatorname{Re} \hat ω_0(p) - ω = 0`` by Newton's method along ``\nabla δ``, with an active set for the
 bounds: a pixel that the step would push past 0 or 1 is held there and the step recomputed.
 
 - **Stops** within 0.1 linewidth, usually after one Newton step, which costs one factorization; also when a step fails to halve ``|δ|``, or after 20 steps.
-- **Tolerance**: converging to ``10^{-6}`` linewidths took about 3 factorizations per trial point and gave 1.5–4 times lower LDOS for the same number of
-  factorizations (2D: 8 seeds × 3 cases; 3D: 3 seeds; 1D). Without retraction the iterates drift off the ridge.
 - **Fails** when every free pixel is at a bound, in which case it returns the best clamped step.
 
 ## Bound-constrained L-BFGS
 
-[`lbfgs_box`](@ref Uriel.Optimize.lbfgs_box) is limited-memory BFGS [5] on the free variables, with a strong-Wolfe line search [2, algorithms 3.5–3.6]
+[`lbfgs_box`](https://github.com/georg157/Uriel.jl/blob/main/src/optimize/lbfgs.jl) is limited-memory BFGS [5] on the free variables, with a strong-Wolfe line search [2, algorithms 3.5–3.6]
 along the path projected onto ``[0,1]^n``. During the climb, the initial Hessian contains the gradient of the detuning as a known stiff direction, with the
 curvature ``Γ^2/(δ^2 + Γ^2)^2`` of a single Lorentzian, so that the optimizer does not have to learn it by overshooting.
 
 - **Assumes** a smooth objective. A switch of the dominant pole violates this; the memory is cleared after a failed line search.
-- **Parameters**: 10 correction pairs. A memory of 30–300 brought no improvement (see [What did not work](notes.md)).
+- **Parameters**: 10 correction pairs.
 
 # Design parameterization
 
@@ -172,7 +169,7 @@ At ``β = ∞`` the projection is a step and its gradient vanishes almost everyw
 ``d = (η - \tilde ρ)/|\nabla \tilde ρ|``, is below a smoothing radius takes the fill-weighted average of the values on both sides. The material then changes
 smoothly as an interface moves, and binary designs have a nonzero gradient.
 
-- **Implementation**: [`SubpixelProjection`](@ref Uriel.Design.SSP.SubpixelProjection), with a radius of 0.55 grid spacings. `optimize_binary` applies it
+- **Implementation**: [`SubpixelProjection`](https://github.com/georg157/Uriel.jl/blob/main/src/design/ssp/projection.jl), with a radius of 0.55 grid spacings. `optimize_binary` applies it
   automatically.
 - **Assumes** a filtered density, so that ``\nabla \tilde ρ`` exists.
 - **Limits**: pixels on an interface keep intermediate values, which represent an edge between nodes. Only those pixels have a gradient, so a binary stage moves
@@ -202,7 +199,7 @@ Only the design changes between evaluations. All unknowns that it does not touch
 as in Ref. 10. ``Σ`` is interpolated in ``λ`` over the segment from ``ω`` to ``ω + iΓ_t``, because the objective is evaluated at a complex frequency that changes with
 the design.
 
-- **Implementation**: [`condense`](@ref Uriel.Optimize.condense). The optimizers call it themselves; call it directly to share the set-up between runs.
+- **Implementation**: [`condense`](https://github.com/georg157/Uriel.jl/blob/main/src/optimize/problem.jl). The optimizers call it themselves; call `Uriel.Optimize.condense(problem)` to share the set-up between runs.
 - **Accuracy**: LDOS and gradient agree with the full problem to ``10^{-7}`` or better. The reported LDOS, resonance and ``Q`` come from the full problem.
 - **Measured** (3D cube, three mirrors, Pardiso on 4 threads, resolution 20, finished design): 81 900 → 8 428 unknowns, 2.7 → 0.47 s per evaluation, after a
   set-up of 35 s.
@@ -242,7 +239,6 @@ quadratic program, and its Lagrange dual, which is convex, is an upper bound [14
 - **Tightness** (2D, source at the centre, resolution 16–30): for the bandwidth-averaged LDOS of lossless materials, optimized designs come within a factor 1.6–1.9 of
   the bound, consistent with the nearly tight bounds of Ref. 16. For a single frequency with ``ε = 6 + 10^{-4}i`` the gap is a factor 5 for the best starts and 12 for
   random ones.
-- **Not a starting point**: the dual solution is not a physical structure, and optimizing from it is not reliably better than from a random start.
 
 Tables are in [`src/bounds/`](https://github.com/georg157/Uriel.jl/tree/main/src/bounds).
 
@@ -260,7 +256,7 @@ Tables are in [`src/bounds/`](https://github.com/georg157/Uriel.jl/tree/main/src
    [*Struct. Multidiscip. Optim.* **43**, 767 (2011)](https://doi.org/10.1007/s00158-010-0602-y).
 8. A. M. Hammond, A. Oskooi, I. M. Hammond, M. Chen, S. E. Ralph and S. G. Johnson, "Unifying and accelerating level-set and density-based topology
    optimization by subpixel-smoothed projection," [arXiv:2503.20189](https://arxiv.org/abs/2503.20189) (2025).
-9. A. Amaolo *et al.*, "Gearbox cavities: Ultrahigh wave confinement via broken rotational symmetry,"
+9. A. Amaolo, S. Molesky, A. W. Rodriguez, G. Shaker, S. G. Johnson and P. Chao, "Gearbox cavities: Ultrahigh wave confinement via broken rotational symmetry,"
    [arXiv:2610.42003](https://arxiv.org/abs/2610.42003) (2026).
 10. N. Zhao, S. Boutami and S. Fan, "Accelerating adjoint variable method based photonic optimization with Schur complement domain decomposition,"
     [*Opt. Express* **27**, 20711 (2019)](https://doi.org/10.1364/OE.27.020711).
@@ -269,7 +265,7 @@ Tables are in [`src/bounds/`](https://github.com/georg157/Uriel.jl/tree/main/src
     [*ACM Trans. Math. Softw.* **30**, 196 (2004)](https://doi.org/10.1145/992200.992206).
 13. O. Schenk and K. Gärtner, "Solving unsymmetric sparse systems of linear equations with PARDISO," [*Future Gener. Comput. Syst.* **20**, 475 (2004)](https://doi.org/10.1016/j.future.2003.07.011).
 14. Z. Kuang and O. D. Miller, "Computational bounds to light–matter interactions via local conservation laws,"
-    *Phys. Rev. Lett.* **125**, 263607 (2020), [arXiv:2008.13325](https://arxiv.org/abs/2008.13325).
+    [*Phys. Rev. Lett.* **125**, 263607 (2020)](https://doi.org/10.1103/PhysRevLett.125.263607).
 15. P. Chao, B. Strekha, R. Kuate Defo, S. Molesky and A. W. Rodriguez, "Physical limits in electromagnetism,"
     [*Nat. Rev. Phys.* **4**, 543 (2022)](https://doi.org/10.1038/s42254-022-00468-w).
 16. P. Chao, R. Kuate Defo, S. Molesky and A. W. Rodriguez, "Maximum electromagnetic local density of states via material structuring,"

@@ -4,23 +4,26 @@
 # background permittivity. Each stage has an explicit forward map and vector-Jacobian
 # product, written by hand.
 
+# The map: x = S p copies each variable onto its symmetry orbit (`symmetry_map`); ρ̃ = W x is the normalized filter
+# restricted to the mask, with no wrap-around; ρ̂ = P(ρ̃); ε = ε_min + (ε_max − ε_min) ρ̂ on the mask.
+# Nodes in fixed_solid and fixed_void are removed from the design.
 """
     DesignRegion(grid, mask; ε_background=1, ε_min=1, ε_max=12, filter_radius=0,
-                 projection=NoProjection(), symmetry=(), fixed_solid=nothing, fixed_void=nothing)
+                 projection=NoProjection(), symmetry=(),
+                 fixed_solid=nothing, fixed_void=nothing)
 
-Maps design variables `p ∈ [0,1]^length(design)` to the full permittivity vector:
+The part of the grid that may change, and the map from the design variables `p`, each between 0 and 1, to the
+permittivity: symmetry, then filter, then projection, then linear interpolation from `ε_min` to `ε_max`.
+`length(design)` is the number of design variables.
 
-0. `x = S p` — copy each variable onto its symmetry orbit (see `symmetry_map`;
-   `symmetry` is e.g. `(:mirror_x, :mirror_y)` or `:c4`),
-1. `ρ̃ = W x` — normalized conic filter of radius `filter_radius` restricted to the mask
-   (no wrap-around; `filter_radius=0` disables it),
-2. `ρ̂ = P(ρ̃)` — projection (see [`TanhProjection`](@ref), [`SubpixelProjection`](@ref)),
-3. `ε = ε_min + (ε_max − ε_min) ρ̂` on the mask, `ε_background` elsewhere.
-
-`ε_max`/`ε_min` may be complex to model material loss. `ε_background` may be a scalar or an
-array of `size(grid)` (e.g. to embed fixed structures). `fixed_solid` / `fixed_void` are
-boolean arrays of `size(grid)`: those nodes are removed from the design and pinned to
-`ε_max` / `ε_min` (e.g. a fixed core or a guaranteed air gap around the source).
+- `mask`: the design nodes, for example from `box_mask`.
+- `ε_background`: permittivity outside the design, a number or an array of `size(grid)`.
+- `ε_min`, `ε_max`: the two materials. A positive imaginary part is material loss.
+- `filter_radius`: radius of the conic filter, which sets the length scale; 0 turns the filter off.
+- `projection`: for example a [`TanhProjection`](@ref).
+- `symmetry`: any of `:mirror_x`, `:mirror_y`, `:mirror_z`, `:c2` and `:c4`, about the center of the grid (`:mirror`
+  in 1D).
+- `fixed_solid`, `fixed_void`: masks of nodes held at `ε_max` or `ε_min`.
 """
 struct DesignRegion{N, P <: AbstractProjection}
     grid::Grid{N}
@@ -132,7 +135,7 @@ projected_density(d::DesignRegion, p) = first.(_project_all(d, filtered_density(
 """
     permittivity(design, p) -> Vector{ComplexF64}
 
-Full permittivity vector (length `length(grid)`) for design variables `p`.
+Permittivity at every node of the grid for the design variables `p`. `reshape(ε, size(grid))` gives the array.
 """
 function permittivity(d::DesignRegion, p)
     length(p) == length(d) || throw(DimensionMismatch("expected $(length(d)) design variables, got $(length(p))"))

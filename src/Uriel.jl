@@ -1,13 +1,9 @@
 """
     Uriel
 
-Topology optimization of resonant cavities: maximize the local density of states (LDOS)
-of a resonance at a target frequency, with adjoint gradients, filtering/projection and
-pluggable physics.
-
-See the README for a tour; the main entry points are [`Grid`](@ref),
-[`ScalarHelmholtz`](@ref), `DesignRegion`, [`CavityProblem`](@ref),
-[`optimize_gray`](@ref) and [`optimize_binary`](@ref).
+Topology optimization of resonant cavities: maximizes the local density of states (LDOS) at a point and a
+target frequency. Start with [`Grid`](@ref), [`DesignRegion`](@ref), [`CavityProblem`](@ref) and
+[`optimize_binary`](@ref).
 """
 module Uriel
 

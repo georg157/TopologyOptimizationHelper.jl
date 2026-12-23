@@ -1,28 +1,24 @@
 # Gray designs: climb to a resonance on target, then follow the ridge.
 
+# 1. Climb with `lbfgs_box` on the pole-matched objective (`PoleObjective`), log LDOS at ω + i|ω̂₀ − ω|, with the detuning
+#    gradient as the known stiff direction, until the pole is a resonance of the structure (narrower than the design
+#    region's transit linewidth) and ω lies within its linewidth (|δ| ≤ Γ), or L-BFGS converges.
+# 2. Ridge: then follow the ridge δ = 0 until L-BFGS converges or the budget is spent. Each trial point is pulled back onto
+#    it by Newton's method on δ (`retract`), and the gradient is taken tangent to it. At high Q the ridge is narrower than
+#    any useful step (its width in p is about Γ/|∇δ|), so straight steps fall off it while steps along it stay long.
+# maxeval counts one pole solve per design evaluated, plus the Newton steps of the retraction. `leave` is called at every
+# evaluation on the ridge. No eigensolve until the end: the result is reported with its exact resonance (one eigensolve near
+# ω̂₀) and the LDOS at Re ω₀.
 """
     optimize_gray(problem, p0; maxeval=1000, leave, verbose=false) -> CavityResult
 
-Maximize the LDOS of a resonance at the target ω over gray designs `p ∈ [0,1]ⁿ`, with no
-eigensolve until the end.
+Maximizes the LDOS over gray designs, at the projection given in the design, starting from `p0`.
 
-1. **Climb** with [`lbfgs_box`](@ref) on the pole-matched objective ([`PoleObjective`](@ref)),
-   log LDOS at `ω + i|ω̂₀ − ω|`, with the detuning gradient as the known stiff direction,
-   until the pole is a resonance of the structure (narrower than the design region's
-   transit linewidth, see [`PoleObjective`](@ref)) and ω lies within its linewidth
-   (`|δ| ≤ Γ`), or L-BFGS converges.
-2. **Ridge**: then follow the ridge δ = 0 until L-BFGS converges or the budget is spent.
-   Each trial point is pulled back onto it by Newton's method on δ ([`retract`](@ref)), and
-   the gradient is taken tangent to it. At high Q the ridge is narrower than any useful step
-   (its width in `p` is about `Γ/|∇δ|`), so straight steps fall off it while steps along it
-   stay long.
-
-`maxeval` counts pole solves: one per design evaluated, plus the Newton steps of the
-retraction. `leave(L, n, resonant)` can end the run early, as [`optimize_binary`](@ref) does.
-It is called at every evaluation on the ridge with the best LDOS so far, the pole solves used,
-and whether the source's pole is a resonance (it outlives one light transit of the design
-region). The result is reported with its exact resonance (one eigensolve near ω̂₀) and the LDOS
-at Re ω₀; `history` holds the objective's LDOS and ω̂₀ per evaluation.
+- `p0`: `length(design)` numbers between 0 and 1.
+- `maxeval`: budget in pole solves, each one matrix factorization.
+- `leave`: function `leave(L, n, resonant) -> Bool` that can end the run early. It receives the best LDOS, the pole
+  solves used, and whether a resonance has formed.
+- `verbose`: print progress.
 """
 function optimize_gray(
     c::CavityProblem,

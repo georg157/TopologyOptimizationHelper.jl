@@ -3,10 +3,18 @@
 """
     CavityResult
 
-Fields: `p` (design variables), `ε` (permittivity, `size(grid)`), `value` (LDOS
-enhancement at Re ω₀), `resonance` (the [`Resonance`](@ref) nearest the pole), `Q`, `constraint`
-((Re ω₀ − ω)/ω), `history` (per-evaluation `value`, `ω₀`, `constraint`), `return_code`,
-`evaluations`.
+What the optimizers return.
+
+- `value`: LDOS at the resonance frequency, relative to vacuum.
+- `Q`: quality factor.
+- `ε`: permittivity, an array of `size(grid)`.
+- `p`: design variables; pass them as `p0` to continue a run.
+- `resonance`: the mode, with its complex frequency `resonance.ω` and field `resonance.u`.
+- `constraint`: relative detuning `(Re ω₀ − ω)/ω`.
+- `history`: `value`, `ω₀` and `constraint` for each evaluation.
+- `evaluations`: pole solves used.
+- `return_code`: `:MAXEVAL_REACHED` when the budget is spent, `:SUCCESS` at a zero gradient, `:STALLED` when no
+  further step improves the design, `:LEFT` when `leave` ended the run.
 """
 struct CavityResult{N}
     p::Vector{Float64}

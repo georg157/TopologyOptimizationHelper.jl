@@ -17,33 +17,25 @@
 #
 # is an upper bound for every κ in that set, and is minimized here over κ.
 
+# The bound is the minimum over the Lagrange multipliers of the dual of the LDOS problem, with power-conservation constraints
+# summed over the clusters. Cost: one solve per design node to form the dense design-region Green's function, then a dense
+# Cholesky per dual iteration (about 2000 design nodes takes seconds). symmetric = true puts the dual on the symmetry
+# orbits: at least as tight, and with three mirrors about 64× cheaper, which makes 3D problems feasible. With the current
+# optimizers info.design is not a better start than a random one (three benchmark cases, src/bounds/README.md).
 """
     ldos_bound(problem; q_bandwidth=Inf, clusters=1, symmetric=false) -> (bound, info)
 
-Upper bound on the LDOS enhancement (normalized like the objectives of `problem`) that **any**
-structure in the design region could achieve: binary, grayscale or with any symmetry. It is
-the minimum over the Lagrange multipliers of the dual of the LDOS problem, with
-power-conservation constraints summed over `clusters` × `clusters` blocks of the design region
-(1D: `clusters` intervals). More clusters give a tighter, but slower, bound.
+Upper bound on the LDOS of every structure in the design region, gray or binary, normalized like the results of
+`problem`. Needs [`ScalarHelmholtz`](@ref). A design may not be able to reach the bound.
 
-- `q_bandwidth < Inf` bounds the bandwidth-averaged LDOS (`averaged_ldos`) with that window.
-- `q_bandwidth = Inf` bounds the single-frequency LDOS. That is finite only for lossy
-  materials (`imag(ε_max) > 0`). Lossless structures can reach unbounded Q, and the result is
-  then `Inf`.
+- `q_bandwidth`: a finite value bounds the LDOS averaged over the bandwidth `ω/q_bandwidth`. `Inf` bounds the LDOS at
+  the single frequency `ω`; for lossless materials that bound is `Inf`.
+- `clusters`: blocks per axis over which power conservation is imposed. More blocks give a tighter bound and take
+  longer.
+- `symmetric`: for a symmetry-reduced problem, bound only the designs with that symmetry. This is much cheaper in 3D.
 
-Compare an optimized design's value against the bound to see how much room is left; the
-bound is not necessarily attained. `info` holds the multipliers, the number of dual
-iterations and whether the dual converged, and `info.design`: design variables built from the
-bound's optimal polarization. With the current optimizers it is not a better start than a
-random one (measured on the three benchmark cases; see src/bounds/README.md).
-
-For a symmetry-reduced problem, `symmetric = true` bounds the designs with the problem's
-symmetry only (those the optimizer searches), with the dual on the symmetry orbits: at least
-as tight, and with three mirrors about 64× cheaper, which makes 3D problems feasible.
-
-Requires [`ScalarHelmholtz`](@ref) physics. Cost: one solve per design node to form the
-dense design-region Green's function, then a dense Cholesky per dual iteration
-(about 2000 design nodes takes seconds).
+`info` holds the multipliers, the number of iterations, whether they converged, and `info.design`, design variables
+built from the optimal polarization.
 """
 function ldos_bound(c::CavityProblem{<:ScalarHelmholtz}; q_bandwidth::Real = Inf, clusters::Integer = 1)
     q_bandwidth > 0 || throw(ArgumentError("q_bandwidth must be positive"))

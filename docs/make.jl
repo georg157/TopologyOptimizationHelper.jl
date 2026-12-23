@@ -2,22 +2,22 @@
 #     make docs
 using Documenter, Uriel
 
-# the list of dropped variants is kept once, next to the code it is about
-readme = read(joinpath(@__DIR__, "..", "src", "optimize", "README.md"), String)
-failed = split(readme, "## What did not work")[2]
-write(joinpath(@__DIR__, "src", "notes.md"), "# What did not work\n" * failed)
+# every exported name needs an entry on the Reference page
+reference = readlines(joinpath(@__DIR__, "src", "reference.md"))
+missing_names = setdiff(string.(names(Uriel)), reference, ["Uriel"])
+isempty(missing_names) || error("add to docs/src/reference.md: ", join(missing_names, ", "))
 
 makedocs(;
     sitename = "Uriel.jl",
     authors = "George Shaker",
     modules = [Uriel],
-    checkdocs = :exports,
+    checkdocs = :none, # it would ask for every module and internal function
     pages = [
         "Home" => "index.md",
         "Introduction" => "introduction.md",
-        "Algorithms" => ["Methods" => "algorithms.md", "What did not work" => "notes.md"],
+        "Algorithms" => "algorithms.md",
         "Tutorials" => ["A 2D cavity" => "tutorials/cavity.md", "Common tasks" => "tutorials/tasks.md"],
-        "Reference" => ["Exported functions" => "reference.md", "Internal functions" => "internals.md"],
+        "Reference" => "reference.md",
         "Citing" => "citing.md",
     ],
 )

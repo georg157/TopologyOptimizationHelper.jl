@@ -79,26 +79,29 @@ mass_diagonal(p::ScalarWave, ε) = ComplexF64.(p.massfun[1].(vec(ε)))
 mass_vjp(p::ScalarWave, ε, a, c) = a .* c .* p.massfun[2].(vec(ε))
 stiffness_vjp(p::ScalarWave, ε, a, c) = _linear_stiffness_vjp(p, ε, a, c)
 
+# A `ScalarWave`. The design enters the stiffness: on each cell face the coefficient is the mean of 1/ε over its two nodes
+# (the effective medium for a field normal to an interface).
 """
     TEHelmholtz(grid; ω_pml)
 
-In-plane-electric (TE, H_z) polarization in 2D, or the H field of a layered stack in 1D:
-`−∇·(ε⁻¹∇)u − ω²u = b` (c = 1), a [`ScalarWave`](@ref). The design enters the stiffness: on
-each cell face the coefficient is the mean of `1/ε` over its two nodes (the effective medium
-for a field normal to an interface). A point source is a magnetic dipole: its LDOS is the
-magnetic LDOS.
+Wave equation `−∇·(ε⁻¹∇)u − ω²u = b` for the ``H_z`` polarization in 2D, or for the magnetic field of a layered
+stack in 1D. A point source is a magnetic dipole, and its LDOS is the magnetic LDOS.
+
+- `ω_pml`: frequency at which the PML is evaluated, normally the target frequency.
 """
 TEHelmholtz(g::Grid; ω_pml::Real) =
     ScalarWave(g; ω_pml, coefficient = (e -> inv(e), e -> -inv(e)^2), mass = (e -> one(e), e -> zero(e)))
 
+# A `ScalarWave`. ρ⁻¹ follows the same linear interpolation as κ⁻¹, from 1 to 1/ρ_solid.
 """
     AcousticHelmholtz(grid; ω_pml, ρ_solid, κ_solid)
 
-Pressure acoustics `−∇·(ρ⁻¹∇)p − ω²κ⁻¹p = b` in units where air has ρ = κ = 1 (so the speed
-of sound is 1 and ω = 2π/λ), a [`ScalarWave`](@ref). The material field `ε` is the relative
-compressibility `κ⁻¹`: air is 1 and the solid is `1/κ_solid`, so a `DesignRegion`
-with `ε_max = 1/κ_solid` interpolates between them, and `ρ⁻¹` follows the same linear
-interpolation from 1 to `1/ρ_solid`. A point source is a monopole (volume velocity).
+Pressure acoustics, `−∇·(ρ⁻¹∇)p − ω²κ⁻¹p = b`, in units where the background fluid has `ρ = κ = 1`. The material
+field is the relative compressibility `κ⁻¹`: use `ε_max = 1/κ_solid` in `DesignRegion`. A point source is
+a monopole.
+
+- `ω_pml`: frequency at which the PML is evaluated, normally the target frequency.
+- `ρ_solid`, `κ_solid`: density and bulk modulus of the solid, relative to the fluid.
 """
 function AcousticHelmholtz(g::Grid; ω_pml::Real, ρ_solid::Real, κ_solid::Real)
     s = (1 / ρ_solid - 1) / (1 / κ_solid - 1)           # dρ⁻¹/dκ⁻¹ along the interpolation

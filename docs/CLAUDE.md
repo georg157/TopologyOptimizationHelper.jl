@@ -16,5 +16,7 @@ The website, built with Documenter.jl. The READMEs explain the code; the site is
 - Put tutorial code in `@example` blocks so that it runs at every build. Keep the whole build under a few minutes:
   small grids, small budgets.
 - A new exported name must appear in `src/reference.md`; the build fails if it does not.
-- `src/notes.md` is generated: edit `src/optimize/README.md`.
+- A docstring of an exported name is a page of the manual: what it does in a sentence or two, then a list of its arguments. Put
+  implementation details and measurements in a comment above the docstring.
+- Leave variants that were tried and dropped off the site. They belong in `src/optimize/README.md`.
 - State results only with the setup they were measured on.

@@ -1,14 +1,14 @@
 # Scalar waves with the design in the mass: E_z in 2D (TM) and 1D optics.
 
+# A fixed ω_pml keeps K frequency-independent, so the resonance problem is a linear generalized eigenproblem
+# K u = ω₀² diag(ε) u.
 """
     ScalarHelmholtz(grid; ω_pml)
 
-Scalar wave equation `−∇²u − ω²ε(x)u = b` (units with c = 1, so ω = 2π/λ). This is the
-E_z (TM) polarization in 2D and normal incidence on a layered stack in 1D.
+Scalar wave equation `−∇²u − ω²ε(x)u = b`: the ``E_z`` polarization in 2D, normal incidence on a layered stack
+in 1D, scalar waves in 3D.
 
-The PML stretch is evaluated at the fixed frequency `ω_pml` (normally the design
-frequency). This keeps K frequency-independent, so the resonance problem is a *linear*
-generalized eigenproblem `K u = ω₀² diag(ε) u`.
+- `ω_pml`: frequency at which the PML is evaluated, normally the target frequency.
 """
 struct ScalarHelmholtz{N} <: AbstractResonanceProblem
     grid::Grid{N}

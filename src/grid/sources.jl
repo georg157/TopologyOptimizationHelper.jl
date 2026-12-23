@@ -1,14 +1,13 @@
 # Point sources on the grid's nodes.
 
+# Sharing between nodes keeps a source on a symmetry plane symmetric (e.g. at the centre of a grid with an even number of
+# nodes), so that symmetry reduction applies. The amplitude is not divided by the cell volume, as in the published paper
+# code; `vacuum_ldos` normalizes the LDOS.
 """
     point_source(grid, point; amplitude=1) -> Vector
 
-Discrete point source of total `amplitude` at `point` (or at a given `CartesianIndex`).
-On a node it is that node alone; between nodes it is shared among the surrounding nodes by
-multilinear weights, so a source on a symmetry plane (e.g. the centre of a grid with an even
-number of nodes) stays symmetric and symmetry reduction applies. The amplitude is *not*
-divided by the cell volume, consistent with the published paper code; normalize LDOS by
-`vacuum_ldos` to get enhancements.
+Point source at `point`, given as coordinates or as a `CartesianIndex`. Between nodes, the amplitude is shared
+among the surrounding nodes by multilinear interpolation.
 """
 function point_source(g::Grid{N}, p; amplitude = 1.0) where {N}
     b = zeros(typeof(float(amplitude)), size(g))

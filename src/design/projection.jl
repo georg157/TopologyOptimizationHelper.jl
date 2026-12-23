@@ -12,12 +12,15 @@ Identity projection: ρ̂ = ρ̃.
 struct NoProjection <: AbstractProjection end
 _project(::NoProjection, x̃, h2, R) = x̃, 1.0, 0.0
 
+# β = Inf gives a hard step, with zero gradient almost everywhere; `SubpixelProjection` is the one to use at β = ∞.
 """
     TanhProjection(β, η=0.5)
 
-Smoothed Heaviside threshold `ρ̂ = [tanh(βη) + tanh(β(ρ̃−η))] / [tanh(βη) + tanh(β(1−η))]`.
-`β = Inf` gives a hard step (zero gradient almost everywhere; use [`SubpixelProjection`](@ref)
-instead if you need β = ∞).
+Smoothed step that pushes the filtered density `ρ̃` toward 0 or 1:
+`[tanh(βη) + tanh(β(ρ̃ − η))] / [tanh(βη) + tanh(β(1 − η))]`.
+
+- `β`: steepness; 8 suits most designs. [`optimize_binary`](@ref) raises it by itself.
+- `η`: threshold.
 """
 struct TanhProjection <: AbstractProjection
     β::Float64

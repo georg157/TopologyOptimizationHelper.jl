@@ -10,16 +10,17 @@
 # per node) sets Young's modulus E(ε) and density ρ(ε) through user-given interpolations;
 # each cell uses the mean of its four nodes.
 
+# System size 2length(grid), lumped (diagonal) mass. Both K and M depend on ε and are complex symmetric.
 """
     Elasticity2D(grid; ω_pml, modulus, density, ν=0.3)
 
-Plane-stress elasticity `−∇·σ(u) − ω²ρu = f` on the cells of a 2D `grid`, with PMLs, two
-displacement components per node (system size `2length(grid)`) and the material field `ε`
-(one value per node). `modulus = (E, E′)` and `density = (ρ, ρ′)` are functions of a node
-value and their derivatives; for example, solid where `ε = 1` and a soft "void" elsewhere.
-Lumped (diagonal) mass. Both K and M depend on ε and are complex symmetric. The source is a
-force vector, e.g. [`point_force`](@ref); its LDOS is the power a time-harmonic point force
-injects (the mechanical admittance).
+Plane-stress elasticity in 2D, `−∇·σ(u) − ω²ρu = f`, with two displacement components per node. Its sources are
+forces, see [`point_force`](@ref), and its LDOS is the power that a time-harmonic point force injects.
+
+- `ω_pml`: frequency at which the PML is evaluated, normally the target frequency.
+- `modulus`, `density`: Young's modulus and density as functions of the material field, each given as a tuple
+  `(f, f′)` of the function and its derivative.
+- `ν`: Poisson's ratio.
 """
 struct Elasticity2D{E, R} <: AbstractResonanceProblem
     grid::Grid{2}
@@ -115,10 +116,9 @@ function mass_vjp(p::Elasticity2D, ε, a, c)
 end
 
 """
-    point_force(grid, x, direction) -> force vector for [`Elasticity2D`](@ref)
+    point_force(grid, x, direction) -> Vector
 
-A unit point force at the node nearest to `x` along the unit vector `direction`, as a
-vector of length `2length(grid)` (interleaved components).
+Unit point force for [`Elasticity2D`](@ref), at the node nearest to `x` and along the vector `direction`.
 """
 function point_force(g::Grid{2}, x, direction)
     b = zeros(ComplexF64, 2length(g))

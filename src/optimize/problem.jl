@@ -1,18 +1,21 @@
 # A cavity problem: the wave equation, the design region, the source and the target frequency.
 
+# For a `SymmetryReduced` physics the source is stored reduced (Pᵀb), and it must be symmetric. Any physics with a diagonal
+# mass (scalar, TE, acoustic, elastic, Maxwell) is reduced when the design region's symmetries leave the background
+# invariant and the source has a parity (±1) under each of them; vector fields transform as polar vectors.
 """
+    CavityProblem(grid, design, source, ω; normalize=true, symmetry_reduction=true)
     CavityProblem(physics, design, source, ω; normalize=true, symmetry_reduction=true)
 
-Everything needed to evaluate a cavity design:
-`physics` (an [`AbstractResonanceProblem`](@ref)), a `DesignRegion`, the source
-vector `b`, and the target frequency `ω`. With `normalize=true` LDOS values are reported
-as enhancements over the vacuum LDOS of the same source.
+The design problem to optimize: maximize the LDOS of `source` at the frequency `ω`.
 
-`source` is given on the full grid. For a `SymmetryReduced` `physics` it is stored
-reduced (`Pᵀb`), and it must be symmetric. Any physics with a diagonal mass (scalar, TE,
-acoustic, elastic, Maxwell) is reduced automatically (`symmetry_reduction=true`) when the
-design region's symmetries leave the background invariant and the source has a parity (±1)
-under each of them; vector fields transform as polar vectors.
+- `grid` or `physics`: a [`Grid`](@ref) selects [`ScalarHelmholtz`](@ref); pass another wave equation in its place.
+- `design`: a [`DesignRegion`](@ref).
+- `source`: a vector on the full grid, for example from `point_source`.
+- `ω`: the target frequency.
+- `normalize`: divide the LDOS by that of the same source in vacuum.
+- `symmetry_reduction`: solve only for the fields with the source's symmetry, if the design region, the background
+  and the source allow it. The results are the same up to round-off, and each solve is several times cheaper.
 """
 struct CavityProblem{P <: AbstractResonanceProblem, D <: DesignRegion, C <: Union{Nothing, Condensed}}
     physics::P
@@ -97,16 +100,7 @@ function _symmetry_reduced(physics::AbstractResonanceProblem, design, b)
     SymmetryReduced(physics, _orbits(physics, sym, map(i -> (1, -1)[i], k)))
 end
 
-"""
-    CavityProblem(grid, design, source, ω; symmetry_reduction=true, kwargs...)
-
-Convenience constructor using [`ScalarHelmholtz`](@ref) with the PML evaluated at `ω`.
-If the design region has symmetries and the background permittivity and the source are
-invariant under them, the problem is solved on the symmetric fields only
-(`SymmetryReduced`). That is exact for the LDOS of the source and its resonances, and
-it makes every solve several times cheaper. Set `symmetry_reduction=false` to solve on the
-full grid (same results up to round-off).
-"""
+# ScalarHelmholtz with the PML evaluated at ω
 CavityProblem(g::Grid, design::DesignRegion, b, ω::Real; kw...) =
     CavityProblem(ScalarHelmholtz(g; ω_pml = ω), design, b, ω; kw...)
 

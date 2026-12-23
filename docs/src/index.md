@@ -51,7 +51,7 @@ On x86-64 machines this also installs MKL (about 540 MB) for the multithreaded P
 - [Introduction](introduction.md): the equations solved, the discretization, units and scope.
 - [Algorithms](algorithms.md): each method with its references, assumptions and failure modes.
 - Tutorials: [a 2D cavity](tutorials/cavity.md) from start to finish, and [common tasks](tutorials/tasks.md).
-- Reference: the [exported functions](reference.md) and the [internal ones](internals.md).
+- [Reference](reference.md): every function, with its arguments.
 
 The source code and the issue tracker are on
 [GitHub](https://github.com/georg157/Uriel.jl).

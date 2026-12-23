@@ -159,7 +159,7 @@ Material loss is a positive imaginary part of ``ε``. A mode with a fraction ``f
 2. A. Taflove, A. Oskooi and S. G. Johnson, eds., *Advances in FDTD Computational Electrodynamics: Photonics and
    Nanotechnology*, Artech House (2013), chapter 4.
 3. G. Shaker, B. Martinez de Aguirre Jokisch, P. Chao and S. G. Johnson, "Eigenvalue-accelerated LDOS optimization of
-   high-Q optical resonances," [*Optics Express* **34**(5), 7629 (2026)](https://doi.org/10.1364/OE.585517).
+   high-Q optical resonances," [*Opt. Express* **34**, 7629 (2026)](https://doi.org/10.1364/OE.585517).
 4. K. S. Yee, "Numerical solution of initial boundary value problems involving Maxwell's equations in isotropic media,"
    [*IEEE Trans. Antennas Propag.* **14**, 302 (1966)](https://doi.org/10.1109/TAP.1966.1138693).
 5. W. C. Chew and W. H. Weedon, "A 3D perfectly matched medium from modified Maxwell's equations with stretched

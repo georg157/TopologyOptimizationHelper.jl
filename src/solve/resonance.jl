@@ -11,18 +11,24 @@ struct Resonance
 end
 
 """
-    quality_factor(ω₀) = Re ω₀ / (−2 Im ω₀)
+    quality_factor(ω₀) -> Float64
+    quality_factor(mode) -> Float64
+
+Quality factor `Re ω₀ / (−2 Im ω₀)` of a complex frequency, or of a mode from [`resonance`](@ref).
 """
 quality_factor(ω₀::Number) = -real(ω₀) / 2imag(ω₀)
 quality_factor(r::Resonance) = quality_factor(r.ω)
 
+# Shift-invert Arnoldi for K u = λ M u (λ = ω²) around σ = ω_guess². The eigenvalue is polished with the complex-symmetric
+# Rayleigh quotient uᵀKu / uᵀMu, which squares the eigenvector error: tol = 1e-8 gives ω₀ to ~1e-16.
 """
-    resonance(prob, ε, ω_guess; x0, tol=1e-8) -> Resonance
+    resonance(physics, ε, ω_guess; x0, tol=1e-8) -> Resonance
 
-The resonance of `K u = λ M u` closest to `ω_guess` (λ = ω²), by shift-invert Arnoldi around
-`σ = ω_guess²` from the start vector `x0`. The eigenvalue is polished with the
-complex-symmetric Rayleigh quotient `uᵀKu / uᵀMu`, which squares the eigenvector error:
-`tol = 1e-8` on the Arnoldi residual gives ω₀ to ~1e-16.
+The mode whose frequency is closest to `ω_guess`, for the permittivity `ε`. The result has the complex frequency `ω`
+(negative imaginary part for a leaky mode), the field `u` with unit 2-norm, and `converged`.
+
+- `x0`: start vector of the Arnoldi iteration.
+- `tol`: tolerance on the Arnoldi residual.
 """
 function resonance(
     prob::AbstractResonanceProblem,
