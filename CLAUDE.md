@@ -9,8 +9,8 @@ their reasons, and the tests that guard that code.
 
 ## What this is
 A Julia package for topology optimization of resonant cavities (maximize the LDOS of a
-resonance at a target frequency). It backs Optics Express 34(5), 7629 (preprint arXiv:2511.16643) and arXiv:2610.42003 (Gearbox cavities)
-(see `CITATION.bib`). Tag `paper-v1` is the frozen paper code: never move or delete it.
+resonance at a target frequency). It is the code behind Optics Express 34(5), 7629 (preprint arXiv:2511.16643) and
+arXiv:2610.42003 (Gearbox cavities); see `CITATION.bib`. Tag `paper-v1` is the frozen paper code: never move or delete it.
 Branch `george-paper` keeps the paper's algorithm (architectural changes and bug fixes only); `main`
 replaces it with the pole-matched objective (`optimize_gray`, `optimize_binary`).
 
@@ -44,14 +44,14 @@ replaces it with the pole-matched objective (`optimize_gray`, `optimize_binary`)
 2. **Files inside a folder have no cycles either:** file f depends on g when f uses a name first
    defined in g (adding methods to g's function counts). Types used in signatures or fields must be
    included before their use.
-3. **Docs:** every folder of code has a README.md (humans: what problem it solves, how, an example that runs,
-   trade-offs) and a CLAUDE.md (agents: context, rules with reasons, tests, common changes). Each
+3. **Docs:** every folder of code has a README.md (humans who know Maxwell's equations: what problem it solves, how, an
+   example that runs, limitations) and a CLAUDE.md (agents: context, rules with reasons, tests, common changes). Each
    CLAUDE.md links ↑ to its parent's only, and the parent links ↓ to it. All relative links resolve.
    `.github/` has neither: GitHub would show a README there on the front page instead of the root one.
 4. Core code never depends on `examples/` or `benchmark/`, and never on plotting.
 
 ## Experimentation philosophy
-Build up by dimension: 1D → 2D → 3D. Get each one excellent before moving up, then carry every
+Build up by dimension: 1D → 2D → 3D. Settle each one before moving up, then carry every
 speed-up, simplification or fix found at a higher dimension back down to the lower ones and
 re-measure there (e.g. the active-set retraction, found in 2D, gave 5× in 1D). Compare at
 equal factorizations and equal wall time, over several seeds. Keep what wins, drop what doesn't.

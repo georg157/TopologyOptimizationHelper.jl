@@ -1,14 +1,14 @@
-# `bounds/` — the limit for any structure
+# `bounds/`: upper bounds on the LDOS
 
 ↑ [`src/`](../README.md)
 
-The optimizer returns a cavity with an LDOS of 60 000. Is that good? This layer answers by computing a
-number that **no** structure in the same region, made of the same materials, can exceed. If the design is
-close to it, stop. If it is far below, either better designs exist or the bound is loose.
+This layer computes a number that the LDOS of **no** structure in the design region, made of the given materials, can
+exceed. A design close to it is close to globally optimal. For a design far below it, either better designs exist
+or the bound is loose.
 
-The idea: a structure is a list of yes/no choices, far too many to check. But the currents in any
-structure must conserve power. Drop everything except that rule and the problem becomes one that can be
-solved exactly. Its best value is at least as high as that of any real structure, so it is a bound.
+The polarization currents in any structure conserve power. Maximizing the LDOS over all currents that satisfy only this
+condition is a relaxation of the design problem, and its Lagrange dual is a convex problem whose value bounds the LDOS of
+every structure.
 
 ## Example
 
@@ -23,20 +23,20 @@ limit, info = ldos_bound(problem)                       # at a single frequency
 limit100, _ = ldos_bound(problem; q_bandwidth = 100)    # averaged over a bandwidth ω/100
 ```
 
-## Trade-offs
+## Limitations
 
-- **Lossless materials have no limit at a single frequency:** Q can grow forever, so the bound is `Inf`.
+- **Lossless materials have no bound at a single frequency:** Q is unbounded, so the result is `Inf`.
   Give `ε_max` some loss, or a finite `q_bandwidth`.
 - **Only for `ScalarHelmholtz`.** It needs a dense matrix over the design's nodes, so it suits a few
   thousand of them.
-- **`clusters`** splits the power rule over blocks of the region: tighter, but slower.
-- A bound is not a target. Real designs may be unable to reach it; the measurements below show by how much.
+- **`clusters`** imposes power conservation on each block of the region separately, which is tighter but slower.
+- The bound is not necessarily attainable. The measurements below give the gaps.
 
 ## Files
 
 | file | contents |
 |---|---|
-| [`Bounds.jl`](Bounds.jl) | the module: what it uses and offers |
+| [`Bounds.jl`](Bounds.jl) | the module, its imports and exports |
 | [`bound.jl`](bound.jl) | `ldos_bound` |
 | [`dual.jl`](dual.jl) | the convex problem behind it and its minimization |
 
@@ -45,7 +45,7 @@ limit100, _ = ldos_bound(problem; q_bandwidth = 100)    # averaged over a bandwi
 **Upper bounds** ([`ldos_bound`](bound.jl)). These bound the LDOS that *any* structure in the
 design region can reach, by the Lagrange dual of the problem relaxed to power-conservation
 constraints over clusters of design nodes (Kuang & Miller, PRL 125, 263607 (2020); Chao et al.,
-Rep. Prog. Phys. 85, 126401 (2022)). Any feasible dual point is a valid bound, and the dual is
+[Nat. Rev. Phys. 4, 543 (2022)](https://doi.org/10.1038/s42254-022-00468-w)). Any feasible dual point is a valid bound, and the dual is
 minimized by Newton's method from a closed-form feasible start; with several clusters the
 minimum lies on the boundary of the feasible set, so an interior-point (log-det barrier)
 method takes over. A 3λ × 3λ region (2025 nodes)
@@ -57,14 +57,14 @@ bounded only with material loss. Measured on the problems above, with Q_bw = 10 
 | source at the centre | 15 / 153 / 1.5e3 / 1.5e4 (= 1.53 Q_bw) | LDOS ≈ 1.0 Q (designs at 65–90 % of the per-Q limit) |
 | source outside | 1.8 / 4.2 / 17 / 88 (lossy: ≤ 955 at a single frequency) | 50 at Q ≈ 1.5e4 |
 
-16 clusters tighten these by about 1 %. The table explains the outside case. A broad window
-can gain at most about 2 there, so the broad stage optimizes a near-field reflector rather than
-a resonator, and continuation cannot help. The room left is at high Q, up to the
-single-frequency bound.
+16 clusters tighten these by about 1 %. With the source outside, a broad window can gain at most
+about 2, so a broad stage optimizes a near-field reflector and not a resonator, and continuation in the
+window does not help. The remaining room is at high Q, up to the single-frequency bound.
 
-**How tight is it?** It depends on the regime (2D TM, source at the centre, resolution 16–30).
+**Tightness** depends on the regime (2D TM, source at the centre, resolution 16–30).
 
-*Bandwidth-averaged LDOS, the regime of Chao et al.: near-tight.* Designs optimized directly
+*Bandwidth-averaged LDOS: nearly tight, as in Chao et al.,
+[Nanophotonics 12, 549 (2023)](https://doi.org/10.1515/nanoph-2022-0600).* Designs optimized directly
 for `averaged_ldos` (L-BFGS, 2–3 random starts) against the bound with 8 clusters:
 
 | q_bandwidth | 10 – 10³ | 10⁴ | 10⁵ | ∞ (single frequency) |
@@ -109,10 +109,10 @@ it does not (2D, resolution 20, 1000 factorizations, single-frequency bound):
 | off-centre | 2.6e4 – 4.5e4 | 5.4e2 / 8.4e3 | 1.1e3 – 3.7e4 | 1.0e6 |
 | outside | 8 – 245 (median 174) | 182 / 10 | 27 – 162 | 7.4e2 |
 
-Why: the dual's optimum is not a structure. A structure needs χ = p*/(Δu) real and in [0, 1]
+The reason is that the dual's optimum is not a structure. A structure needs χ = p*/(Δu) real and in [0, 1]
 on every node; over 1–8 clusters about half of |p*|² (49–58%) sits where Re χ lies outside
-[0, 1] (permittivities below ε_min or above ε_max), while Im χ is near 0. Clamping that to a
-design destroys the field: the seed itself has LDOS 0.3–3 (the bound is 10⁶) and its nearest
+[0, 1] (permittivities below ε_min or above ε_max), while Im χ is near 0. After clamping, the field is
+no longer the same: the seed itself has LDOS 0.3–3 (the bound is 10⁶) and its nearest
 mode has Q ≈ 30. It is not a cavity, and as a near-binary start it also stalls the gray climb
 (blended toward 0.5 it is on par with random starts at the centre and worse elsewhere). The
 same unphysical polarization is what makes the bound loose. The best random-start designs reach about 5% of the bound (air-core starts about 20%) with

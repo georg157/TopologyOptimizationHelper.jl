@@ -1,4 +1,4 @@
-# `test/` — test suite
+# `test/`: test suite
 
 ↑ [Repository root](../README.md) · ↓ [`typecheck/`](typecheck/README.md)
 

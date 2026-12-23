@@ -1,22 +1,21 @@
-# `src/` — package source
+# `src/`: package source
 
 ↑ [Repository root](../README.md)
 
-The package is six layers, each answering one question and each in its own folder. Read them in order:
-a layer uses only the ones above it, so nothing you have not met yet is needed to follow it.
+The package has six layers, one folder each. A layer uses only the ones above it in this table.
+
+| folder | contents |
+|---|---|
+| [`grid/`](grid/README.md) | the computational domain: nodes, masks, sources, symmetry |
+| [`waves/`](waves/README.md) | the discretized wave equations, `K(ε)` and `M(ε)` |
+| [`design/`](design/README.md) | the map from design variables to material, with [`ssp/`](design/ssp/README.md) for binary designs |
+| [`solve/`](solve/README.md) | LDOS, resonances and gradients of one structure |
+| [`optimize/`](optimize/README.md) | the objective and the optimizers |
+| [`bounds/`](bounds/README.md) | upper bounds on the LDOS of any structure |
 
 Each folder is a Julia module. Its first file, named after the module (`Grids.jl`, `Waves.jl`, ...),
-lists what the layer takes from others and what it offers. Because a module can only use modules loaded
-before it, a cycle between layers is not just discouraged: it does not load.
-
-| folder | question it answers |
-|---|---|
-| [`grid/`](grid/README.md) | where: the simulation box |
-| [`waves/`](waves/README.md) | which wave: light, sound or vibration |
-| [`design/`](design/README.md) | what may change: from design variables to material, with [`ssp/`](design/ssp/README.md) for binary designs |
-| [`solve/`](solve/README.md) | how good is this structure: LDOS, resonance, gradients |
-| [`optimize/`](optimize/README.md) | which structure is best |
-| [`bounds/`](bounds/README.md) | how good could any structure be |
+lists what the layer imports and exports. A module can only use modules loaded before it, so a cycle
+between layers does not load.
 
 [`TopologyOptimizationHelper.jl`](TopologyOptimizationHelper.jl) loads the layers in this order and
 exports the names a script needs.
@@ -29,16 +28,16 @@ p ──design/──▶ ε ──waves/──▶ A(ω) = K − ω²M(ε) ──
           optimize/ repeats this until the design stops improving
 ```
 
-## Where do I look?
+## Where to make a change
 
-| I want to ... | go to |
+| to | see |
 |---|---|
 | change the shape of the design region, or the source | [`grid/`](grid/README.md) |
-| optimize a different kind of wave | [`waves/`](waves/README.md), "How to add a wave type" |
+| add a wave equation | [`waves/`](waves/README.md), "Adding a wave equation" |
 | control feature size, symmetry or fixed parts | [`design/`](design/README.md) |
-| know the LDOS or Q of a structure I already have | [`solve/`](solve/README.md) |
-| understand or change the search | [`optimize/`](optimize/README.md) |
-| know how much better a design could get | [`bounds/`](bounds/README.md) |
+| compute the LDOS or Q of a given structure | [`solve/`](solve/README.md) |
+| change the optimization algorithm | [`optimize/`](optimize/README.md) |
+| bound the LDOS from above | [`bounds/`](bounds/README.md) |
 
 ## Internal names
 

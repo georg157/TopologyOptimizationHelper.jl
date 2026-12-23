@@ -2,8 +2,8 @@
 
 ↑ [src/CLAUDE.md](../CLAUDE.md) · human docs: [README.md](README.md)
 
-Upper limits on the LDOS of any structure in the design region. Read this before touching a sign: a wrong
-one still looks plausible.
+Upper bounds on the LDOS of any structure in the design region. Read this before changing a sign: a wrong
+one still gives plausible numbers.
 
 ## Context
 - Entry file: `Bounds.jl`. Uses every layer above; nothing uses it.

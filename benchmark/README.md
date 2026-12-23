@@ -1,4 +1,4 @@
-# `benchmark/` — performance measurements and the legacy implementation
+# `benchmark/`: performance measurements and the legacy implementation
 
 ↑ [Repository root](../README.md)
 
@@ -52,6 +52,10 @@ escapes), as of commit 946f48a.
 | off-centre | 2 | 4.1e4 (57 s) | 4.4e4 (50 s) | 4.3e4 (45 s) | 2.5e4 (261 s) |
 | outside | 1 | 168 (42 s) | 163 (64 s) | 2.4, off target (38 s) | 62 (140 s) |
 | outside | 2 | 268 (44 s) | 239 (55 s) | 174 (49 s) | 25 (127 s) |
+
+Against the previous default, the current code gives 0.96–1.1× the LDOS at the centre, 1.6–2.0× off-centre and
+2.7–11× outside, in 22–37 % of the time. For the earlier code these ratios were 1.5–1.8× off-centre and 2.6–10×
+outside.
 
 Cycling between gray and binary stages beat a single gray→binary pass on 5 of 6 runs.
 

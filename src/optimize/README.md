@@ -1,24 +1,22 @@
-# `optimize/` — the best structure
+# `optimize/`: the objective and the optimizers
 
 ↑ [`src/`](../README.md)
 
-What to maximize, and how to search for it. The two live together because the search follows a ridge
-that the objective defines.
+This layer defines the quantity to maximize and the search. Both are in one folder because the search follows a
+ridge that the objective defines.
 
 ## The problem
 
-A good cavity has a very sharp resonance, and that is exactly what makes it hard to find. At Q = 10⁵ the
-LDOS drops to half if the resonance moves by 0.0005 % in frequency. Nearly every change to the design moves
-it further than that. Seen from an optimizer, the landscape is a knife edge: high along the top, with a
-cliff on either side. Plain gradient ascent steps off the edge and has to shrink its steps to nothing.
+At Q = 10⁵ a detuning of 0.0005 % halves the LDOS, and nearly every change of the design shifts the resonance by
+more than that. As a function of the design, the LDOS has a narrow ridge along Re ω₀ = ω, and gradient ascent is
+limited to steps as short as the ridge is wide. The optimizer handles this in three ways:
 
-The approach has three parts:
-
-1. **A smoother score.** Average the LDOS over a frequency window as wide as the resonance's distance from
-   the target. Far away the window is wide and the slope gentle; on target it is the resonance's own width.
-2. **Walk along the edge.** Once on target, step only in directions that keep the frequency, and correct
-   any small drift after each step.
-3. **Go gray to binary in stages**, and go back to gray while that still helps.
+1. **Smoothed objective.** The LDOS is averaged over a frequency window as wide as the resonance's distance from
+   the target. Far away the window is wide and the objective smooth. On target the window is the
+   resonance's own linewidth.
+2. **Ridge following.** Once on target, steps are tangent to the ridge, and a Newton correction removes the
+   remaining detuning after each step.
+3. **Gray to binary in stages**, returning to gray while that still improves the binary design.
 
 ## Example
 
@@ -26,7 +24,7 @@ The approach has three parts:
 using TopologyOptimizationHelper
 
 ω = 2π
-grid = Grid(5.0; resolution = 30)                    # 1D: a stack of layers
+grid = Grid(5.0; resolution = 30)                    # 1D: a layered stack
 design = DesignRegion(grid, box_mask(grid, 5.0); ε_max = 12)
 problem = CavityProblem(grid, design, point_source(grid, center(grid)), ω)
 result = optimize_gray(problem, fill(0.5, length(design)); maxeval = 100)
@@ -35,70 +33,81 @@ result.value, result.Q, result.return_code
 
 `optimize_binary` is called the same way and needs a filtered design. Both return a `CavityResult`: the
 design `p`, the material `ε`, the LDOS enhancement `value`, `Q`, the `resonance` with its field, and the
-`history` of every design tried.
+`history` of every design evaluated.
 
-## Trade-offs
+## Limitations
 
-- **It finds a good local optimum, not the best one.** Different starts give different cavities. What is
-  guaranteed, and what is not, is in [`proofs/`](../../proofs/README.md); how much room is left is what
-  [`bounds/`](../bounds/README.md) estimates.
-- **Each design costs a factorization.** That is what makes sharp resonances easy, and what limits the
+- **Local optima.** Different starts give different cavities. [`proofs/`](../../proofs/README.md) states what is
+  guaranteed, and [`bounds/`](../bounds/README.md) computes an upper bound.
+- **One factorization per design.** Direct solves make sharp resonances tractable, and their memory limits the
   size of 3D problems.
 
 ## Files
 
 | file | contents |
 |---|---|
-| [`Optimize.jl`](Optimize.jl) | the module: what it uses and offers |
+| [`Optimize.jl`](Optimize.jl) | the module, its imports and exports |
 | [`problem.jl`](problem.jl) | `CavityProblem`: wave equation, design region, source and target frequency |
-| [`objective.jl`](objective.jl) | `PoleObjective`: the number to maximize, with its gradient |
-| [`ridge.jl`](ridge.jl) | staying on the target frequency |
+| [`objective.jl`](objective.jl) | `PoleObjective`: the objective, with its gradient |
+| [`ridge.jl`](ridge.jl) | `retract`: back onto the target frequency |
 | [`lbfgs.jl`](lbfgs.jl) | `lbfgs_box`: L-BFGS with bounds and a known stiff direction |
 | [`gray.jl`](gray.jl) | `optimize_gray`: climb, then follow the ridge |
-| [`binary.jl`](binary.jl) | `optimize_binary`: gray, sharper, then exactly binary |
+| [`binary.jl`](binary.jl) | `optimize_binary`: gray, ramp, then exactly binary |
 | [`result.jl`](result.jl) | `CavityResult` |
 
-## How it works
+## Method and measurements
+
+References and assumptions are in the [Algorithms](../../docs/src/algorithms.md) page of the manual.
 
 **Objective** ([`PoleObjective`](objective.jl)). Three solves with one factorization of A(ω)
 give x = A⁻¹b, y = A⁻¹Mx, w = A⁻¹My, and from them the Padé estimate of the resonance the
 source excites, ω̂₀² = ω² + xᵀMx / xᵀMy, with an exact holomorphic gradient. The objective is
 log LDOS at ω + iW, W = |ω̂₀ − ω|: the LDOS averaged over a Lorentzian as wide as the pole's
 distance from the target. On target it is the LDOS averaged over the mode's own linewidth;
-detuning lowers it smoothly. No eigensolve, mode tracking or frequency constraint. W is capped
-at the transit linewidth Γₜ = 1/(nD) (D the design region's extent, n = √Re ε_max): before any
-mode dominates, the one-pole fit can land anywhere, even in the upper half-plane (3D, res 14:
-the uncapped run averaged over a broad band and stalled at LDOS 3; capped, 5.4 × 10³ in 1000
-LUs).
+detuning lowers it smoothly. There is no eigensolve, mode tracking or frequency constraint.
+
+W is capped at the transit linewidth Γₜ = 1/(nD) (D the design region's extent, n = √Re ε_max). Before any
+mode dominates, the one-pole fit can land anywhere, even in the upper half-plane. In 3D at resolution 14
+the uncapped run averaged over a broad band and stalled at LDOS 3; the capped run reached 5.4 × 10³ in 1000
+factorizations.
 
 **Climb, then ridge** ([`optimize_gray`](gray.jl)). L-BFGS ([`lbfgs_box`](lbfgs.jl))
 climbs with the detuning gradient ∇δ, δ = Re ω̂₀ − ω, built into its initial Hessian as a
 known stiff direction (curvature Γ²/(δ² + Γ²)²), until the pole is a resonance (below) and ω
-is within its linewidth. It
-then follows the ridge δ = 0: every trial point is pulled back by Newton's method on δ
-([`retract`](ridge.jl), active-set steps, to within 0.1 linewidth: usually one
-factorization), and the gradient is taken tangent to the ridge on the free pixels. Retracting
-to 10⁻⁶ linewidths took about 3 factorizations per trial point and gave 1.5–4× lower LDOS at
-equal LUs (2D 8 seeds × 3 cases, 3D 3 seeds, 1D); no retraction at all drifts off the ridge. At high Q the ridge is narrower than any
-useful step, so straight steps fall off it while steps along it stay long. The landscape
-along the ridge is a narrow valley (2–4 stiff concave directions, the rest flat; measured
-2D, res 30), which sets the step lengths L-BFGS can take.
+is within its linewidth. It then follows the ridge δ = 0: every trial point is pulled back by Newton's
+method on δ ([`retract`](ridge.jl), active-set steps, to within 0.1 linewidth: usually one
+factorization), and the gradient is taken tangent to the ridge on the free pixels.
+
+Retracting to 10⁻⁶ linewidths took about 3 factorizations per trial point and gave 1.5–4× lower LDOS at
+equal factorizations (2D 8 seeds × 3 cases, 3D 3 seeds, 1D). Without retraction the iterates drift off the
+ridge. At high Q the ridge is narrower than any useful step, so straight steps leave it while steps along
+it stay long. The landscape along the ridge is a narrow valley (2–4 stiff concave directions, the
+rest flat; measured in 2D at resolution 30), which limits the step length of L-BFGS.
 
 **Binary designs** ([`optimize_binary`](binary.jl)). Each pass runs gray (tanh) → ramp → exactly
 binary (β = ∞, subpixel-smoothed). In the ramp β doubles until the resonance survives the step to
 β = ∞: pulled back onto the ridge, the binary design keeps at least half the LDOS, what a detuning
-of one linewidth costs. A stage leaves once its second half progressed three times more slowly
-than its first, but none before the run has found a resonance (a pole that outlives one light
-transit of the design region), and a binary stage gets at least as many pole solves as everything
+of one linewidth costs. A stage ends once its second half progressed three times more slowly
+than its first, but never before the run has found a resonance (a pole that outlives one light
+transit of the design region). A binary stage gets at least as many pole solves as everything
 before it. While passes improve, the next one starts from the best binary design; then the rest
-of the budget goes to a binary stage. Against jumping from gray to β = ∞ in every pass (2D, res
-16, LDOS geometric mean): centred 1.08× at 300 pole solves (70 seeds) and 1.09× at 1000 (36),
-off-centre 1.25× at 300 (25); from a softer start (β = 4, ε = 12, res 10) 2.0× at 200 and 2.8× at
-600 (60 seeds). In 3D (Maxwell, res 14, 1000 solves, 3 seeds) 6.0 / 7.3 / 6.2 × 10³
-against 5.4 / 6.2 / 6.1 × 10³.
+of the budget goes to a binary stage.
 
-**Precision floor of lossless designs.** Unregularized, the optimizer drives Q to about
-10¹⁴–10¹⁵, where Im ω₀ ≈ Re ω₀/2Q is below the round-off of the eigenvalue. Q, the LDOS at
+Compared with jumping from gray to β = ∞ in every pass (ratio of the geometric-mean LDOS):
+
+| case | pole solves | seeds | ratio |
+|:---|---:|---:|---:|
+| 2D, resolution 16, centred source | 300 | 70 | 1.08 |
+| 2D, resolution 16, centred source | 1000 | 36 | 1.09 |
+| 2D, resolution 16, off-centre source | 300 | 25 | 1.25 |
+| 2D, softer start (β = 4, ε = 12, resolution 10) | 200 | 60 | 2.0 |
+| 2D, softer start (β = 4, ε = 12, resolution 10) | 600 | 60 | 2.8 |
+
+In 3D (Maxwell, resolution 14, 1000 solves, 3 seeds) the LDOS is 6.0 / 7.3 / 6.2 × 10³ against
+5.4 / 6.2 / 6.1 × 10³.
+
+**Precision floor of lossless designs.** Without loss the optimizer drives Q to about
+10¹⁴–10¹⁵, where Im ω₀ ≈ Re ω₀/2Q is below the round-off of the eigenvalue. Q and the LDOS at
 Re ω₀ are then noise, and the LDOS can turn negative (paper-v1 crashed in `log` here).
 `PoleObjective` raises `PrecisionLimitError` on a non-positive LDOS; `optimize_gray` stops
 once its steps no longer resolve the detuning (code `:STALLED`). The remedy is material loss
@@ -106,24 +115,39 @@ once its steps no longer resolve the detuning (code `:STALLED`). The remedy is m
 
 ## What did not work
 
-Measured; don't redo without a new idea. Ramping β only as far as ω stays inside the linewidth
-without a retraction (β crawls: 0.3–0.6×), or by the largest step that keeps half the LDOS (still
-crawls: 0.6–0.9×); a single gray → ramp → binary pass (best at 300 solves, but it locks in: 3D
-seed 2 stuck at 1.6 × 10³); Newton–Krylov ridge steps (+20 % per
-factorization, slower at equal time); L-BFGS memory 30–300; BB1 or geometric-mean initial
-scaling; a line-search drift predictor; LU reuse with GMRES in the retraction (2× slower in
-2D); chord Newton in the retraction (more factorizations per retraction, lower LDOS);
-resolution continuation (+13–40 % in 2D but the level choice is a schedule; worse in 1D);
-L-BFGS memory carried across `optimize_binary` stages (better off-centre, worse elsewhere),
-or only its step scale (27/48 wins, ≈ 1.0× except on the weak outside case); binary-only
-stages after the first cycle (re-measured with the 0.1-linewidth retraction: 0.6–0.9×);
-the one-pole model G(Δ) = a + c/(Δ₀ − Δ) from the moments bᵀx, xᵀMx, xᵀMy in place of the
-solve at ω + iW (exact gradient, no solve; it runs away where no pole dominates, and with a
-moment check it is only ≈ 9 % faster in 2D and equal in 3D once the retraction is cheap;
-without the check, 0.4–1.0× once the retraction is cheap); harmonic-mean face/edge averaging of
-ε (TE: second → ~1.5 order on a dielectric disc; Maxwell: 20× worse on a sphere mode whose
-field is tangential: the right rule depends on the field direction, so only anisotropic
-averaging can win); complex-shifted-Laplacian multigrid as a GMRES preconditioner on an
-optimized 2D cavity (no convergence in 1000 iterations with 4 levels; 880 with 2 levels and
-the resonance deflated; deflation is indispensable, the coarse grids cannot represent the
-wavelength in ε = 6).
+These variants were measured and dropped. Factors are LDOS ratios to the method above unless stated otherwise.
+
+**Stages and projection**
+
+- Ramping β only as far as ω stays inside the linewidth, without a retraction: β advances too slowly, 0.3–0.6×.
+- Ramping β by the largest step that keeps half the LDOS: still too slow, 0.6–0.9×.
+- A single gray → ramp → binary pass: best at 300 solves, but it cannot leave a poor design (3D seed 2
+  stuck at 1.6 × 10³).
+- Binary-only stages after the first cycle: 0.6–0.9×, re-measured with the 0.1-linewidth retraction.
+- Resolution continuation: +13–40 % in 2D, but the choice of levels is a schedule, and it is worse in 1D.
+
+**L-BFGS and line search**
+
+- Newton–Krylov ridge steps: +20 % per factorization, slower at equal time.
+- L-BFGS memory of 30–300.
+- BB1 or geometric-mean initial scaling.
+- A line-search drift predictor.
+- L-BFGS memory carried across `optimize_binary` stages: better off-centre, worse elsewhere. Carrying only its step
+  scale: 27/48 wins, ≈ 1.0× except on the weak outside case.
+
+**Retraction and objective**
+
+- LU reuse with GMRES in the retraction: 2× slower in 2D.
+- Chord Newton in the retraction: more factorizations per retraction, lower LDOS.
+- The one-pole model G(Δ) = a + c/(Δ₀ − Δ) from the moments bᵀx, xᵀMx, xᵀMy in place of the solve at ω + iW. Its
+  gradient is exact and it needs no solve, but it runs away where no pole dominates. With a moment check it is only
+  ≈ 9 % faster in 2D and equal in 3D once the retraction is cheap; without the check, 0.4–1.0×.
+
+**Discretization and solvers**
+
+- Harmonic-mean face or edge averaging of ε. TE: the convergence drops from second to about 1.5 order on a dielectric disc.
+  Maxwell: 20× worse on a sphere mode whose field is tangential. The right rule depends on the field direction, so
+  only anisotropic averaging can improve on the present one.
+- Complex-shifted-Laplacian multigrid as a GMRES preconditioner on an optimized 2D cavity: no convergence in 1000
+  iterations with 4 levels, and 880 iterations with 2 levels and the resonance deflated. Deflation is indispensable, and the
+  coarse grids cannot represent the wavelength in ε = 6.

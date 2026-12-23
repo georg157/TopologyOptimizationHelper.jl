@@ -2,7 +2,7 @@
 
 ↑ [src/CLAUDE.md](../CLAUDE.md) · human docs: [README.md](README.md)
 
-Answers for one structure: LDOS, resonances, gradients, and two exact ways to solve a smaller system. Read
+LDOS, resonances and gradients of one structure, and two exact reductions to a smaller system. Read
 this before touching a factorization, a gradient formula or `Condensed`.
 
 ## Context

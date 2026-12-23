@@ -3,7 +3,7 @@
 ↑ [src/CLAUDE.md](../CLAUDE.md) · human docs: [README.md](README.md)
 
 The problem, the objective and the search. Read this before changing anything that decides which design is
-tried next. This is the most measured part of the package: most obvious ideas have been tried.
+tried next. Most obvious variants have already been measured; see "What did not work" in README.md.
 
 ## Context
 - Entry file: `Optimize.jl`. Uses every layer above. Used by `bounds/`.

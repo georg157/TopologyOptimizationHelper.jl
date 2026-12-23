@@ -1,21 +1,20 @@
-# `waves/` — the wave equations
+# `waves/`: the wave equations
 
 ↑ [`src/`](../README.md)
 
-*Which* wave is being trapped. Light, sound and vibration obey different equations, but each can be
-written with two sparse matrices that depend on the material `ε`:
+Every wave equation in the package is discretized into two sparse matrices that depend on the material `ε`:
 
 ```
 K(ε) u = ω² M(ε) u            K: stiffness, M: mass, u: the field, ω: the frequency
 ```
 
-Each file here builds `K` and `M` for one kind of wave, and their derivatives with respect to `ε`.
-Nothing is solved. The solvers and optimizers only see `K` and `M`, which is why the same optimizer
-designs a laser cavity and a mechanical resonator.
+Each file here builds `K` and `M` for one equation, and their derivatives with respect to `ε`. The solvers and
+optimizers use only these matrices, so they apply to every equation unchanged. The continuous equations are in the
+[Introduction](../../docs/src/introduction.md) of the manual.
 
-## Which one do I need?
+## Available equations
 
-| wave | type | what `ε` means |
+| wave | type | meaning of `ε` |
 |---|---|---|
 | light in 1D; 2D with E out of plane; scalar waves in 3D | `ScalarHelmholtz` | permittivity |
 | light in 2D with H out of plane | `TEHelmholtz` | permittivity |
@@ -23,8 +22,8 @@ designs a laser cavity and a mechanical resonator.
 | sound | `AcousticHelmholtz` | relative compressibility 1/κ |
 | vibration of a 2D plate | `Elasticity2D` | fraction of stiff material |
 
-`CavityProblem(grid, design, source, ω)` uses `ScalarHelmholtz`. For the others, build the wave first
-and pass it instead of the grid:
+`CavityProblem(grid, design, source, ω)` uses `ScalarHelmholtz`. For the others, construct the wave equation
+and pass it in place of the grid:
 
 ```julia
 using TopologyOptimizationHelper
@@ -36,10 +35,10 @@ design = DesignRegion(grid, box_mask(grid, (2.0, 2.0)); ε_max = 6, filter_radiu
 problem = CavityProblem(wave, design, point_source(grid, center(grid)), ω)
 ```
 
-## How to add a wave type
+## Adding a wave equation
 
-You need its `K` and `M`, both **complex symmetric** (equal to their transpose, without conjugation).
-Every gradient formula relies on that. Loss and PML make them complex, not Hermitian.
+`K` and `M` must be **complex symmetric** (equal to their transpose, without conjugation), because every gradient
+formula relies on it. Loss and PML make them complex and not Hermitian.
 
 1. Subtype `AbstractResonanceProblem` in a new file here and define the five functions in
    [`interface.jl`](interface.jl):
@@ -65,7 +64,7 @@ Every gradient formula relies on that. Loss and PML make them complex, not Hermi
 
 | file | contents |
 |---|---|
-| [`Waves.jl`](Waves.jl) | the module: what it uses and offers |
+| [`Waves.jl`](Waves.jl) | the module, its imports and exports |
 | [`interface.jl`](interface.jl) | `AbstractResonanceProblem`: the five functions a wave type must define, and defaults for the rest |
 | [`helmholtz.jl`](helmholtz.jl) | `ScalarHelmholtz`: E_z in 2D, light in 1D, scalar waves in 3D |
 | [`scalar_wave.jl`](scalar_wave.jl) | `TEHelmholtz` (H_z) and `AcousticHelmholtz`, through the general `ScalarWave` |

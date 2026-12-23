@@ -1,19 +1,19 @@
-# `grid/` — the simulation box
+# `grid/`: the computational domain
 
 ↑ [`src/`](../README.md)
 
-Everything about *where*: the points the wave is computed on, which points a shape covers, and where
-the source sits. This layer knows nothing about waves or materials, so every other layer can use it.
+Nodes, masks, point sources and the action of grid symmetries. This layer contains no wave equation and no
+material.
 
-## Ideas to know
+## Conventions
 
 - **Grid.** Evenly spaced nodes. `Grid((Lx, Ly); resolution)` puts `resolution` nodes per unit length;
   with ω = 2π, one unit is one vacuum wavelength. Field arrays have `size(grid)`, x running fastest.
-- **PML.** Real cavities leak into open space. A *perfectly matched layer* around the box absorbs what
-  arrives, so it acts as if space went on. Its thickness `dpml` is added outside the size you ask for.
-- **Mask.** A true/false array saying which nodes are in a shape. Masks combine with `.&` and `.|`.
-- **Orbit.** Under a mirror or rotation, the nodes that map onto each other. A symmetric design needs
-  one variable per orbit instead of one per node.
+- **PML.** A perfectly matched layer of thickness `dpml` surrounds the domain. It is added outside the size
+  given to `Grid`.
+- **Mask.** A Boolean array of `size(grid)` that selects nodes. Masks combine with `.&` and `.|`.
+- **Orbit.** The set of nodes that a mirror or rotation maps onto each other. A symmetric design has one
+  variable per orbit.
 
 ## Example
 
@@ -35,7 +35,7 @@ whether the number of nodes is even or odd.
 
 | file | contents |
 |---|---|
-| [`Grids.jl`](Grids.jl) | the module: what it offers |
+| [`Grids.jl`](Grids.jl) | the module and its exports |
 | [`grid.jl`](grid.jl) | `Grid` in 1D, 2D or 3D, coordinates, distance to the PML |
 | [`masks.jl`](masks.jl) | boxes, balls, rings and the PML as sets of nodes |
 | [`sources.jl`](sources.jl) | `point_source` |

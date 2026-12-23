@@ -1,4 +1,6 @@
-# proofs/: what the optimizer guarantees
+# `proofs/`: properties of the optimizer
+
+↑ [Repository root](../README.md)
 
 This directory states what `optimize_binary` (and `optimize_gray`, `lbfgs_box` inside it)
 provably does. Each claim is written in plain mathematics below and checked by the Lean 4 proof in
@@ -12,7 +14,7 @@ Summary:
 |---|---|
 | 1. Every run terminates, with at most B stages for a budget of B factorizations | proven (Lean) |
 | 2. No design is revisited: neither a line-search iterate nor a best binary design | proven (Lean) |
-| 3. No stalling: only finitely many steps can make a large gain | proven (Lean) |
+| 3. Only finitely many steps can make a large gain | proven (Lean) |
 | 3′. Iterates approach a stationary point (gradient → 0) | standard theory, cited, under assumptions |
 | 4. The global maximum is reached | **not claimed** (see the end) |
 
@@ -40,7 +42,7 @@ and there can be at most `B` stages. Inside a stage every loop is bounded:
 
 Lean: `stages_le` (the definition of `stages` is accepted only because it terminates). ∎
 
-## Theorem 2 (no bouncing)
+## Theorem 2 (no revisits)
 
 *(a) Within a stage, every accepted line-search point has a strictly higher objective than the
 previous one. Hence no iterate repeats. (b) The successive best binary designs of
@@ -64,7 +66,7 @@ most, and that resonance can change during a run. Theorem 2 says it can change o
 strictly improving steps. The optimizer can therefore never cycle back to an earlier design or
 oscillate between two of them. It can still move from one mode to a better one.
 
-## Theorem 3 (no stalling: finitely many large steps)
+## Theorem 3 (finitely many large steps)
 
 *Suppose `f` is bounded above by `U` and every accepted step gains at least `dₖ ≥ 0`. Then for
 every `ε > 0`, at most `(U − f(p₀))/ε` steps gain `ε` or more, however long the run.*
@@ -75,8 +77,7 @@ all gains is at most `U − f(p₀)`. Each step that gains at least `ε` adds at
 
 Here `dₖ = c₁ |gₖᵀ(pₖ₊₁ − pₖ)|` is the gain that sufficient increase guarantees. `U` exists:
 `ldos_bound` gives a rigorous upper bound on the LDOS of every structure in the design region,
-so `f ≤ log U`. Consequently `|gₖᵀ(pₖ₊₁ − pₖ)| → 0`. The iteration cannot keep taking large
-uphill steps forever: it must slow down, and it does so only where the gradient along its steps
+so `f ≤ log U`. Consequently `|gₖᵀ(pₖ₊₁ − pₖ)| → 0`. The iteration must therefore slow down, and it does so only where the gradient along its steps
 vanishes.
 
 Lean: `telescope`, `finitely_many_large_steps`. The Lean statements use integers, because core
@@ -104,11 +105,11 @@ The assumptions are stronger than the code can promise everywhere:
 
 So 3′ is the expected behaviour on smooth stretches, not a theorem about every run.
 
-## What is not claimed: the global maximum
+## Not claimed: the global maximum
 
 Maximizing over binary designs is NP-hard in general, so no efficient algorithm can guarantee
 the global maximum. The accepted practice is a local optimizer plus a certificate of distance
 from optimality. `ldos_bound` returns `U ≥ max L` over all structures, so a design with LDOS `L`
-is provably within a factor `U/L` of the global maximum (measurements: src/README.md, "How tight is
-it?"). An exact global optimum would need branch and bound on these bounds, at exponential
+is provably within a factor `U/L` of the global maximum (measurements: [`src/bounds/`](../src/bounds/README.md),
+"Tightness"). An exact global optimum would need branch and bound on these bounds, at exponential
 worst-case cost.

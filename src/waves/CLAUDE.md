@@ -37,6 +37,6 @@ a wave type or changing an operator.
 `test/test_gradients.jl` (finite differences).
 
 ## Common changes
-- **New wave type:** follow "How to add a wave type" in README.md; every step there is required.
+- **New wave type:** follow "Adding a wave equation" in README.md; every step there is required.
 - **Faster assembly:** keep the sparsity pattern the same for every ε, or the reused symbolic
   factorization is wrong.

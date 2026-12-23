@@ -1,4 +1,4 @@
-# `test/typecheck/` — static type analysis (JET)
+# `test/typecheck/`: static type analysis (JET)
 
 ↑ [`test/`](../README.md) · ↑↑ [Repository root](../../README.md)
 

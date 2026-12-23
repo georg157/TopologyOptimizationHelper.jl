@@ -1,42 +1,39 @@
-# `design/ssp/` — subpixel-smoothed projection
+# `design/ssp/`: subpixel-smoothed projection
 
 ↑ [`design/`](../README.md)
 
-This is what makes it possible to optimize a design that is already binary.
+A projection that stays differentiable at β = ∞, so that binary designs can be optimized.
 
 ## The problem
 
-Threshold a design sharply and every pixel is solid or empty. Change the design a little and nothing
-happens, until a pixel suddenly flips. The gradient is zero almost everywhere, so an optimizer has
-nothing to follow. The usual way out is to raise the sharpness β slowly and stop before it is infinite,
-which leaves a schedule to tune and a design that is not quite binary.
+Under an exact threshold a small change of the design has no effect until a pixel flips, so the gradient is zero
+almost everywhere. The usual workaround is to increase the sharpness β gradually and stop at a finite value.
+That requires a schedule and leaves some intermediate material.
 
-## The approach
+## The method
 
-Look at the pixels the material boundary passes through. Give such a pixel the *average* over its area:
-if the boundary covers 30 % of it, the pixel is 30 % material. Now moving the boundary a little changes
-the material a little, and the gradient is right even at β = ∞.
+A pixel crossed by a material interface takes the average over its area: if 30 % of it is solid, its value is
+0.3. The material then changes smoothly as the interface moves, and the gradient is correct at β = ∞.
 
 ```
 sharp threshold      0  0  0  1  1  1        no gradient
 subpixel-smoothed    0  0  0.3  1  1  1      moving the edge moves this number
 ```
 
-To know where the boundary crosses a pixel, take the filtered density ρ̃ and its slope: the boundary is
-about `(½ − ρ̃) / |∇ρ̃|` away. If that is within the smoothing radius, `radius_factor` pixels, the pixel
-is averaged. This follows the method of Hammond and co-workers.
+The distance from a pixel to the interface follows from the filtered density ρ̃ and its gradient, to first order
+`(½ − ρ̃) / |∇ρ̃|`. Pixels closer than the smoothing radius (`radius_factor` pixels) are averaged. The method is due to
+A. M. Hammond *et al.*, [arXiv:2503.20189](https://arxiv.org/abs/2503.20189) (2025).
 
-## Trade-offs
+## Limitations
 
-- Pixels on the boundary keep in-between values. That is not leftover gray: it is how a grid represents
-  an edge that falls between nodes.
-- The slope only exists if the design is filtered, so `optimize_binary` needs `filter_radius > 0`.
-- The radius is a fraction of a *pixel*. It is not the filter radius, which is a physical length and sets
+- Pixels on an interface keep intermediate values, which represent an edge that falls between nodes.
+- The gradient of ρ̃ is only useful if the design is filtered, so `optimize_binary` needs `filter_radius > 0`.
+- The smoothing radius is a fraction of a pixel. The filter radius is separate: it is a physical length and sets
   the feature size.
 
 ## Example
 
-`optimize_binary` switches to this projection by itself. To see it act:
+`optimize_binary` switches to this projection automatically. To apply it directly:
 
 ```julia
 using TopologyOptimizationHelper
@@ -54,6 +51,6 @@ count(x -> 1 < x < 6, ε), count(x -> x in (1, 6), ε)      # boundary pixels, a
 
 | file | contents |
 |---|---|
-| [`SSP.jl`](SSP.jl) | the module: what it uses and offers |
+| [`SSP.jl`](SSP.jl) | the module, its imports and exports |
 | [`projection.jl`](projection.jl) | `SubpixelProjection` and its derivative |
-| [`gradient.jl`](gradient.jl) | the slope of the filtered density, which says how far the interface is |
+| [`gradient.jl`](gradient.jl) | the gradient of the filtered density, from which the distance to the interface follows |
