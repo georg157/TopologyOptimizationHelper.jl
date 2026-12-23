@@ -40,7 +40,7 @@ end
 
 # The eigenvalue of largest magnitude of `op` and its unit eigenvector: Arnoldi from `v`,
 # restarted from its best vector every `dim` steps
-function _dominant(op, v, tol; dim = 30, restarts = 100)
+function _dominant(op, v, tol; dim::Int = 30, restarts::Int = 100)
     θ, u, converged = NaN + 0im, v ./ norm(v), false
     for _ in 1:restarts
         V, H = [u], zeros(ComplexF64, dim + 1, dim)

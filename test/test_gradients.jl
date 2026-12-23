@@ -182,10 +182,11 @@ end
         @test abs(real(o.pole) - ω) <= 1e-6 * abs(imag(o.pole))
         @test o.factorizations == n                  # the retraction's factorization is reused
         # a retraction from a point just evaluated reuses its factorization, and the reuse
-        # leaves the objective a pure function of p
+        # leaves the objective a pure function of p, to round-off: repeating a call moves f by up to
+        # 1e-13 and g by up to 1e-6 relative at Q = 7e8 (150 repeats), whether or not anything is reused
         @test retract(o, q; tol = 1e-6) == q && o.factorizations == n
         g2 = zeros(length(q))
-        @test o(q, g2) == f1 && g2 == g1 && o.factorizations == n
+        @test isapprox(o(q, g2), f1; atol = 1e-11) && isapprox(g2, g1; rtol = 1e-5) && o.factorizations == n
     end
     @testset "stage leave rule" begin
         rule = TopologyOptimizationHelper.Optimize._leave_rule
