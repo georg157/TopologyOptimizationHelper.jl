@@ -1,4 +1,4 @@
-# Verbatim copy of the paper-v1 implementation (src/ at tag paper-v1), minus PyPlot,
+# Verbatim copy of the published paper code (src/ at commit 8a0b588), minus PyPlot,
 # kept ONLY so benchmarks/paper comparisons can run old vs. new side by side. Do not use.
 module Legacy
 using SparseArrays, LinearAlgebra, NLopt, KrylovKit, Statistics, Zygote, FFTW

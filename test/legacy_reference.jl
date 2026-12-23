@@ -1,4 +1,4 @@
-# Reference copies of the paper-v1 operators (verbatim apart from the module wrapper),
+# Reference copies of the published paper code's operators, commit 8a0b588 (verbatim apart from the module wrapper),
 # used to check that the new discretization matches the published one.
 module LegacyReference
 using SparseArrays, LinearAlgebra
