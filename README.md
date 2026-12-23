@@ -104,11 +104,11 @@ commands to reproduce them are in [`benchmark/`](benchmark/README.md).
 ├── test/            test suite
 ├── benchmark/       measured results, and the comparison with Meep
 ├── proofs/          properties of the optimizer, proven in Lean
-└── ext/             optional multithreaded solver (MKL Pardiso)
+└── ext/             stub through which Julia loads the optional Pardiso solver
 ```
 
 Every code folder has a `README.md` that documents it and a `CLAUDE.md` with rules for coding agents. The exception is
-`ext/`, a single file documented in [`src/solve/`](src/solve/README.md#pardiso).
+`ext/`, a stub documented in [`src/solve/`](src/solve/README.md#pardiso).
 
 ## Contributing
 

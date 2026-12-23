@@ -18,7 +18,7 @@ const SRC = joinpath(ROOT, "src")
 const MAIN = joinpath(SRC, "TopologyOptimizationHelper.jl")
 
 # Directories that must carry both a README.md and a CLAUDE.md, and their parent guide. `ext/`
-# is not one: it holds a single file, documented in src/solve/.
+# is not one: it holds a stub that includes src/solve/pardiso.jl.
 const DOC_DIRS = Dict(
     "src" => "",
     "test" => "",

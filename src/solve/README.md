@@ -42,7 +42,8 @@ For more speed, `import Pardiso` switches every factorization to a multithreaded
 | [`ldos.jl`](ldos.jl) | `ldos` and its gradient; the LDOS averaged over a bandwidth |
 | [`pole.jl`](pole.jl) | the resonance that the source excites near ω, from three solves and no eigensolve |
 | [`resonance.jl`](resonance.jl) | `resonance`: the exact mode nearest a frequency; `quality_factor` |
-| [`linear_solver.jl`](linear_solver.jl) | `set_linear_solver!`: UMFPACK, or Pardiso from [`ext/`](../../ext/TopologyOptimizationHelperPardisoExt.jl) |
+| [`linear_solver.jl`](linear_solver.jl) | `set_linear_solver!`: UMFPACK, or [Pardiso](#pardiso) |
+| [`pardiso.jl`](pardiso.jl) | the Pardiso solver, loaded only together with Pardiso |
 | [`symmetry_reduced.jl`](symmetry_reduced.jl) | restriction to symmetric fields |
 | [`condense.jl`](condense.jl) | elimination of the unknowns that the design does not touch |
 | [`restricted.jl`](restricted.jl) | a problem on part of its unknowns, used by `condense.jl` |
@@ -62,8 +63,9 @@ UMFPACK at 22 500 and 90 000 unknowns, and whole `optimize_gray` runs at res 30 
 faster. Single-threaded Pardiso is slower than UMFPACK (its solves are slower), so use
 it with several threads, one optimization at a time.
 
-The code is a Julia package extension, [`TopologyOptimizationHelperPardisoExt.jl`](../../ext/TopologyOptimizationHelperPardisoExt.jl). It is in
-`ext/` at the root of the repository because Julia looks for extensions only there.
+The code is in [`pardiso.jl`](pardiso.jl). It is not part of the `Solve` module: a Julia package extension,
+[`ext/TopologyOptimizationHelperPardisoExt.jl`](../../ext/TopologyOptimizationHelperPardisoExt.jl), includes it when
+Pardiso is loaded. Julia looks for extensions only in `ext/`, so that stub has to stay there.
 
 ## Symmetry reduction
 

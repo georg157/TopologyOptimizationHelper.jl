@@ -31,9 +31,10 @@ this before touching a factorization, a gradient formula or `Condensed`.
   third pole solve. It is only valid on the segment from ω to ω + iΓt, so `resonance` and the
   bounds use `c.physics`, never `c.condensed`.
 - Factorizations go through `_FACTORIZE[]` (`set_linear_solver!`); the Pardiso extension
-  (ext/) swaps it in. Callers only use `F \ r`, with one or several right-hand sides, and
+  (`pardiso.jl`) swaps it in. Callers only use `F \ r`, with one or several right-hand sides, and
   `_eliminated` for the exterior's Schur complement.
-- **Extensions** (`ext/`, listed in `Project.toml` under `[extensions]`; Julia loads them only from there) plug into the
+- **Extensions** (listed in `Project.toml` under `[extensions]`; Julia loads them only from `ext/`) are stubs that include
+  their code from this folder, e.g. `pardiso.jl`. Never include that file from `Solve.jl`. They plug into the
   hook `_factorizer(::Val{backend}, threads)` in `linear_solver.jl`. The core never imports them and works fully without
   them. A backend is a callable `(A, F_old; dense_block) -> F`; the Pardiso one also has its own `_eliminated` (a partial
   factorization returns the Schur complement), which halves the set-up of `condense` or better.
@@ -60,7 +61,7 @@ this before touching a factorization, a gradient formula or `Condensed`.
 eigensolver), `test/test_solvers.jl` (UMFPACK and Pardiso, which is a test dependency).
 
 ## Common changes
-- **New linear solver:** a package extension in `ext/` that defines `_factorizer(::Val{:name}, threads)`; see
+- **New linear solver:** a file here that defines `_factorizer(::Val{:name}, threads)`, and a stub in `ext/`; see
   "Extensions" above. Do not call a solver directly.
 - **New quantity with a gradient:** build it from `_bilinear_vjp` terms so that every wave type and the
   condensed problem get it for free, then add a finite-difference test.
