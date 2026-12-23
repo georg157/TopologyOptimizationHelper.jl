@@ -125,11 +125,17 @@ These variants were measured and dropped. Factors are LDOS ratios to the method 
   stuck at 1.6 × 10³).
 - Binary-only stages after the first cycle: 0.6–0.9×, re-measured with the 0.1-linewidth retraction.
 - Resolution continuation: +13–40 % in 2D, but the choice of levels is a schedule, and it is worse in 1D.
+- Moving β halfway to binary, measured by how much the material changes, instead of doubling it: 1.09× in 3D (Maxwell,
+  res 14, 1000 solves, filter radius 0.15 and 0.2, 15/24 wins) and 1.08× in 2D (res 16, 300 solves, radius 0.1–0.3,
+  71/144 wins), both within the noise. At radius 0.1 in 2D it is 0.88×.
+- The same rule with a smoothing radius of 0.92 pixels instead of 0.55: 0.99× in 3D (14/24 wins, both versions scored at
+  0.55). In 2D it raises the share of design pixels with in-between permittivity from 20–26 % to 32–43 %. An
+  earlier 1.6× at filter radius 0.2, from 12 seeds, did not repeat on 12 new ones.
 
 **L-BFGS and line search**
 
 - Newton–Krylov ridge steps: +20 % per factorization, slower at equal time.
-- L-BFGS memory of 30–300.
+- L-BFGS memory of 30–300, or of every step of the run. The latter stops short of the optimum on a quadratic with a stiffness of 10⁶.
 - BB1 or geometric-mean initial scaling.
 - A line-search drift predictor.
 - L-BFGS memory carried across `optimize_binary` stages: better off-centre, worse elsewhere. Carrying only its step
