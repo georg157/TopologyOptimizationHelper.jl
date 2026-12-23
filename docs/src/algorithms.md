@@ -250,12 +250,12 @@ Tables are in [`src/bounds/`](https://github.com/georg157/TopologyOptimizationHe
 
 1. P.-A. Absil, R. Mahony and R. Sepulchre, *Optimization Algorithms on Matrix Manifolds*, Princeton University Press (2008).
 2. J. Nocedal and S. J. Wright, *Numerical Optimization*, 2nd ed., Springer (2006).
-3. P. Feldmann and R. W. Freund, "Efficient linear circuit analysis by Padé approximation via the Lanczos process," *Proc. EURO-DAC* (1994).
+3. P. Feldmann and R. W. Freund, "Efficient linear circuit analysis by Padé approximation via the Lanczos process," *Proc. EURO-DAC*, 170 (1994).
 4. X. Liang and S. G. Johnson, "Formulation for scalable optimization of microcavities via the frequency-averaged local density of states,"
    [*Opt. Express* **21**, 30812 (2013)](https://doi.org/10.1364/OE.21.030812).
 5. D. C. Liu and J. Nocedal, "On the limited memory BFGS method for large scale optimization,"
    [*Math. Program.* **45**, 503 (1989)](https://doi.org/10.1007/BF01589116).
-6. B. Bourdin, "Filters in topology optimization," *Int. J. Numer. Methods Eng.* **50**, 2143 (2001).
+6. B. Bourdin, "Filters in topology optimization," [*Int. J. Numer. Methods Eng.* **50**, 2143 (2001)](https://doi.org/10.1002/nme.116).
 7. F. Wang, B. S. Lazarov and O. Sigmund, "On projection methods, convergence and robust formulations in topology optimization,"
    [*Struct. Multidiscip. Optim.* **43**, 767 (2011)](https://doi.org/10.1007/s00158-010-0602-y).
 8. A. M. Hammond, A. Oskooi, I. M. Hammond, M. Chen, S. E. Ralph and S. G. Johnson, "Unifying and accelerating level-set and density-based topology
@@ -264,10 +264,10 @@ Tables are in [`src/bounds/`](https://github.com/georg157/TopologyOptimizationHe
    [arXiv:2610.42003](https://arxiv.org/abs/2610.42003) (2026).
 10. N. Zhao, S. Boutami and S. Fan, "Accelerating adjoint variable method based photonic optimization with Schur complement domain decomposition,"
     [*Opt. Express* **27**, 20711 (2019)](https://doi.org/10.1364/OE.27.020711).
-11. Y. Saad, *Numerical Methods for Large Eigenvalue Problems*, 2nd ed., SIAM (2011).
+11. Y. Saad, *Numerical Methods for Large Eigenvalue Problems*, revised ed., SIAM (2011).
 12. T. A. Davis, "Algorithm 832: UMFPACK V4.3, an unsymmetric-pattern multifrontal method,"
-    [*ACM Trans. Math. Softw.* **30**(2) (2004)](https://doi.org/10.1145/992200.992206).
-13. O. Schenk and K. Gärtner, "Solving unsymmetric sparse systems of linear equations with PARDISO," *Future Gener. Comput. Syst.* **20**, 475 (2004).
+    [*ACM Trans. Math. Softw.* **30**, 196 (2004)](https://doi.org/10.1145/992200.992206).
+13. O. Schenk and K. Gärtner, "Solving unsymmetric sparse systems of linear equations with PARDISO," [*Future Gener. Comput. Syst.* **20**, 475 (2004)](https://doi.org/10.1016/j.future.2003.07.011).
 14. Z. Kuang and O. D. Miller, "Computational bounds to light–matter interactions via local conservation laws,"
     *Phys. Rev. Lett.* **125**, 263607 (2020), [arXiv:2008.13325](https://arxiv.org/abs/2008.13325).
 15. P. Chao, B. Strekha, R. Kuate Defo, S. Molesky and A. W. Rodriguez, "Physical limits in electromagnetism,"
