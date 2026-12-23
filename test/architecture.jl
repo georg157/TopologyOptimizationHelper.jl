@@ -17,13 +17,7 @@ const SRC = joinpath(ROOT, "src")
 const MAIN = joinpath(SRC, "TopologyOptimizationHelper.jl")
 
 # Directories that must carry both a README.md and a CLAUDE.md, and their parent guide.
-const DOC_DIRS = Dict(
-    "src" => "",
-    "test" => "",
-    "paper" => "",
-    ".github" => "",
-    ".github/workflows" => ".github",
-)
+const DOC_DIRS = Dict("src" => "", "test" => "", "paper" => "", ".github" => "", ".github/workflows" => ".github")
 
 # ---------------------------------------------------------------- rule 1: no cycles
 

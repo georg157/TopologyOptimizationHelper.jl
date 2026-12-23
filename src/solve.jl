@@ -3,23 +3,23 @@
 # Compute the LDOS and gradient of a system given a matrix A, vector b, and frequency ω.
 # The gradient is with respect to real ε, or with respect to ρ when ε = c ρ + const (c may be
 # complex, for a lossy material): δLDOS = Im(c ω² v² δρ).
-function ∇_ε_LDOS(A, ω, b; α=0, c=1)
+function ∇_ε_LDOS(A, ω, b; α = 0, c = 1)
     # derivative of matrix A with respect to vector ε
     v = A \ b
     w = conj.(A) \ b
 
     LDOS = -imag(v' * b)
-    ∇_epsilon_LDOS = imag.(c .* ω^2 .* v.^2)
+    ∇_epsilon_LDOS = imag.(c .* ω^2 .* v .^ 2)
 
     return LDOS, ∇_epsilon_LDOS
 end
 export ∇_ε_LDOS
 
 # Compute LDOS given the necessary parameters to compute the operator A
-function Just_LDOS(L, ε, ω, b; resolution=20, dpml=2, Rpml=1e-20, ω_pml=ω)
+function Just_LDOS(L, ε, ω, b; resolution = 20, dpml = 2, Rpml = 1e-20, ω_pml = ω)
     A, x = Maxwell1d(L, ε, ω; resolution, dpml, Rpml, ω_pml)
     LDOS, _ = ∇_ε_LDOS(A, ω, b)
-    
+
     return LDOS
 end
 export Just_LDOS
@@ -55,8 +55,8 @@ function Eigengradient(A, ε, ω, x₀)
     ω₀², u₀ = Arnoldi_eig(A, ε, ω, x₀)
     ω₀ = sqrt(ω₀²)
     # Return gradient ∂ω₀/∂ε
-    
-    return ω₀, -ω₀ .* u₀.^2 ./ 2sum(u₀.^2 .* ε)
+
+    return ω₀, -ω₀ .* u₀ .^ 2 ./ 2sum(u₀ .^ 2 .* ε)
 end
 export Eigengradient
 
@@ -82,8 +82,8 @@ function Improved_∇_ε_LDOS(D², ε, ω, b, x₀)
     LDOS = -imag(v' * b)
     ∂LDOS_∂ε = -imag.(real(ω₀)^2 .* conj.(v) .* w)
     ∂LDOS_∂ω = -imag(2real(ω₀) * (v' * conj(E) * w))   # see ∇_ω_LDOS
-    ∂ω_∂ε = -ω₀ .* u₀.^2 ./ 2sum(u₀.^2 .* ε)
-    ∇LDOS = ∂LDOS_∂ε .+  ∂LDOS_∂ω .* real.(∂ω_∂ε)
+    ∂ω_∂ε = -ω₀ .* u₀ .^ 2 ./ 2sum(u₀ .^ 2 .* ε)
+    ∇LDOS = ∂LDOS_∂ε .+ ∂LDOS_∂ω .* real.(∂ω_∂ε)
 
     return LDOS, ∇LDOS, ω₀
 
@@ -102,20 +102,20 @@ function Improved_∇_ε_LDOS(D², ε, ω, b, x₀)
     #     grad .= ∇LDOS
 end
 
-function Just_Improved_LDOS(L, ε, ω, b; resolution=20, dpml=2, Rpml=1e-20, ω_pml=ω)
+function Just_Improved_LDOS(L, ε, ω, b; resolution = 20, dpml = 2, Rpml = 1e-20, ω_pml = ω)
     A, x = Maxwell1d(L, ε, ω; resolution, dpml, Rpml, ω_pml)
     ω₀ = Maxwell_omega(L, ε, ω, b; resolution, dpml, Rpml, ω_pml)
     A₀, _ = Maxwell1d(L, ε, real(ω₀); resolution, dpml, Rpml, ω_pml)
     LDOS, _ = ∇_ε_LDOS(A₀, real(ω₀), b)
-    
+
     return LDOS
 end
 export Just_Improved_LDOS
 
-function Maxwell_omega(L, ε, ω, x₀; resolution=20, dpml=2, Rpml=1e-20, ω_pml=ω)
+function Maxwell_omega(L, ε, ω, x₀; resolution = 20, dpml = 2, Rpml = 1e-20, ω_pml = ω)
     A, _ = Maxwell1d(L, ε, ω; resolution, dpml, Rpml, ω_pml)
     eigval, _ = Arnoldi_eig(A, ε, ω, x₀)
-    
+
     return sqrt(eigval)
 end
 export Maxwell_omega
