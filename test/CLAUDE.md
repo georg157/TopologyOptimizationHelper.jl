@@ -19,7 +19,7 @@ What is checked and how. Read this before adding or changing a test.
 - Optimizer tests assert *outcomes* (constraint satisfied, objective improved by a margin)
   with budgets that were measured to converge. If you change defaults, re-measure before
   loosening thresholds.
-- `legacy_reference.jl` is verbatim paper-v1 code: do not edit or reformat it.
+- `legacy_reference.jl` is verbatim published code: do not edit or reformat it.
 - `architecture.jl` uses only Base so it runs without the package
   environment. A new documented directory goes in its `DOC_DIRS`.
 - Gradient FD checks must test a pure function of its input: create a fresh

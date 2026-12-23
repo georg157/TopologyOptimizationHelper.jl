@@ -30,7 +30,7 @@ tried next. Most obvious variants have already been measured; see "What did not 
   point iteration cycled. Never freeze pixels at bounds: held pixels are released whenever
   the tangent gradient points inward.
 - Measured negative (don't redo without a new idea): see "What did not work" in README.md.
-  Earlier measurements of the CCSA/augmented-Lagrangian pipeline are on branch `george-paper`.
+  Earlier measurements of the CCSA/augmented-Lagrangian pipeline are at commit `946f48a`.
 - One start only. Running several and keeping the best is not an improvement of the algorithm.
 - A new constant is a cost. Prefer a rule that follows from the design (as the stage-leaving rule does)
   over a number that was tuned.

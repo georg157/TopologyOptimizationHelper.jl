@@ -10,8 +10,8 @@ their reasons, and the tests that guard that code.
 ## What this is
 A Julia package for topology optimization of resonant cavities (maximize the LDOS of a
 resonance at a target frequency). It is the code behind Optics Express 34(5), 7629 (preprint arXiv:2511.16643) and
-arXiv:2610.42003 (Gearbox cavities); see `CITATION.bib`. Tag `paper-v1` is the frozen paper code: never move or delete it.
-Branch `george-paper` keeps the paper's algorithm (architectural changes and bug fixes only); `main`
+arXiv:2610.42003 (Gearbox cavities); see `CITATION.bib`. Tag `paper-v1` is the paper's algorithm with
+structure, tests and bug fixes added: never move or delete it. The code exactly as published is commit `8a0b588`. `main`
 replaces it with the pole-matched objective (`optimize_gray`, `optimize_binary`).
 
 ## Commands
@@ -33,8 +33,8 @@ replaces it with the pole-matched objective (`optimize_gray`, `optimize_binary`)
    formulas rely on it. Test it for every new physics.
 4. **Objectives must be pure functions of `p`** while an optimizer stage runs. Cached state
    (factorizations, the retraction's last solve) may only save work, never change a value.
-   Violating this stalled CCSA/MMA and breaks line searches (measured; see branch `george-paper`).
-5. `benchmark/legacy.jl` and `test/legacy_reference.jl` are verbatim paper-v1 copies. Never
+   Violating this stalled CCSA/MMA and breaks line searches (measured; see commit `946f48a`).
+5. `benchmark/legacy.jl` and `test/legacy_reference.jl` are verbatim copies of the published code (`8a0b588`). Never
    edit or format them.
 6. Plotting stays out of the core dependencies.
 

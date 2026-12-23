@@ -5,8 +5,8 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a new min
 ## 0.2.0
 
 A rewrite of the package. The code of the paper (*Optics Express* 34(5), 7629) stays available as published at commit
-[`8a0b588`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/8a0b58817b0f53a0f281217ae9c898c3a75260c7), and with bug fixes and tests on
-branch [`george-paper`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/george-paper).
+[`8a0b588`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/8a0b58817b0f53a0f281217ae9c898c3a75260c7), and with bug fixes and tests at
+tag [`paper-v1`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/paper-v1).
 
 ### Changes that break scripts
 

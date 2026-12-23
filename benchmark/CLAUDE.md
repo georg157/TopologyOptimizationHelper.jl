@@ -10,7 +10,7 @@ Measured results. Read this before running or quoting a timing.
   `meep_ring.py` needs Meep from conda-forge.
 
 ## Rules
-- `legacy.jl` is generated from `git show paper-v1:src/*.jl`. Never edit or format it
+- `legacy.jl` is generated from `git show 8a0b588:src/*.jl`. Never edit or format it
   (it is in `.JuliaFormatter.toml`'s ignore list).
 - After performance work, re-run `per_evaluation.jl` and update the table in README.md.
 - Report timings with the problem size, resolution, thread count and Julia version.

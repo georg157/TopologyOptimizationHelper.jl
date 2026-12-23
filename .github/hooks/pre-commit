@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Pre-commit checks. `make install` turns them on; `make check` runs them by hand.
 # Skip in an emergency with `git commit --no-verify` (CI runs the same checks).
-#   1. paper-v1 verbatim copies are never edited
+#   1. verbatim copies of the published code are never edited
 #   2. staged Julia files are formatted (JuliaFormatter, .JuliaFormatter.toml)
 #   3. architecture rules (test/architecture.jl): src layering and the docs tree
 # Set TOH_HOOK_TESTS=1 to also run the full test suite.
@@ -12,7 +12,7 @@ fail=0
 
 frozen=$(git diff --cached --name-only --diff-filter=DMR -- benchmark/legacy.jl test/legacy_reference.jl)
 if [ -n "$frozen" ]; then
-    echo "pre-commit: these are verbatim paper-v1 copies and must not change:" >&2
+    echo "pre-commit: these are verbatim copies of the published code and must not change:" >&2
     echo "$frozen" >&2
     fail=1
 fi

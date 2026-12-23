@@ -102,7 +102,7 @@ basins.
 
 **Starting from the bound** (`info.design` in the example above). The dual's optimal
 polarization p* defines a relaxed permittivity on each node, ρ = Re(p*/u)/Δ, clamped to
-[0, 1]. With the earlier `optimize_cavity` pipeline (branch `george-paper`) a run from it beat
+[0, 1]. With the earlier `optimize_cavity` pipeline (commit `946f48a`) a run from it beat
 random starts for the outside source (LDOS 103 against a best of 50). With `optimize_binary`
 it does not (2D, resolution 20, 1000 factorizations, single-frequency bound):
 

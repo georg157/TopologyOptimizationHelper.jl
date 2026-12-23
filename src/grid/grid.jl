@@ -4,7 +4,7 @@
 # Dirichlet walls at both ends and `n` interior nodes, n = round((L + 2dpml) * resolution),
 # spacing h = (L + 2dpml) / (n + 1). Coordinates are reported shifted by -dpml, so the
 # physical (non-PML) region is roughly [0, L]. This matches the discretization of the
-# paper-v1 code exactly, so results stay comparable.
+# published paper code exactly, so results stay comparable.
 #
 # Multi-dimensional fields are stored as plain Julia arrays of size `size(grid)`
 # (x fastest), and flattened with `vec` for the sparse linear algebra.

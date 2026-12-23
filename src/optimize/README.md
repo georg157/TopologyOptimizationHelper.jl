@@ -108,7 +108,7 @@ In 3D (Maxwell, resolution 14, 1000 solves, 3 seeds) the LDOS is 6.0 / 7.3 / 6.2
 
 **Precision floor of lossless designs.** Without loss the optimizer drives Q to about
 10¹⁴–10¹⁵, where Im ω₀ ≈ Re ω₀/2Q is below the round-off of the eigenvalue. Q and the LDOS at
-Re ω₀ are then noise, and the LDOS can turn negative (paper-v1 crashed in `log` here).
+Re ω₀ are then noise, and the LDOS can turn negative (the published code crashed in `log` here).
 `PoleObjective` raises `PrecisionLimitError` on a non-positive LDOS; `optimize_gray` stops
 once its steps no longer resolve the detuning (code `:STALLED`). The remedy is material loss
 (complex `ε_max`).

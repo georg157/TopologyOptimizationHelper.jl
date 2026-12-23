@@ -9,8 +9,8 @@
     ldos(prob, ε, ω, b) -> Float64
 
 Local density of states `Im(b† A(ω)⁻¹ b)` for the source `b`, where `A = K − ω²M(ε)`.
-With the paper-v1 normalization (unit point source, no cell-volume factor) this equals
-paper-v1's `-imag(v' * b)`. Divide by [`vacuum_ldos`](@ref) for an enhancement factor.
+With the normalization of the published paper code (unit point source, no cell-volume factor) this equals
+its `-imag(v' * b)`. Divide by [`vacuum_ldos`](@ref) for an enhancement factor.
 """
 ldos(prob::AbstractResonanceProblem, ε, ω, b) = imag(dot(b, _factor(system_matrix(prob, ε, ω)) \ b))
 

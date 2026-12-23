@@ -1,8 +1,8 @@
-# Seconds per evaluation: paper-v1 (objective + constraint) vs. this package (PoleObjective).
+# Seconds per evaluation: the published code (objective + constraint) vs. this package (PoleObjective).
 #
 #   julia --project=benchmark benchmark/per_evaluation.jl            # RESOLUTIONS="20,40"
 #
-# The 2D problem is the paper's (4λ × 4λ, 3λ × 3λ design, ε ∈ [1, 6]). For paper-v1, one
+# The 2D problem is the paper's (4λ × 4λ, 3λ × 3λ design, ε ∈ [1, 6]). For the published code, one
 # evaluation of `mod_LDOS_Optimize2d` = its objective + its constraint at the same point,
 # exactly what NLopt calls per iteration; for the new code, one call of `PoleObjective`
 # (value and gradient, one factorization, no eigensolve).
@@ -12,7 +12,7 @@ using TopologyOptimizationHelper.Optimize: PoleObjective
 include(joinpath(@__DIR__, "legacy.jl"))
 med(f; n = 5) = (f(); sort([@elapsed(f()) for _ in 1:n])[n ÷ 2 + 1])
 
-# paper-v1 mod-LDOS objective + frequency constraint at one point (bodies copied from
+# the published mod-LDOS objective + frequency constraint at one point (bodies copied from
 # Legacy.mod_LDOS_Optimize2d / Legacy.Eigengradient, which are closures there)
 function legacy_eval(D², ε, ω, b, x₀)
     E = spdiagm(ε)
@@ -29,7 +29,7 @@ end
 
 ω = 2π
 println("threads: ", Threads.nthreads(), "   BLAS threads: ", BLAS.get_num_threads())
-@printf("%5s %8s %10s %12s %12s %9s\n", "res", "N", "design", "paper-v1 s", "new s", "speedup")
+@printf("%5s %8s %10s %12s %12s %9s\n", "res", "N", "design", "published s", "new s", "speedup")
 for res in parse.(Int, split(get(ENV, "RESOLUTIONS", "20,40"), ","))
     g = Grid((4.0, 4.0); resolution = res)
     d = DesignRegion(g, box_mask(g, (3.0, 3.0)); ε_min = 1, ε_max = 6 + 1e-4im)

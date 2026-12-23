@@ -15,13 +15,13 @@ coordinates, sizes or anything indexed by node.
 ## Rules
 - Symmetry maps live here because a design (`symmetry_map`) and a vector field (`signed_orbit_map`)
   both need them. How a wave's components change sign is that wave's business (`_orbits` in `waves/`).
-- Nodes match paper-v1 exactly (`n = round((L + 2dpml) * resolution)`): keep it that way.
+- Nodes match the published code exactly (`n = round((L + 2dpml) * resolution)`): keep it that way.
 - `point_source` shares its amplitude among neighbouring nodes and is not divided by the cell volume
-  (as in paper-v1). Changing either changes every raw LDOS value; only enhancements would survive.
+  (as in the published code). Changing either changes every raw LDOS value; only enhancements would survive.
 
 ## Tests that guard this
 `test/test_grid.jl` (sizes, coordinates, masks, sources), `test/test_design.jl` (symmetry orbits),
-`test/test_physics.jl` (operators equal paper-v1, which pins the node layout).
+`test/test_physics.jl` (operators equal the published code, which pins the node layout).
 
 ## Common changes
 - **New mask:** add it to `masks.jl` with a docstring, export it in `Grids.jl` and the main module, and

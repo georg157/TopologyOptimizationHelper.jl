@@ -8,10 +8,10 @@ Run with `make test`. The tests themselves take 2–3 minutes on GitHub's machin
 |---|---|
 | [`runtests.jl`](runtests.jl) | entry point, includes everything below |
 | [`fd_utils.jl`](fd_utils.jl) | `check_gradient`: analytic vs. central finite differences along random directions |
-| [`legacy_reference.jl`](legacy_reference.jl) | verbatim paper-v1 `Maxwell1d`/`Maxwell2d`, for regression |
+| [`legacy_reference.jl`](legacy_reference.jl) | verbatim `Maxwell1d`/`Maxwell2d` from the published code, for regression |
 | [`test_grid.jl`](test_grid.jl) | grid sizes, coordinates, masks, sources |
 | [`test_meep.jl`](test_meep.jl) | frequency and Q of a ring resonator match Meep |
-| [`test_physics.jl`](test_physics.jl) | operators equal paper-v1 (1D exactly; 2D where the PML bug vanishes, dpml = 1), complex symmetry, vacuum LDOS vs. 1D/2D Green's functions, PML convergence |
+| [`test_physics.jl`](test_physics.jl) | operators equal the published code (1D exactly; 2D where the PML bug vanishes, dpml = 1), complex symmetry, vacuum LDOS vs. 1D/2D Green's functions, PML convergence |
 | [`test_design.jl`](test_design.jl) | filter partition of unity / no wrap-around, interpolation, background preservation, symmetry (mirror / C2 / C4 orbits, invariance of ε, rejection of asymmetric masks), fixed solid/void regions, annulus mask |
 | [`test_symmetry_reduction.jl`](test_symmetry_reduction.jl) | the symmetry-reduced problem equals the full grid (C2v, mirror, C4; TE, acoustic, elastic): LDOS, resonances, pole-objective value and gradient, finite-difference gradients, full-grid result fields, the bound; no reduction for asymmetric sources or backgrounds |
 | [`test_resonance.jl`](test_resonance.jl) | shift-invert Arnoldi vs. dense eigensolver, Fabry–Pérot Q > 10⁷ |

@@ -26,4 +26,4 @@ the run stopped. `MAXEVAL_REACHED` is normal; a larger budget usually gives a be
 | [`fabry_perot.jl`](fabry_perot.jl) | helper: the quarter-wave Fabry–Pérot cavity that `cavity_1d.jl` and the tests compare with |
 
 The cavity examples follow the setups of Optics Express 34(5), 7629. The scripts that reproduce the paper's
-figures with the paper's algorithm are on branch `george-paper` and at tag `paper-v1`.
+figures with the paper's algorithm are at tag `paper-v1`.

@@ -141,8 +141,8 @@ The package also supports "Gearbox cavities: Ultrahigh wave confinement via brok
 [arXiv:2610.42003](https://arxiv.org/abs/2610.42003). Both BibTeX entries are in [`CITATION.bib`](CITATION.bib).
 
 The Optics Express paper uses a different algorithm: it solves an eigenproblem at every step and holds the
-frequency with a constraint. That code, with the scripts behind the figures, is on the
-[`george-paper`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/george-paper/paper) branch.
+frequency with a constraint. That code, with the scripts behind the figures, is
+in release [`paper-v1`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/paper-v1/paper).
 
 ## License
 

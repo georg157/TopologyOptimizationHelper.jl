@@ -7,7 +7,7 @@ Discrete point source of total `amplitude` at `point` (or at a given `CartesianI
 On a node it is that node alone; between nodes it is shared among the surrounding nodes by
 multilinear weights, so a source on a symmetry plane (e.g. the centre of a grid with an even
 number of nodes) stays symmetric and symmetry reduction applies. The amplitude is *not*
-divided by the cell volume, consistent with paper-v1; normalize LDOS by
+divided by the cell volume, consistent with the published paper code; normalize LDOS by
 `vacuum_ldos` to get enhancements.
 """
 function point_source(g::Grid{N}, p; amplitude = 1.0) where {N}
