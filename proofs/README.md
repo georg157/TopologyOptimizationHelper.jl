@@ -3,8 +3,9 @@
 ↑ [Repository root](../README.md)
 
 This directory states what `optimize_binary` (and `optimize_gray`, `lbfgs_box` inside it)
-provably does. Each claim is written in plain mathematics below and checked by the Lean 4 proof in
-[Guarantees.lean](Guarantees.lean). It uses core Lean only, so it checks in under a second:
+provably does. Each claim is written in plain mathematics below, and its mathematical core is checked by the Lean 4
+proof in [Guarantees.lean](Guarantees.lean). Lean checks a model of the algorithm, not the Julia code: that the code
+matches the model is argued here in words. The proof uses core Lean only, so it checks in under a second:
 
     lean proofs/Guarantees.lean          # Lean version: see lean-toolchain
 
@@ -12,43 +13,45 @@ Summary:
 
 | Claim | Status |
 |---|---|
-| 1. Every run terminates, with at most B stages for a budget of B factorizations | proven (Lean) |
-| 2. No design is revisited: neither a line-search iterate nor a best binary design | proven (Lean) |
-| 3. Only finitely many steps can make a large gain | proven (Lean) |
+| 1. Every run terminates, with at most B stages for a budget of B ≥ 1 pole solves | stage count proven (Lean); inner loops argued below |
+| 2. No accepted iterate repeats within one run of `lbfgs_box`, and no best binary design repeats | proven (Lean) |
+| 3. Only finitely many steps can make a large gain, if the objective is bounded above | proven (Lean) |
 | 3′. Iterates approach a stationary point (gradient → 0) | standard theory, cited, under assumptions |
 | 4. The global maximum is reached | **not claimed** (see the end) |
 
 ## Setting
 
 The design is `p ∈ [0,1]ⁿ`. A *stage* maximizes `f(p) = log L(p)`, the log-LDOS of
-`PoleObjective`, with `lbfgs_box`. `optimize_binary` alternates gray stages (tanh projection) and
-binary stages (exact step projection). It keeps the best binary design under the score
-`(resonant, L)`. Here "resonant" means the resonance lies within its own linewidth of ω. The
-score is ordered lexicographically: any resonant design beats any non-resonant one. The budget
-`B` counts factorizations.
+`PoleObjective`, with one or two runs of `lbfgs_box`: the climb, then the ridge.
+`optimize_binary` repeats passes of a gray stage (tanh projection), ramp stages (sharper) and a binary
+stage (exact step projection). It keeps the best binary design under the score
+`(on target, f)`. Here "on target" means `|Re ω̂₀ − ω| ≤ Γ`, with `Γ = −Im ω̂₀`. The score is ordered
+lexicographically: any design on target beats any design off target. The budget `B` (`maxeval`) counts pole
+solves, each one factorization.
 
 ## Theorem 1 (termination)
 
-*Every run of `optimize_binary` with budget `B` ends, after at most `B` stages.*
+*Every run of `optimize_binary` with budget `B ≥ 1` ends, after at most `B` stages.*
 
-**Proof.** Each stage costs at least one factorization: it begins by factorizing its starting
-point with a fresh objective. A stage starts only while fewer than `B` factorizations have been
-used. So the quantity `B − used` is a natural number that strictly decreases with every stage,
-and there can be at most `B` stages. Inside a stage every loop is bounded:
+**Proof.** Each stage costs at least one pole solve: it begins at its starting point with a
+fresh objective. A stage starts only while fewer than `B` pole solves have been used. So the
+quantity `B − used` is a natural number that strictly decreases with every stage, and there can
+be at most `B` stages. Inside a stage every loop is bounded:
 - the line search's bracketing phase takes at most 60 trials, and its zoom phase at most 30;
 - the retraction takes at most 20 Newton steps;
-- each L-BFGS iteration either accepts a step to a new point, which costs a factorization, or
-  fails, and two failures in a row end the stage.
+- each L-BFGS iteration either accepts a new point or fails, and two failures in a row end the run of `lbfgs_box`. Only the last
+  point solved is cached and accepted points differ (Theorem 2), so two accepted steps in a row cost at least one pole solve.
 
-Lean: `stages_le` (the definition of `stages` is accepted only because it terminates). ∎
+Lean: `stages_le` (the definition of `stages` is accepted only because it terminates). It covers the count of stages; the
+bounds on the inner loops are read off the code. The last retraction may run past the budget by a few solves. ∎
 
 ## Theorem 2 (no revisits)
 
-*(a) Within a stage, every accepted line-search point has a strictly higher objective than the
-previous one. Hence no iterate repeats. (b) The successive best binary designs of
+*(a) Within one run of `lbfgs_box`, every accepted line-search point has a strictly higher objective than the
+previous one. Hence no accepted iterate repeats. (b) The successive best binary designs of
 `optimize_binary` have strictly increasing scores. Hence no design repeats.*
 
-**Proof.** Both parts follow from one lemma: if `s₀, s₁, …` satisfies `sₖ ≺ sₖ₊₁` for a strict
+**Proof.** Both parts follow from one lemma: if `s₀, …, s_N` satisfies `sₖ ≺ sₖ₊₁` for a strict
 order `≺` (transitive and irreflexive), then `sᵢ ≺ sⱼ` for all `i < j`. By induction on `j`,
 irreflexivity then gives `sᵢ ≠ sⱼ`. If two designs `dᵢ = dⱼ` had `i < j`, their scores would be
 equal, which is impossible.
@@ -57,41 +60,47 @@ equal, which is impossible.
   the box makes the predicted change nonpositive). So accepted iterates strictly increase `f`.
 - (b) The cycle continues only when a binary stage scores strictly higher than the best so far.
   The final stage replaces the best only on a strict increase. The lexicographic order on
-  `(resonant, L)` is a strict order (Lean: `lexLt_trans`, `lexLt_irrefl`).
+  `(on target, f)` is a strict order (Lean: `lexLt_trans`, `lexLt_irrefl`).
 
 Lean: `chain`, `no_revisit`, `binary_designs_distinct`. ∎
 
 *What this does and does not exclude.* The objective follows the resonance the source excites
-most, and that resonance can change during a run. Theorem 2 says it can change only along
-strictly improving steps. The optimizer can therefore never cycle back to an earlier design or
-oscillate between two of them. It can still move from one mode to a better one.
+most, and that resonance can change during a run. Theorem 2 says that within a run of
+`lbfgs_box` it can change only along strictly improving steps, so the run cannot oscillate between two designs.
+It can still move from one mode to a better one. Three things are not excluded: a rejected trial point may be tried again; the
+retraction that starts the ridge may lower the objective; and a new pass, whose gray stage maximizes a different function,
+may pass through a design seen before.
 
 ## Theorem 3 (finitely many large steps)
 
 *Suppose `f` is bounded above by `U` and every accepted step gains at least `dₖ ≥ 0`. Then for
-every `ε > 0`, at most `(U − f(p₀))/ε` steps gain `ε` or more, however long the run.*
+every `ε > 0`, at most `(U − f(p₀))/ε` steps have `dₖ ≥ ε`, however long the run.*
 
 **Proof.** The gains telescope: `f(pₙ) ≥ f(p₀) + d₀ + … + dₙ₋₁`, and `f(pₙ) ≤ U`, so the sum of
 all gains is at most `U − f(p₀)`. Each step that gains at least `ε` adds at least `ε` to this sum.
 ∎
 
-Here `dₖ = c₁ |gₖᵀ(pₖ₊₁ − pₖ)|` is the gain that sufficient increase guarantees. `U` exists:
-`ldos_bound` gives a rigorous upper bound on the LDOS of every structure in the design region,
-so `f ≤ log U`. Consequently `|gₖᵀ(pₖ₊₁ − pₖ)| → 0`. The iteration must therefore slow down, and it does so only where the gradient along its steps
-vanishes.
+Here `dₖ = max(0, c₁ gₖᵀ(pₖ₊₁ − pₖ))` is the gain that sufficient increase guarantees. (Clamping to the box can make the
+predicted change negative; strict increase then still gives `dₖ = 0`.) If a run could continue forever, `dₖ → 0` would follow: the steps
+or the slope along them would have to vanish.
 
-Lean: `telescope`, `finitely_many_large_steps`. The Lean statements use integers, because core
-Lean has no real numbers (Mathlib would add them). The proof uses only addition, order and
-induction, so it holds unchanged in any ordered field, including ℝ.
+**The bound `U` is an assumption.** In double precision one always exists, because a non-finite LDOS is rejected, so
+`f < 710`, the logarithm of the largest number. That is far too large to be useful. `ldos_bound` gives a physical bound, but for
+`ScalarHelmholtz` only and for one fixed frequency window. The window of `f` changes with the design, so a single call to
+`ldos_bound` does not bound `f` along a whole run. For a lossless material at a single frequency there is no finite physical bound.
+
+Lean: `telescope`, `finitely_many_large_steps`. They are stated for any ordered additive group, which includes ℝ.
+Round-off in the computed gains is not modelled.
 
 ## 3′. Convergence to a stationary point (cited, not formalized)
 
 Theorem 3 controls the gain along each step. To conclude that the gradient itself vanishes, the
 standard argument is Zoutendijk's theorem (Nocedal & Wright, *Numerical Optimization*, Thm 3.2).
-With strong-Wolfe steps, it gives `Σ cos²θₖ ‖gₖ‖² < ∞`, where `θₖ` is the angle between the step
+With steps that satisfy the Wolfe conditions, it gives `Σ cos²θₖ ‖gₖ‖² < ∞`, where `θₖ` is the angle between the step
 and the gradient. If `cos θₖ` stays bounded away from 0, then `‖gₖ‖ → 0`. `lbfgs_box` supplies the
 ingredients:
-- the strong-Wolfe line search;
+- a line search that aims for the strong-Wolfe conditions (it can return a point with sufficient increase only, when it reaches
+  the bounds or its trial limit);
 - curvature pairs kept only when `sᵀy > 0`;
 - a fallback to steepest ascent on the free variables whenever the quasi-Newton direction is not
   uphill;
@@ -109,7 +118,7 @@ So 3′ is the expected behaviour on smooth stretches, not a theorem about every
 
 Maximizing over binary designs is NP-hard in general, so no efficient algorithm can guarantee
 the global maximum. The accepted practice is a local optimizer plus a certificate of distance
-from optimality. `ldos_bound` returns `U ≥ max L` over all structures, so a design with LDOS `L`
+from optimality. For `ScalarHelmholtz`, `ldos_bound` returns `U ≥ max L` at the target frequency over all structures, so a design with LDOS `L`
 is provably within a factor `U/L` of the global maximum (measurements: [`src/bounds/`](../src/bounds/README.md),
 "Tightness"). An exact global optimum would need branch and bound on these bounds, at exponential
 worst-case cost.

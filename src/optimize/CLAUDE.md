@@ -37,7 +37,8 @@ tried next. Most obvious variants have already been measured; see "What did not 
 
 ## Tests that guard this
 `test/test_optimize.jl` (outcomes with a margin), `test/test_gradients.jl` (objective, tangent, retraction,
-leave rule). `proofs/README.md` states what must stay true: runs end, and no design is revisited.
+leave rule). `proofs/README.md` states what must stay true: runs end, no accepted iterate repeats within one
+`lbfgs_box` run, and the successive best binary designs are distinct.
 
 ## Common changes
 - **Changing the search:** read "What did not work" in README.md first. Then compare with the current code
