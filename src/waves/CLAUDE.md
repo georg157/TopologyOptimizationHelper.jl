@@ -2,6 +2,22 @@
 
 ↑ [src/CLAUDE.md](../CLAUDE.md) · human docs: [README.md](README.md)
 
+The wave equations: from a material `ε` to the sparse matrices `K(ε)` and `M(ε)`. Read this before adding
+a wave type or changing an operator.
+
+## Context
+- Entry file: `Waves.jl`. Uses `grid/`. Used by `solve/`, `optimize/` and `bounds/`.
+- `interface.jl` is the contract: five functions every wave type defines, plus optional ones with
+  defaults. Generic code calls only those.
+- Units: c = 1, ω = 2π/λ, fields go as e^{-iωt}, so leaky modes have Im ω₀ < 0.
+- The PML is stretched at a fixed `ω_pml`, which keeps K independent of ω and the resonance problem
+  linear in ω². Pass the design frequency.
+- `a, c` in `stiffness_vjp(prob, ε, a, c)` are fields; the result is the plain (holomorphic) derivative of
+  `aᵀK(ε)c`, transposed and never conjugated.
+
+## Rules
+- K and M must be complex symmetric (`transpose`, not `'`). A new operator that is not breaks every
+  gradient silently, so test the symmetry first.
 - A wave type defines the interface in `interface.jl`, plus `_orbits` to get symmetry reduction and
   `_source_nodes` if its unknowns are not one per node.
 - `ScalarHelmholtz.system_matrix` writes into a copy of `K.nzval` at cached diagonal
@@ -14,3 +30,13 @@
   `_coefficients_vjp`, and gets symmetry reduction and the fast path for free.
 - `Maxwell3D` (maxwell.jl): the PML is UPML material tensors around an unstretched curl, so
   K = Cᵀdiag(μ̃⁻¹)C is symmetric by construction. Stretching the curl instead breaks symmetry.
+
+## Tests that guard this
+`test/test_physics.jl` (scalar), `test/test_scalar_wave.jl` (TE, sound), `test/test_elasticity.jl`,
+`test/test_maxwell.jl`, `test/test_meep.jl` (frequency and Q against another code),
+`test/test_gradients.jl` (finite differences).
+
+## Common changes
+- **New wave type:** follow "How to add a wave type" in README.md; every step there is required.
+- **Faster assembly:** keep the sparsity pattern the same for every ε, or the reused symbolic
+  factorization is wrong.

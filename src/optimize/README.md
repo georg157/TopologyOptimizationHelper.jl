@@ -2,8 +2,50 @@
 
 ↑ [`src/`](../README.md)
 
-What to maximize and how to search for it. The two belong together: the search follows the ridge that
-the objective defines.
+What to maximize, and how to search for it. The two live together because the search follows a ridge
+that the objective defines.
+
+## The problem
+
+A good cavity has a very sharp resonance, and that is exactly what makes it hard to find. At Q = 10⁵ the
+LDOS drops to half if the resonance moves by 0.0005 % in frequency. Nearly every change to the design moves
+it further than that. Seen from an optimizer, the landscape is a knife edge: high along the top, with a
+cliff on either side. Plain gradient ascent steps off the edge and has to shrink its steps to nothing.
+
+The approach has three parts:
+
+1. **A smoother score.** Average the LDOS over a frequency window as wide as the resonance's distance from
+   the target. Far away the window is wide and the slope gentle; on target it is the resonance's own width.
+2. **Walk along the edge.** Once on target, step only in directions that keep the frequency, and correct
+   any small drift after each step.
+3. **Go gray to binary in stages**, and go back to gray while that still helps.
+
+## Example
+
+```julia
+using TopologyOptimizationHelper
+
+ω = 2π
+grid = Grid(5.0; resolution = 30)                    # 1D: a stack of layers
+design = DesignRegion(grid, box_mask(grid, 5.0); ε_max = 12)
+problem = CavityProblem(grid, design, point_source(grid, center(grid)), ω)
+result = optimize_gray(problem, fill(0.5, length(design)); maxeval = 100)
+result.value, result.Q, result.return_code
+```
+
+`optimize_binary` is called the same way and needs a filtered design. Both return a `CavityResult`: the
+design `p`, the material `ε`, the LDOS enhancement `value`, `Q`, the `resonance` with its field, and the
+`history` of every design tried.
+
+## Trade-offs
+
+- **It finds a good local optimum, not the best one.** Different starts give different cavities. What is
+  guaranteed, and what is not, is in [`proofs/`](../../proofs/README.md); how much room is left is what
+  [`bounds/`](../bounds/README.md) estimates.
+- **Each design costs a factorization.** That is what makes sharp resonances easy, and what limits the
+  size of 3D problems.
+
+## Files
 
 | file | contents |
 |---|---|

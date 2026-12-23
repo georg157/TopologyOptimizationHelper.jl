@@ -10,7 +10,7 @@
 
 Maps design variables `p ∈ [0,1]^length(design)` to the full permittivity vector:
 
-0. `x = S p` — copy each variable onto its symmetry orbit (see [`symmetry_map`](@ref);
+0. `x = S p` — copy each variable onto its symmetry orbit (see `symmetry_map`;
    `symmetry` is e.g. `(:mirror_x, :mirror_y)` or `:c4`),
 1. `ρ̃ = W x` — normalized conic filter of radius `filter_radius` restricted to the mask
    (no wrap-around; `filter_radius=0` disables it),

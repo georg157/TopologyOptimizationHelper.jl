@@ -54,7 +54,7 @@ effective quality factor `1/Q_eff = 1/Q + 1/q_bandwidth`. So:
 - every resonance within ≈ Γ of ω contributes, so no eigensolve, mode tracking, or
   frequency constraint is needed: maximizing ⟨LDOS⟩ at ω pulls a mode onto ω by itself;
 - the landscape is smoothed on the scale Γ. Small `q_bandwidth` gives a broad, smooth
-  landscape. [`PoleObjective`](@ref) sets Γ to the pole's own distance from ω.
+  landscape. `PoleObjective` sets Γ to the pole's own distance from ω.
 """
 averaged_ldos(prob::AbstractResonanceProblem, ε, ω, b; q_bandwidth::Real) =
     ldos(prob, ε, complex_frequency(ω, q_bandwidth), b)

@@ -1,5 +1,5 @@
 # src/ file dependencies form a graph with no cycles; the README/CLAUDE.md tree.
-# The rules are in test/architecture.jl, which also runs standalone in the pre-commit hook.
+# The rules are in test/architecture.jl, which also runs on its own in `julia cli.jl check`.
 include(joinpath(@__DIR__, "architecture.jl"))
 
 @testset "src dependencies have no cycles" begin

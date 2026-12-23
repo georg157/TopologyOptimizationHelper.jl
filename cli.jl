@@ -3,6 +3,7 @@ const HELP = """
 julia cli.jl test                 all tests and lint
 julia cli.jl check                formatting, folder rules and types (what CI checks besides the tests)
 julia cli.jl format               format the code
+julia cli.jl docs                 build the website into docs/build
 julia cli.jl example NAME         run examples/NAME.jl, e.g. cavity_2d
 julia cli.jl bench NAME [ARGS]    run benchmark/NAME.jl, e.g. pipeline binary off 1 30 1000
 """
@@ -25,6 +26,8 @@ function main(command = "help", args...)
         script("test/typecheck", "test/typecheck/jet.jl")
     elseif command == "format"
         jl("-e", FORMAT * "format(\".\")")
+    elseif command == "docs"
+        script("docs", "docs/make.jl")
     elseif command == "example" && length(args) == 1
         script("examples", "examples/$(args[1]).jl")
     elseif command == "bench" && !isempty(args)

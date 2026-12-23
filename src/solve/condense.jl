@@ -20,7 +20,7 @@ derivatives are those of the polynomial, so objective and gradient agree to roun
 
 In 3D about a tenth of the unknowns remain. If a sharp resonance of the exterior sits so close
 to ω that no short polynomial fits, every unknown is kept: slower, but still exact. See
-[`condense`](@ref).
+`condense`.
 """
 struct Condensed{P <: AbstractResonanceProblem} <: AbstractResonanceProblem
     inner::P                                    # physics holding A_II: restricted to `keep` if it can be

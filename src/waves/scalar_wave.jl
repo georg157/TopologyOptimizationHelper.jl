@@ -96,7 +96,7 @@ TEHelmholtz(g::Grid; ω_pml::Real) =
 
 Pressure acoustics `−∇·(ρ⁻¹∇)p − ω²κ⁻¹p = b` in units where air has ρ = κ = 1 (so the speed
 of sound is 1 and ω = 2π/λ), a [`ScalarWave`](@ref). The material field `ε` is the relative
-compressibility `κ⁻¹`: air is 1 and the solid is `1/κ_solid`, so a [`DesignRegion`](@ref)
+compressibility `κ⁻¹`: air is 1 and the solid is `1/κ_solid`, so a `DesignRegion`
 with `ε_max = 1/κ_solid` interpolates between them, and `ρ⁻¹` follows the same linear
 interpolation from 1 to `1/ρ_solid`. A point source is a monopole (volume velocity).
 """

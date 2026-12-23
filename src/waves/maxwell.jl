@@ -131,7 +131,7 @@ end
 """
     dipole_source(prob::Maxwell3D, x, axis) -> source vector
 
-A unit electric point dipole at `x` (a tuple of coordinates, as for [`point_source`](@ref))
+A unit electric point dipole at `x` (a tuple of coordinates, as for `point_source`)
 polarized along `axis` (1, 2 or 3): spread multilinearly over the nearest edges of that
 component, so its weights sum to 1 and a source at the centre of a symmetric grid stays
 symmetric. Its LDOS is the electric LDOS of that polarization.
@@ -177,7 +177,7 @@ mirror normal to axis m the field maps as `E(x) ↦ χ R E(Rx)`, where `R` flips
 coordinate and the m-th component (E is a polar vector) and `χ` is the parity. A z-polarized
 dipole at the centre is invariant under `:mirror_x` and `:mirror_y` with parity +1 and under
 `:mirror_z` with parity −1. Unknowns forced to zero by the symmetry (e.g. E_x on an x-mirror
-plane with parity +1) belong to no orbit. For [`SymmetryReduced`](@ref).
+plane with parity +1) belong to no orbit. For `SymmetryReduced`.
 """
 function edge_symmetry_map(prob::Maxwell3D, mirrors, parities)
     length(mirrors) == length(parities) || throw(DimensionMismatch("one parity per mirror"))

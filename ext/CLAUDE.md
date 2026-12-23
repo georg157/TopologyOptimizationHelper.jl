@@ -2,6 +2,13 @@
 
 ↑ [root CLAUDE.md](../CLAUDE.md) · human docs: [README.md](README.md)
 
+Optional code that loads only with another package. Today: Pardiso, a faster solver.
+
+## Context
+- Julia loads an extension when its package is imported; `Project.toml` lists them under `[extensions]`.
+- The core works fully without them.
+
+## Rules
 - Extensions plug into a hook the core defines (`_factorizer(::Val{backend}, threads)` in
   `src/solve/linear_solver.jl`); the core never imports them. A backend is a callable `(A, F_old) -> F`; the
   Pardiso one also has its own `_eliminated` (a partial factorization returns the Schur

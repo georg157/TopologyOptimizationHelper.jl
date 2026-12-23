@@ -1,4 +1,4 @@
-# Architecture rules, checked by test/test_architecture.jl, the pre-commit hook and CI.
+# Architecture rules, checked by test/test_architecture.jl, `julia cli.jl check` and CI.
 # Uses only Base, so it runs without the package environment:
 #     julia test/architecture.jl            # prints violations, exit code 1 if any
 #
@@ -22,9 +22,9 @@ const DOC_DIRS = Dict(
     "src" => "",
     "test" => "",
     "test/typecheck" => "test",
+    "docs" => "",
     "examples" => "",
     "benchmark" => "",
-    "paper" => "",
     "ext" => "",
     "proofs" => "",
     "src/grid" => "src",
@@ -34,8 +34,6 @@ const DOC_DIRS = Dict(
     "src/solve" => "src",
     "src/optimize" => "src",
     "src/bounds" => "src",
-    ".github" => "",
-    ".github/workflows" => ".github",
 )
 
 # ---------------------------------------------------------------- rule 1: no cycles
@@ -240,6 +238,8 @@ function docs_violations(; root = ROOT, dirs = DOC_DIRS)
             isfile(joinpath(root, d, f)) || push!(out, "$d/ has no $f")
         end
     end
+    isfile(joinpath(root, ".github", "README.md")) &&
+        push!(out, ".github/README.md would replace the root README on GitHub's front page")
     # every relative link in every guide and README resolves
     for d in ["", keys(dirs)...], f in ("README.md", "CLAUDE.md")
         path = joinpath(root, d, f)

@@ -36,7 +36,7 @@ function parameter_length end
     system_size(prob) -> Int
 
 Number of unknowns of the linear systems (`size(system_matrix(prob, ε, ω), 1)`). Equal to
-[`parameter_length`](@ref) unless the problem is [`SymmetryReduced`](@ref).
+`parameter_length` unless the problem is `SymmetryReduced`.
 """
 system_size(p::AbstractResonanceProblem) = parameter_length(p)
 

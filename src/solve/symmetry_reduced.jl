@@ -5,8 +5,8 @@
 
 A problem restricted to fields that are invariant under a symmetry group of the grid, the
 material and the source. `P` (unknowns × orbits) copies one value per orbit to all its
-unknowns: 0/1 for the scalar physics ([`symmetry_map`](@ref) over the whole grid), ±1 for
-vector fields, whose components change sign under a mirror ([`Maxwell3D`](@ref)). The
+unknowns: 0/1 for the scalar physics (`symmetry_map` over the whole grid), ±1 for
+vector fields, whose components change sign under a mirror (`Maxwell3D`). The
 reduced operator `PᵀKP − ω² diag(|P|ᵀm(ε))` is again complex symmetric with a diagonal mass
 matrix, and it is the exact restriction of the full one to the invariant fields, because the
 full operator commutes with the symmetries:

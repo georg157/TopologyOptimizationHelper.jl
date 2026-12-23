@@ -84,7 +84,7 @@ end
 Orbit map of the vectors `x` (length `n`) invariant under the given linear maps. Each map is a
 function `i -> (j, s)`: it sends unknown `i` to unknown `j` with sign `s` (`x_j = s x_i` for
 an invariant `x`). Unknowns forced to zero (`x_i = −x_i` around an orbit) belong to no orbit.
-Used for [`SymmetryReduced`](@ref) problems with mirror parities and vector fields.
+Used for `SymmetryReduced` problems with mirror parities and vector fields.
 """
 function signed_orbit_map(n::Integer, maps)
     parent, sgn, zero_ = collect(1:n), ones(Int, n), falses(n)

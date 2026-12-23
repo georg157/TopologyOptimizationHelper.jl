@@ -1,0 +1,6 @@
+[deps]
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+TopologyOptimizationHelper = "b5275363-5667-4a27-81d8-f48bed5c410a"
+
+[compat]
+Documenter = "1"

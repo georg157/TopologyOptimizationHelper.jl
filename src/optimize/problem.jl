@@ -4,11 +4,11 @@
     CavityProblem(physics, design, source, ω; normalize=true, symmetry_reduction=true)
 
 Everything needed to evaluate a cavity design:
-`physics` (an [`AbstractResonanceProblem`](@ref)), a [`DesignRegion`](@ref), the source
+`physics` (an [`AbstractResonanceProblem`](@ref)), a `DesignRegion`, the source
 vector `b`, and the target frequency `ω`. With `normalize=true` LDOS values are reported
 as enhancements over the vacuum LDOS of the same source.
 
-`source` is given on the full grid. For a [`SymmetryReduced`](@ref) `physics` it is stored
+`source` is given on the full grid. For a `SymmetryReduced` `physics` it is stored
 reduced (`Pᵀb`), and it must be symmetric. Any physics with a diagonal mass (scalar, TE,
 acoustic, elastic, Maxwell) is reduced automatically (`symmetry_reduction=true`) when the
 design region's symmetries leave the background invariant and the source has a parity (±1)
@@ -103,7 +103,7 @@ end
 Convenience constructor using [`ScalarHelmholtz`](@ref) with the PML evaluated at `ω`.
 If the design region has symmetries and the background permittivity and the source are
 invariant under them, the problem is solved on the symmetric fields only
-([`SymmetryReduced`](@ref)). That is exact for the LDOS of the source and its resonances, and
+(`SymmetryReduced`). That is exact for the LDOS of the source and its resonances, and
 it makes every solve several times cheaper. Set `symmetry_reduction=false` to solve on the
 full grid (same results up to round-off).
 """

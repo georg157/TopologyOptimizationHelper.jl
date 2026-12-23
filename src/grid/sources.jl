@@ -8,7 +8,7 @@ On a node it is that node alone; between nodes it is shared among the surroundin
 multilinear weights, so a source on a symmetry plane (e.g. the centre of a grid with an even
 number of nodes) stays symmetric and symmetry reduction applies. The amplitude is *not*
 divided by the cell volume, consistent with paper-v1; normalize LDOS by
-[`vacuum_ldos`](@ref) to get enhancements.
+`vacuum_ldos` to get enhancements.
 """
 function point_source(g::Grid{N}, p; amplitude = 1.0) where {N}
     b = zeros(typeof(float(amplitude)), size(g))

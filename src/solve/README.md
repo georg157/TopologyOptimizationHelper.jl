@@ -2,8 +2,41 @@
 
 ↑ [`src/`](../README.md)
 
-For one given material: the LDOS, the resonance and its Q, and their gradients. Each needs a sparse
-factorization of `A(ω) = K − ω²M`. Two files make that system smaller without changing the answers.
+Given one material `ε`, how good is it? This layer finds the LDOS, the resonance and its Q, and how each
+changes with `ε`. It does not choose designs; [`optimize/`](../optimize/README.md) does.
+
+## Ideas to know
+
+- **LDOS.** Drive the structure with a source `b` at frequency ω: solve `A(ω) v = b` with
+  `A = K − ω²M`. The LDOS is `Im(b†v)`, how much power the source gives off. Divide by the same number
+  in empty space to get the enhancement.
+- **Resonance.** A field that rings by itself: `K u = ω₀² M u`. Its frequency ω₀ is complex, because the
+  field leaks away. `Q = Re ω₀ / (−2 Im ω₀)`.
+- **Factorization.** Solving with a sparse matrix means factorizing it once, which is slow, then
+  back-substituting, which is fast. All costs in this package are counted in factorizations.
+- **Adjoint.** Because `A` equals its transpose, the field `v` also gives the gradient with respect to
+  every pixel at once. No extra solve is needed for a real source.
+
+## Example
+
+```julia
+using TopologyOptimizationHelper
+using TopologyOptimizationHelper.Solve: vacuum_ldos
+
+ω = 2π
+grid = Grid((3.0, 3.0); resolution = 20)
+wave = ScalarHelmholtz(grid; ω_pml = ω)
+source = point_source(grid, center(grid))
+ε = 1 .+ 5 .* vec(ball_mask(grid, 0.6))               # a disc of ε = 6
+ldos(wave, ε, ω, source) / vacuum_ldos(wave, ω, source)
+mode = resonance(wave, ε, ω)                          # the resonance nearest ω
+mode.ω, quality_factor(mode)
+```
+
+For more speed, `import Pardiso` switches every factorization to a multithreaded solver
+([`ext/`](../../ext/README.md)).
+
+## Files
 
 | file | contents |
 |---|---|

@@ -12,4 +12,4 @@ julia --project=test/typecheck -e 'using Pkg; Pkg.develop(path="."); Pkg.instant
 julia --project=test/typecheck test/typecheck/jet.jl
 ```
 
-CI runs this in [`.github/workflows/Quality.yml`](../../.github/workflows/README.md).
+CI runs this through `julia cli.jl check`.

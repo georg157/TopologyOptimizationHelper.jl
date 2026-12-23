@@ -6,7 +6,7 @@ of a resonance at a target frequency, with adjoint gradients, filtering/projecti
 pluggable physics.
 
 See the README for a tour; the main entry points are [`Grid`](@ref),
-[`ScalarHelmholtz`](@ref), [`DesignRegion`](@ref), [`CavityProblem`](@ref),
+[`ScalarHelmholtz`](@ref), `DesignRegion`, [`CavityProblem`](@ref),
 [`optimize_gray`](@ref) and [`optimize_binary`](@ref).
 """
 module TopologyOptimizationHelper

@@ -2,7 +2,37 @@
 
 ↑ [`src/`](../README.md)
 
-How good could any design in the region be? This tells how much room an optimized design leaves.
+The optimizer returns a cavity with an LDOS of 60 000. Is that good? This layer answers by computing a
+number that **no** structure in the same region, made of the same materials, can exceed. If the design is
+close to it, stop. If it is far below, either better designs exist or the bound is loose.
+
+The idea: a structure is a list of yes/no choices, far too many to check. But the currents in any
+structure must conserve power. Drop everything except that rule and the problem becomes one that can be
+solved exactly. Its best value is at least as high as that of any real structure, so it is a bound.
+
+## Example
+
+```julia
+using TopologyOptimizationHelper
+
+ω = 2π
+grid = Grid((2.0, 2.0); resolution = 10)
+design = DesignRegion(grid, box_mask(grid, (1.0, 1.0)); ε_max = 6 + 1e-2im)
+problem = CavityProblem(grid, design, point_source(grid, center(grid)), ω)
+limit, info = ldos_bound(problem)                       # at a single frequency
+limit100, _ = ldos_bound(problem; q_bandwidth = 100)    # averaged over a bandwidth ω/100
+```
+
+## Trade-offs
+
+- **Lossless materials have no limit at a single frequency:** Q can grow forever, so the bound is `Inf`.
+  Give `ε_max` some loss, or a finite `q_bandwidth`.
+- **Only for `ScalarHelmholtz`.** It needs a dense matrix over the design's nodes, so it suits a few
+  thousand of them.
+- **`clusters`** splits the power rule over blocks of the region: tighter, but slower.
+- A bound is not a target. Real designs may be unable to reach it; the measurements below show by how much.
+
+## Files
 
 | file | contents |
 |---|---|

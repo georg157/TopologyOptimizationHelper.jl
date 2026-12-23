@@ -2,8 +2,10 @@
 
 Guidance for coding agents. Human-facing overview: [README.md](README.md).
 Child guides: [src/](src/CLAUDE.md) · [test/](test/CLAUDE.md) · [examples/](examples/CLAUDE.md) ·
-[paper/](paper/CLAUDE.md) · [benchmark/](benchmark/CLAUDE.md) · [ext/](ext/CLAUDE.md) ·
-[proofs/](proofs/CLAUDE.md) · [.github/](.github/CLAUDE.md)
+[docs/](docs/CLAUDE.md) · [benchmark/](benchmark/CLAUDE.md) · [ext/](ext/CLAUDE.md) · [proofs/](proofs/CLAUDE.md)
+
+Read this file, then the guide of the folder you will change. Each guide gives the context, the rules with
+their reasons, and the tests that guard that code.
 
 ## What this is
 A Julia package for topology optimization of resonant cavities (maximize the LDOS of a
@@ -18,7 +20,6 @@ replaces it with the pole-matched objective (`optimize_gray`, `optimize_binary`)
 - `julia cli.jl check`: formatting, architecture rules and types (JET). CI fails on any of them.
 - `julia cli.jl format`; `julia cli.jl example cavity_2d`; `julia cli.jl bench pipeline ...`.
 - Architecture check alone, with no packages needed: `julia test/architecture.jl`.
-- Pre-commit hook (once per clone): `git config core.hooksPath .github/hooks`.
 - Minimum Julia: 1.10 (LTS).
 
 ## Invariants: do not break these
@@ -43,10 +44,11 @@ replaces it with the pole-matched objective (`optimize_gray`, `optimize_binary`)
 2. **Files inside a folder have no cycles either:** file f depends on g when f uses a name first
    defined in g (adding methods to g's function counts). Types used in signatures or fields must be
    included before their use.
-3. **Docs tree:** every documented directory has a README.md (humans) and CLAUDE.md (agents).
-   Each CLAUDE.md links ↑ to its parent's only, and the parent links ↓ to it. All relative links
-   resolve.
-4. Core code never depends on `examples/`, `benchmark/` or `paper/`, and never on plotting.
+3. **Docs:** every folder of code has a README.md (humans: what problem it solves, how, an example that runs,
+   trade-offs) and a CLAUDE.md (agents: context, rules with reasons, tests, common changes). Each
+   CLAUDE.md links ↑ to its parent's only, and the parent links ↓ to it. All relative links resolve.
+   `.github/` has neither: GitHub would show a README there on the front page instead of the root one.
+4. Core code never depends on `examples/` or `benchmark/`, and never on plotting.
 
 ## Experimentation philosophy
 Build up by dimension: 1D → 2D → 3D. Get each one excellent before moving up, then carry every
@@ -57,3 +59,16 @@ equal factorizations and equal wall time, over several seeds. Keep what wins, dr
 ## Style
 Explicit adjoints over AD for anything in the inner loop. Docstrings on all exports.
 Physics conventions: e^{-iωt}, c = 1, ω = 2π/λ, Im ω₀ < 0 for leaky modes.
+
+## Continuous integration (`.github/`)
+- `workflows/CI.yml`: one file, three jobs, on pushes to `main` and on pull requests: the tests on Julia 1.10 and the current
+  release; `julia cli.jl check` and the Lean proofs; the website. They call `cli.jl`, so running the same
+  command locally tells you what CI will say.
+- `hooks/pre-commit` runs the quick checks (format, architecture, frozen paper code) at each commit. Turn it
+  on once per clone: `git config core.hooksPath .github/hooks`. Keep it in step with `julia cli.jl check`.
+- Keep the Julia versions aligned with `[compat] julia` in `Project.toml`. No secrets in the file.
+- Never skip or `continue-on-error` a failing check to get green.
+
+## Git
+- `main` is the released line. Never move or delete tag `paper-v1`, and never rewrite published history.
+- One logical change per commit. The subject says in plain words what a user gets, with no prefix.

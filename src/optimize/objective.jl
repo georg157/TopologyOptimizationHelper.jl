@@ -23,7 +23,7 @@ Base.showerror(io::IO, e::PrecisionLimitError) = print(
     PoleObjective(problem; pinned=false)
 
 Callable objective `o(p, g) -> f` for [`lbfgs_box`](@ref): `f = log L`, with the gradient
-written into `g`. One factorization of the condensed system ([`condense`](@ref)) per call, at ω:
+written into `g`. One factorization of the condensed system (`condense`) per call, at ω:
 its three fields give the pole, and in their span also lies the field at the window frequency,
 unless the window is wide (then a second factorization finds it). No eigensolve.
 

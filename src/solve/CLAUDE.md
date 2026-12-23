@@ -2,6 +2,19 @@
 
 ↑ [src/CLAUDE.md](../CLAUDE.md) · human docs: [README.md](README.md)
 
+Answers for one structure: LDOS, resonances, gradients, and two exact ways to solve a smaller system. Read
+this before touching a factorization, a gradient formula or `Condensed`.
+
+## Context
+- Entry file: `Solve.jl`. Uses `waves/` and (for `Condensed`) `design/`. Used by `optimize/`, `bounds/`.
+- Cost is counted in factorizations. A pole estimate is one factorization and three solves.
+- `SymmetryReduced`, `Restricted` and `Condensed` are themselves wave problems: they implement the
+  interface, so generic code runs on them unchanged. `Solve.jl` therefore `import`s the interface
+  functions, in order to add methods.
+- Gradients: for a real f, `g` with `δf = Re(Σ g .* δε)`; for a holomorphic quantity (ω̂₀), its plain
+  complex derivative.
+
+## Rules
 - **Every objective runs on the condensed problem** (`condense`, done once by `PoleObjective` and
   the optimizers). An evaluation factorizes the small system at ω for the pole; `_solve_in_span`
   then finds the field at ω + iW from the pole's fields, and a second factorization runs only
@@ -30,3 +43,14 @@
   reduced as PᵀK(ε)P into a fixed pattern on every call. Vector fields use a signed P
   (`signed_orbit_map`); `_orbits` gives each physics' orbits, and `_symmetry_reduced` picks
   the parity off the source, or solves on the full grid when the source has none.
+
+## Tests that guard this
+`test/test_gradients.jl` (LDOS, pole, `_solve_in_span`, condensed against full),
+`test/test_symmetry_reduction.jl` (reduced against full grid), `test/test_resonance.jl` (against a dense
+eigensolver), `test/test_solvers.jl` (UMFPACK and Pardiso).
+
+## Common changes
+- **New linear solver:** a package extension that defines `_factorizer(::Val{:name}, threads)`; see
+  `ext/CLAUDE.md`. Do not call a solver directly.
+- **New quantity with a gradient:** build it from `_bilinear_vjp` terms so that every wave type and the
+  condensed problem get it for free, then add a finite-difference test.

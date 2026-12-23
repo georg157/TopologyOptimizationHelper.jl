@@ -2,8 +2,12 @@
 
 ↑ [Repository root](../README.md)
 
-One folder per layer. A layer uses only the ones above it, so there are no cycles; each folder is a
-Julia module whose first file (`Grids.jl`, `Waves.jl`, ...) lists what it uses and what it offers.
+The package is six layers, each answering one question and each in its own folder. Read them in order:
+a layer uses only the ones above it, so nothing you have not met yet is needed to follow it.
+
+Each folder is a Julia module. Its first file, named after the module (`Grids.jl`, `Waves.jl`, ...),
+lists what the layer takes from others and what it offers. Because a module can only use modules loaded
+before it, a cycle between layers is not just discouraged: it does not load.
 
 | folder | question it answers |
 |---|---|
@@ -24,3 +28,26 @@ p ──design/──▶ ε ──waves/──▶ A(ω) = K − ω²M(ε) ──
 ◀── gradient in p ◀──────── complex gradient in ε ◀────────┘
           optimize/ repeats this until the design stops improving
 ```
+
+## Where do I look?
+
+| I want to ... | go to |
+|---|---|
+| change the shape of the design region, or the source | [`grid/`](grid/README.md) |
+| optimize a different kind of wave | [`waves/`](waves/README.md), "How to add a wave type" |
+| control feature size, symmetry or fixed parts | [`design/`](design/README.md) |
+| know the LDOS or Q of a structure I already have | [`solve/`](solve/README.md) |
+| understand or change the search | [`optimize/`](optimize/README.md) |
+| know how much better a design could get | [`bounds/`](bounds/README.md) |
+
+## Internal names
+
+Scripts need only the 25 exported names. Everything else is reachable through its layer:
+
+```julia
+using TopologyOptimizationHelper
+using TopologyOptimizationHelper.Solve: source_pole
+using TopologyOptimizationHelper.Optimize: PoleObjective, retract
+```
+
+Names starting with an underscore are private to the package and may change at any time.
