@@ -1,6 +1,7 @@
 # Uriel.jl
 
 [![CI](https://github.com/georg157/Uriel.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/georg157/Uriel.jl/actions/workflows/CI.yml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25567913.svg)](https://doi.org/10.5281/zenodo.25567913)
 
 **Uriel.jl** is a free and open-source Julia package for density-based topology
 optimization of resonant cavities. It maximizes the local density of states (LDOS) at a point, at a
@@ -141,7 +142,8 @@ If the package contributes to a publication, please cite
   [arXiv:2511.16643](https://arxiv.org/abs/2511.16643)
 
 The package also supports "Gearbox cavities: Ultrahigh wave confinement via broken rotational symmetry,"
-[arXiv:2610.42003](https://arxiv.org/abs/2610.42003). Both BibTeX entries are in [`CITATION.bib`](CITATION.bib).
+[arXiv:2610.42003](https://arxiv.org/abs/2610.42003). To cite the code itself, use its DOI,
+[10.5281/zenodo.25567913](https://doi.org/10.5281/zenodo.25567913). All BibTeX entries are in [`CITATION.bib`](CITATION.bib).
 
 The Optics Express paper uses a different algorithm: it solves an eigenproblem at every step and holds the
 frequency with a constraint. That code, with the scripts behind the figures, is

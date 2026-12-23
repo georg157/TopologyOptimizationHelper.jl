@@ -27,6 +27,22 @@ with an eigensolver, and reports cavities with ``Q`` above a million in one and 
 release [`paper-v1`](https://github.com/georg157/Uriel.jl/tree/paper-v1/paper). The current version of the
 package uses a different algorithm; please say which one you used.
 
+## The software
+
+To cite the code itself, use its Zenodo record. This DOI always leads to the newest version; the record also lists a DOI for
+each version.
+
+```bibtex
+@software{shaker_uriel,
+  author    = {Shaker, George},
+  title     = {Uriel.jl},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25567913},
+  url       = {https://doi.org/10.5281/zenodo.25567913}
+}
+```
+
 ## Related work
 
 For cavities without rotational symmetry, see also
@@ -48,7 +64,7 @@ rapidly circulating waves that stay confined.
 }
 ```
 
-Both entries are in [`CITATION.bib`](https://github.com/georg157/Uriel.jl/blob/main/CITATION.bib).
+All entries are in [`CITATION.bib`](https://github.com/georg157/Uriel.jl/blob/main/CITATION.bib).
 
 ## Algorithms
 
