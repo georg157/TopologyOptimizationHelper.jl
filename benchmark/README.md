@@ -8,6 +8,7 @@
 | [`pipeline.jl`](pipeline.jl) | end-to-end benchmark of `optimize_gray` / `optimize_binary`: 3 source placements × seeds, equal factorization budget; one summary line per run and the history as CSV in `benchmark/results/` |
 | [`suite.jl`](suite.jl) | every method on every problem, scored as a fraction of the problem's LDOS bound |
 | [`per_evaluation.jl`](per_evaluation.jl) | seconds per evaluation, paper-v1 (objective + constraint) vs. one `PoleObjective` call, on the paper's 2D problem |
+| [`meep_ring.py`](meep_ring.py) | the independent check below, in Meep |
 
 ```bash
 julia --project=benchmark -e 'using Pkg; Pkg.develop(path="."); Pkg.instantiate()'
@@ -18,6 +19,22 @@ julia --project=benchmark benchmark/pipeline.jl binary off 1 30 1000
 The paper's method, and the earlier `optimize_cavity` pipeline with its measurements, are on
 branch `george-paper` (tag `paper-v1` for the paper as published).
 
+## Independent check: Meep
+
+The ring resonator of Meep's tutorial (n = 3.4, inner radius 1, width 1, E_z), three modes. Meep
+1.36 runs in the time domain (Harminv); this package solves for the resonance directly. At equal
+resolution the frequencies agree to 0.01% and Q to 0.15%. `test/test_meep.jl` checks this on
+every run.
+
+| resolution | Meep f, Q | this package f, Q |
+|---|---|---|
+| 20 | 0.118160, 77.4 | 0.118152, 77.3 |
+| 20 | 0.147362, 345.1 | 0.147348, 345.4 |
+| 20 | 0.175645, 1646.4 | 0.175630, 1647.0 |
+| 40 | 0.118184, 77.3 | 0.118179, 77.2 |
+| 40 | 0.147413, 344.2 | 0.147404, 344.3 |
+| 40 | 0.175746, 1637.3 | 0.175739, 1637.5 |
+
 ## Results: binary designs (`pipeline.jl`)
 
 2D paper geometry (4λ × 4λ, 3λ × 3λ design, ε = 6 + 10⁻⁴i, filter radius 0.1λ, tanh β = 8),
@@ -25,7 +42,7 @@ resolution 30, 1000 factorizations per run, random starts `0.4 + 0.2·rand(Merse
 Score: LDOS at Re ω₀ (vacuum-normalized) of the returned design evaluated with the exactly
 binary map; every run below ends with ω within the linewidth. MKL Pardiso, 4 threads, one run
 at a time. "previous default": `optimize_cavity` (warm-up, CCSAQ main stage, binary step-up,
-escapes), as of commit 266b8a7.
+escapes), as of commit 946f48a.
 
 | source | seed | `optimize_binary` | earlier `optimize_binary` | one gray→binary pass | previous default |
 |---|---:|---:|---:|---:|---:|
@@ -38,7 +55,7 @@ escapes), as of commit 266b8a7.
 
 Cycling between gray and binary stages beat a single gray→binary pass on 5 of 6 runs.
 
-The first column is the current code (commit 1e313dd: retraction to 0.1 linewidth, reused
+The first column is the current code (commit 950c670: retraction to 0.1 linewidth, reused
 stage-start factorizations, Pardiso for the reported resonance); "earlier" retracted to 10⁻⁶.
 The other columns used the earlier code.
 

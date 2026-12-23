@@ -93,7 +93,7 @@ compute cost.
 1. **Cleanup**: done.
 2. **1D and 2D optimizer**: done: the pole-matched objective with ridge following
    (`optimize_gray`), scheduleless binary designs (`optimize_binary`), LDOS bounds, optional
-   multithreaded factorization. Open: checks against Meep in the tests.
+   multithreaded factorization. Checked against Meep in the tests.
 3. **3D**: scalar and full-vector (`Maxwell3D`, Yee grid) cavities with mirror symmetries,
    direct factorization (Pardiso) up to about 140 000 reduced unknowns. Open: matrix-free
    iterative solves beyond that (a stale factorization as preconditioner does not pay below

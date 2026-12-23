@@ -10,6 +10,7 @@ Run with `julia --project -e 'using Pkg; Pkg.test()'` (≈ 1–2 min).
 | [`fd_utils.jl`](fd_utils.jl) | `check_gradient`: analytic vs. central finite differences along random directions |
 | [`legacy_reference.jl`](legacy_reference.jl) | verbatim paper-v1 `Maxwell1d`/`Maxwell2d`, for regression |
 | [`test_grid.jl`](test_grid.jl) | grid sizes, coordinates, masks, sources |
+| [`test_meep.jl`](test_meep.jl) | frequency and Q of a ring resonator match Meep |
 | [`test_physics.jl`](test_physics.jl) | operators equal paper-v1 (1D exactly; 2D where the PML bug vanishes, dpml = 1), complex symmetry, vacuum LDOS vs. 1D/2D Green's functions, PML convergence |
 | [`test_design.jl`](test_design.jl) | filter partition of unity / no wrap-around, interpolation, background preservation, symmetry (mirror / C2 / C4 orbits, invariance of ε, rejection of asymmetric masks), fixed solid/void regions, annulus mask |
 | [`test_symmetry_reduction.jl`](test_symmetry_reduction.jl) | the symmetry-reduced problem equals the full grid (C2v, mirror, C4; TE, acoustic, elastic): LDOS, resonances, pole-objective value and gradient, finite-difference gradients, full-grid result fields, the bound; no reduction for asymmetric sources or backgrounds |
