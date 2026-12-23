@@ -7,6 +7,8 @@ optimization of resonant cavities. It maximizes the local density of states (LDO
 prescribed frequency, over the material distribution in a design region, for Maxwell's equations and
 for scalar, acoustic and elastic waves in the frequency domain.
 
+<p align="center"><img src="docs/src/assets/cavity.png" width="420" alt="An optimized 2D cavity: outline of the structure in white, field in color, source in red"></p>
+
 ## Features
 
 - **Wave equations**: light in 1D, in 2D (either polarization) and in 3D (full-vector Maxwell on a Yee grid),

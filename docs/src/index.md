@@ -5,11 +5,10 @@ optimization of resonant cavities. It maximizes the local density of states (LDO
 prescribed frequency, over the material distribution in a design region, for Maxwell's equations and
 for scalar, acoustic and elastic waves in the frequency domain.
 
-![An optimized cavity and the field it traps](assets/cavity.png)
+![An optimized 2D cavity: outline of the structure in white, field in color, source in red](assets/cavity.png)
 
-*Left: permittivity of a 2D cavity (``E_z`` polarization) optimized from a random start, 3 × 3 wavelengths,
-with ``ε = 1`` or ``6`` except in
-subpixel-smoothed interface pixels. Right: the field of a point source at its centre.*
+*An optimized 2D cavity. The outline of the structure is white, the field is in color, and the source is the
+red dot.*
 
 ## Features
 
