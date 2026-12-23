@@ -6,17 +6,17 @@ the run time.
 
 | task | function | method |
 |:---|:---|:---|
-| optimize a binary design | [`optimize_binary`](@ref) | [gray, ramp and binary stages](#optimize_binary) |
-| optimize a gray design | [`optimize_gray`](@ref) | [climb, then ridge following](#optimize_gray) |
+| optimize a binary design | [`optimize_binary`](@ref) | [gray, ramp and binary stages](#Binary-optimizer) |
+| optimize a gray design | [`optimize_gray`](@ref) | [climb, then ridge following](#Ridge-following-optimizer) |
 | find a resonance and its ``Q`` | [`resonance`](@ref) | [shift-invert Arnoldi](#Resonances) |
-| bound the LDOS of any design | [`ldos_bound`](@ref) | [Lagrange duality](#ldos_bound) |
+| bound the LDOS of any design | [`ldos_bound`](@ref) | [Lagrange duality](#Duality-bound) |
 
 For most designs, use `optimize_binary` with a [`TanhProjection`](@ref) of ``β = 8``, a physical `filter_radius`, and a small
 material loss. Use `optimize_gray` for studies of the unconstrained problem, or in 1D without a filter.
 
-# Optimizers
+## Optimizers
 
-## `optimize_gray`
+### Ridge-following optimizer
 
 Below, ``Γ = -\operatorname{Im} \hat ω_0`` is the half-width of the resonance, and *linewidth* means ``Γ``.
 
@@ -39,7 +39,7 @@ At high ``Q`` the ridge is narrower than any useful step, so a straight step lea
 - **Returns** a local optimum. Along the ridge the landscape is a valley with 2–4 stiff concave directions (2D, resolution 30),
   which limits the step length.
 
-## `optimize_binary`
+### Binary optimizer
 
 [`optimize_binary`](@ref) repeats passes of three stages, each a run of the gray optimizer:
 
@@ -59,18 +59,10 @@ then goes to a binary stage.
 - **Depends on the start.** With the source outside the design region, two starts gave LDOS 168 and 268 (2D, resolution 30, 1000
   factorizations).
 
-Measured against jumping from gray to ``β = ∞`` in every pass, as the ratio of geometric-mean LDOS:
-
-| case (2D, resolution 16) | evaluations | seeds | ratio |
-|:---|---:|---:|---:|
-| source at the centre | 300 | 70 | 1.08 |
-| source at the centre | 1000 | 36 | 1.09 |
-| source off-centre | 300 | 25 | 1.25 |
-
-Full results, including 3D runs, are in
+Measured results in 2D and 3D are in
 [`benchmark/`](https://github.com/georg157/Uriel.jl/tree/main/benchmark).
 
-## Convergence guarantees
+### Convergence guarantees
 
 Three properties are proven in Lean 4 for a model of the algorithm
 ([statements and proofs](https://github.com/georg157/Uriel.jl/tree/main/proofs)):
@@ -83,9 +75,9 @@ Three properties are proven in Lean 4 for a model of the algorithm
 Convergence of the gradient to zero follows from Zoutendijk's theorem [2] only where the gradient is Lipschitz, which fails where the
 dominant pole switches from one mode to another. The global maximum is not guaranteed.
 
-# Components of the optimizers
+## Components of the optimizers
 
-## Pole-matched objective
+### Pole-matched objective
 
 Let ``x = A^{-1}b``, ``y = A^{-1}Mx``, with ``A = A(ω)``. The resonance that the source excites is estimated by
 
@@ -114,7 +106,7 @@ linewidth of a mode that survives for one transit of light.
 - **Fails** when no mode dominates, for example at a random start: the estimate can then lie anywhere, including the upper half-plane.
   The cap ``Γ_t`` handles this case.
 
-## Bandwidth-averaged LDOS
+### Bandwidth-averaged LDOS
 
 Averaging the LDOS over a Lorentzian of half-width ``Γ_w = ω/2Q_\mathrm{bw}`` is equivalent to one solve at a complex frequency,
 
@@ -130,7 +122,7 @@ by contour integration, because ``A^{-1}`` is analytic in the upper half-plane f
 - **As an objective** at a fixed window it rewards ``Q`` only up to about ``Q_\mathrm{bw}``, which would otherwise have to be raised by a schedule. The
   pole-matched objective sets the window from the resonance instead.
 
-## Retraction
+### Retraction
 
 [`retract`](https://github.com/georg157/Uriel.jl/blob/main/src/optimize/ridge.jl) solves ``δ(p) = \operatorname{Re} \hat ω_0(p) - ω = 0`` by Newton's method along ``\nabla δ``, with an active set for the
 bounds: a pixel that the step would push past 0 or 1 is held there and the step recomputed.
@@ -138,7 +130,7 @@ bounds: a pixel that the step would push past 0 or 1 is held there and the step 
 - **Stops** within 0.1 linewidth, usually after one Newton step, which costs one factorization; also when a step fails to halve ``|δ|``, or after 20 steps.
 - **Fails** when every free pixel is at a bound, in which case it returns the best clamped step.
 
-## Bound-constrained L-BFGS
+### Bound-constrained L-BFGS
 
 [`lbfgs_box`](https://github.com/georg157/Uriel.jl/blob/main/src/optimize/lbfgs.jl) is limited-memory BFGS [5] on the free variables, with a strong-Wolfe line search [2, algorithms 3.5–3.6]
 along the path projected onto ``[0,1]^n``. During the climb, the initial Hessian contains the gradient of the detuning as a known stiff direction, with the
@@ -147,9 +139,9 @@ curvature ``Γ^2/(δ^2 + Γ^2)^2`` of a single Lorentzian, so that the optimizer
 - **Assumes** a smooth objective. A switch of the dominant pole violates this; the memory is cleared after a failed line search.
 - **Parameters**: 10 correction pairs.
 
-# Design parameterization
+## Design parameterization
 
-## Filter and projection
+### Filter and projection
 
 The filter is a normalized conic (hat) convolution [6], ``W_{ij} ∝ \max(0, 1 - r_{ij}/R)``, over the nodes of the design region. The projection is the smoothed step
 [7]
@@ -163,21 +155,15 @@ P_β(\tilde ρ) = \frac{\tanh(βη) + \tanh(β(\tilde ρ - η))}{\tanh(βη) + \
 - **Limits**: the filter discourages features smaller than ``R`` but does not strictly enforce a minimum solid and void width. The robust
   formulation of Ref. 7, which does, is not implemented. At finite ``β`` some material remains gray.
 
-## Subpixel-smoothed projection
+### Subpixel-smoothed projection
 
-At ``β = ∞`` the projection is a step and its gradient vanishes almost everywhere. Following Hammond *et al.* [8], a pixel whose distance to the interface,
-``d = (η - \tilde ρ)/|\nabla \tilde ρ|``, is below a smoothing radius takes the fill-weighted average of the values on both sides. The material then changes
-smoothly as an interface moves, and binary designs have a nonzero gradient.
+At ``β = ∞`` the projection is a step, whose gradient vanishes almost everywhere. `optimize_binary` therefore uses the subpixel-smoothed
+projection of Hammond *et al.* [8], which averages the two materials in the pixels that an interface crosses. The design is binary
+everywhere else and keeps a useful gradient. See the paper for the method.
 
-- **Implementation**: [`SubpixelProjection`](https://github.com/georg157/Uriel.jl/blob/main/src/design/ssp/projection.jl), with a radius of 0.55 grid spacings. `optimize_binary` applies it
-  automatically.
-- **Assumes** a filtered density, so that ``\nabla \tilde ρ`` exists.
-- **Limits**: pixels on an interface keep intermediate values, which represent an edge between nodes. Only those pixels have a gradient, so a binary stage moves
-  boundaries and cannot nucleate a hole inside a uniform region; the gray stages do that.
+## Reduced systems and solvers
 
-# Reduced systems and solvers
-
-## Symmetry reduction
+### Symmetry reduction
 
 If the design region, the background and the source are symmetric under mirrors, ``C_2`` or ``C_4``, the problem is restricted to fields of the source's symmetry:
 ``P^T K P - ω^2 P^T M P``, with ``P`` the signed map from orbits to unknowns.
@@ -188,7 +174,7 @@ If the design region, the background and the source are symmetric under mirrors,
   140 608 unknowns to 17 576 (resolution 20).
 - **Caution**: an imposed symmetry can exclude the best design [9].
 
-## Condensation
+### Condensation
 
 Only the design changes between evaluations. All unknowns that it does not touch (background and PML) are eliminated once by a Schur complement,
 
@@ -205,7 +191,7 @@ the design.
   set-up of 35 s.
 - **Fails** when the exterior has a sharp resonance of its own near ``ω``. The package then warns and solves the full problem.
 
-## Resonances
+### Resonances
 
 [`resonance`](@ref) computes the eigenvalue of ``K u = ω_0^2 M u`` nearest to a guess by shift-invert Arnoldi iteration [11], then refines it with the
 complex-symmetric Rayleigh quotient ``u^T K u / u^T M u``, whose error is quadratic in the eigenvector error.
@@ -214,7 +200,7 @@ complex-symmetric Rayleigh quotient ``u^T K u / u^T M u``, whose error is quadra
 - **Fails** by returning a neighbouring mode if the guess is poor; compare `mode.ω` with the guess. The field `converged` reports the Arnoldi residual test.
 - The optimizers call it once, at the end, with ``\hat ω_0`` as the guess.
 
-## Linear solvers
+### Linear solvers
 
 The default is UMFPACK [12], an unsymmetric multifrontal LU. `set_linear_solver!(:pardiso)` selects the MKL implementation of PARDISO [13], a multithreaded
 ``LDL^T`` that uses ``A = A^T``. [`set_linear_solver!`](@ref) changes the choice.
@@ -223,9 +209,9 @@ The default is UMFPACK [12], an unsymmetric multifrontal LU. `set_linear_solver!
   resolution 30.
 - **Caution**: with one thread Pardiso is slower than UMFPACK. It is available on x86-64 Linux and Windows only.
 
-# Upper bounds
+## Upper bounds
 
-## `ldos_bound`
+### Duality bound
 
 [`ldos_bound`](@ref) computes a number that the LDOS of no structure in the design region can exceed, whether gray or binary. The polarization in any structure satisfies
 power conservation over every subregion. Maximizing the LDOS over all polarizations that satisfy these constraints is a quadratically constrained
@@ -242,7 +228,7 @@ quadratic program, and its Lagrange dual, which is convex, is an upper bound [14
 
 Tables are in [`src/bounds/`](https://github.com/georg157/Uriel.jl/tree/main/src/bounds).
 
-# References
+## References
 
 1. P.-A. Absil, R. Mahony and R. Sepulchre, *Optimization Algorithms on Matrix Manifolds*, Princeton University Press (2008).
 2. J. Nocedal and S. J. Wright, *Numerical Optimization*, 2nd ed., Springer (2006).

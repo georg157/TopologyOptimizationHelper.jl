@@ -12,5 +12,6 @@ publishes it through GitHub Pages. The structure follows the manuals of Meep and
 | [`src/introduction.md`](src/introduction.md) | Introduction: equations, LDOS, discretization, units, scope |
 | [`src/algorithms.md`](src/algorithms.md) | Algorithms: each method with its references, assumptions and failure modes |
 | [`src/tutorials/cavity.md`](src/tutorials/cavity.md), [`src/tutorials/tasks.md`](src/tutorials/tasks.md) | Tutorials: a complete 2D example, and common tasks. Their code runs at every build |
-| [`src/reference.md`](src/reference.md) | Reference: the exported functions, from the docstrings |
+| [`src/reference.md`](src/reference.md), `src/reference/` | Reference: an overview table, and the exported functions from the docstrings |
+| `src/assets/style.css` | layout of the Reference pages |
 | [`src/citing.md`](src/citing.md) | Citing: BibTeX entries, related work, license |

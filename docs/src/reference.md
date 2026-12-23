@@ -1,79 +1,49 @@
-# Reference
+# Overview
 
-The exported functions and types, in the order of a typical script.
+Every exported function and type, in the order of a typical script. For complete scripts see the
+[tutorials](tutorials/cavity.md).
 
-| step | functions |
+## [Grid, regions and sources](reference/setup.md)
+
+| | |
 |:---|:---|
-| Set up the grid | [`Grid`](@ref), [`center`](@ref) |
-| Mark regions | [`box_mask`](@ref), [`ball_mask`](@ref), [`annulus_mask`](@ref) |
-| Place a source | [`point_source`](@ref), [`dipole_source`](@ref), [`point_force`](@ref) |
-| Choose the wave equation | [`ScalarHelmholtz`](@ref), [`TEHelmholtz`](@ref), [`Maxwell3D`](@ref), [`AcousticHelmholtz`](@ref), [`Elasticity2D`](@ref) |
-| Describe the design | [`DesignRegion`](@ref), [`TanhProjection`](@ref), [`permittivity`](@ref) |
-| Optimize | [`CavityProblem`](@ref), [`optimize_binary`](@ref), [`optimize_gray`](@ref), [`CavityResult`](@ref) |
-| Analyze a structure | [`ldos`](@ref), [`resonance`](@ref), [`quality_factor`](@ref), [`ldos_bound`](@ref) |
-| Choose the linear solver | [`set_linear_solver!`](@ref) |
+| [`Grid`](@ref) | the computational domain and its absorbing layer |
+| [`center`](@ref) | coordinates of the center of the grid |
+| [`box_mask`](@ref) | nodes inside a box |
+| [`ball_mask`](@ref) | nodes inside a ball, disk or interval |
+| [`annulus_mask`](@ref) | nodes inside a ring or shell |
+| [`point_source`](@ref) | point source for the scalar equations |
+| [`dipole_source`](@ref) | electric dipole for `Maxwell3D` |
+| [`point_force`](@ref) | point force for `Elasticity2D` |
 
-## Grid
-```@docs
-Grid
-center
-```
+## [Wave equations](reference/waves.md)
 
-## Regions
-Masks are Boolean arrays of `size(grid)`. Combine them with `.&`, `.|` and `.!`.
+| | |
+|:---|:---|
+| [`ScalarHelmholtz`](@ref) | ``E_z`` polarization in 2D, layered stacks in 1D, scalar waves in 3D |
+| [`TEHelmholtz`](@ref) | ``H_z`` polarization in 2D, layered stacks in 1D |
+| [`Maxwell3D`](@ref) | full-vector Maxwell equations in 3D |
+| [`AcousticHelmholtz`](@ref) | pressure acoustics |
+| [`Elasticity2D`](@ref) | plane-stress elasticity in 2D |
 
-```@docs
-box_mask
-ball_mask
-annulus_mask
-```
+## [Designs and optimization](reference/optimization.md)
 
-## Sources
-```@docs
-point_source
-dipole_source
-point_force
-```
+| | |
+|:---|:---|
+| [`DesignRegion`](@ref) | what may change, and the constraints on it |
+| [`TanhProjection`](@ref) | pushes a design toward two materials |
+| [`permittivity`](@ref) | the material of a given design |
+| [`CavityProblem`](@ref) | the problem to optimize |
+| [`optimize_binary`](@ref) | optimize a design made of two materials |
+| [`optimize_gray`](@ref) | optimize a design with intermediate materials |
+| [`CavityResult`](@ref) | what the optimizers return |
 
-## Wave equations
-The equations are in the [Introduction](introduction.md). Pass one of these to [`CavityProblem`](@ref) as `physics`.
+## [Analysis and solvers](reference/analysis.md)
 
-```@docs
-ScalarHelmholtz
-TEHelmholtz
-Maxwell3D
-AcousticHelmholtz
-Elasticity2D
-```
-
-## Designs
-```@docs
-DesignRegion
-TanhProjection
-permittivity
-```
-
-## Optimization
-The methods are described under [Algorithms](algorithms.md).
-
-```@docs
-CavityProblem
-optimize_binary
-optimize_gray
-CavityResult
-```
-
-## Analysis
-`ε` is a permittivity vector, for example from [`permittivity`](@ref) or `vec(result.ε)`.
-
-```@docs
-ldos
-resonance
-quality_factor
-ldos_bound
-```
-
-## Linear solver
-```@docs
-set_linear_solver!
-```
+| | |
+|:---|:---|
+| [`ldos`](@ref) | LDOS of a structure |
+| [`resonance`](@ref) | frequency and field of a mode |
+| [`quality_factor`](@ref) | ``Q`` of a mode |
+| [`ldos_bound`](@ref) | upper bound on the LDOS of any design |
+| [`set_linear_solver!`](@ref) | switch between UMFPACK and Pardiso |

@@ -17,15 +17,15 @@ red dot.*
   [perfectly matched layers](introduction.md#Discretization-and-boundaries).
 - **[Pole-matched objective](algorithms.md#Pole-matched-objective)**: the resonance is estimated from the factorization that
   the LDOS needs anyway, without an eigensolve or a frequency constraint.
-- **[Ridge-following optimizer](algorithms.md#optimize_gray)** for high-``Q`` designs, whose linewidth is much smaller
+- **[Ridge-following optimizer](algorithms.md#Ridge-following-optimizer)** for high-``Q`` designs, whose linewidth is much smaller
   than the frequency shift caused by a typical design update.
-- **[Binary designs](algorithms.md#optimize_binary)**, up to interface pixels, through subpixel-smoothed projection at
-  ``β = ∞``, with no ``β`` schedule to choose.
+- **[Binary designs](algorithms.md#Binary-optimizer)**: exactly two materials away from interfaces, with no projection
+  schedule to choose.
 - **Fabrication constraints**: a conic filter for the length scale, mirror, ``C_2`` and ``C_4`` symmetry, and fixed
   solid or void regions.
 - **[Reduced systems](algorithms.md#Condensation)**: symmetry reduction, and elimination of every unknown the
   design does not touch, which leaves about a tenth of them in 3D.
-- **[Upper bounds](algorithms.md#ldos_bound)** on the LDOS of any structure in the design region, for the scalar
+- **[Upper bounds](algorithms.md#Duality-bound)** on the LDOS of any structure in the design region, for the scalar
   Helmholtz equation.
 - **Validation**: gradients are tested against finite differences, and the frequency and ``Q`` of a ring resonator
   agree with [Meep](https://meep.readthedocs.io) to 0.01 % and 0.15 %

@@ -73,7 +73,7 @@ limit
 ```
 
 Compare it with `result.value`. The bound is not necessarily attainable, so a design far below it can still be optimal. See
-[`ldos_bound`](../algorithms.md#ldos_bound) for measured gaps.
+[`ldos_bound`](../algorithms.md#Duality-bound) for measured gaps.
 
 ## Performance
 
