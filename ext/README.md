@@ -14,6 +14,6 @@ set_linear_solver!(:pardiso; threads = 4)    # set_linear_solver!(:umfpack) to g
 ```
 
 Measured on 2D problems (one optimization, 4 threads): factorizations 6× faster than
-UMFPACK at 22 500 and 90 000 unknowns, and whole `optimize_grey` runs at res 30 about 3×
+UMFPACK at 22 500 and 90 000 unknowns, and whole `optimize_gray` runs at res 30 about 3×
 faster. Single-threaded Pardiso is slower than UMFPACK (its solves are slower), so use
 it with several threads, one optimization at a time.

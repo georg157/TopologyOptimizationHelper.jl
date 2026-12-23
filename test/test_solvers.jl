@@ -61,9 +61,9 @@ import Pardiso   # loads the extension, which selects Pardiso (`using` would cla
         @test F2 === F
         @test F2 \ b ≈ direct(ε2, ω) rtol = 1e-10
         # the same optimization as with UMFPACK, to round-off along a short run
-        rp = optimize_grey(c, fill(0.5, length(design)); maxeval = 30)
+        rp = optimize_gray(c, fill(0.5, length(design)); maxeval = 30)
         set_linear_solver!(:umfpack)
-        ru = optimize_grey(c, fill(0.5, length(design)); maxeval = 30)
+        ru = optimize_gray(c, fill(0.5, length(design)); maxeval = 30)
         @test rp.value ≈ ru.value rtol = 1e-6
     finally
         set_linear_solver!(:umfpack)

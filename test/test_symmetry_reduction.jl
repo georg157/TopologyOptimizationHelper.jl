@@ -40,7 +40,7 @@
     o = PoleObjective(cr)
     @test check_gradient(x -> o(x, zeros(length(x))), gr, p; rng = MersenneTwister(5), h = 1e-6, rtol = 1e-5)
     # result fields come back on the full grid; the bound delegates to the full grid
-    res = optimize_grey(cr, p; maxeval = 20)
+    res = optimize_gray(cr, p; maxeval = 20)
     @test length(res.resonance.u) == length(g)
     @test ldos_bound(cr; q_bandwidth = 30)[1] ≈ ldos_bound(cf; q_bandwidth = 30)[1] rtol = 1e-8
     # on the orbits (symmetric designs only): never looser, here equal (the full dual's

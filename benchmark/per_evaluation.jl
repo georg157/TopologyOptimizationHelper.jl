@@ -8,6 +8,7 @@
 # (value and gradient, one factorization, no eigensolve).
 
 using TopologyOptimizationHelper, LinearAlgebra, SparseArrays, KrylovKit, Printf
+using TopologyOptimizationHelper: PoleObjective
 include(joinpath(@__DIR__, "legacy.jl"))
 med(f; n = 5) = (f(); sort([@elapsed(f()) for _ in 1:n])[n ÷ 2 + 1])
 

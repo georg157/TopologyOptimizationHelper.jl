@@ -1,4 +1,41 @@
 using TopologyOptimizationHelper
+# internal names the tests exercise directly
+using TopologyOptimizationHelper:
+    AbstractResonanceProblem,
+    NoProjection,
+    PoleObjective,
+    ScalarWave,
+    SubpixelProjection,
+    SymmetryReduced,
+    averaged_ldos,
+    cell_volume,
+    complex_frequency,
+    condense,
+    coordinates,
+    density_from_permittivity,
+    design_vjp,
+    edge_symmetry_map,
+    expand_field,
+    fabry_perot_permittivity,
+    laplacian,
+    lbfgs_box,
+    ldos_gradient,
+    mass,
+    mass_vjp,
+    nearest_index,
+    parameter_length,
+    pml_distance,
+    pml_mask,
+    retract,
+    source_pole,
+    stiffness,
+    stiffness_vjp,
+    symmetry_map,
+    system_matrix,
+    system_size,
+    threshold,
+    transfer_design,
+    vacuum_ldos
 using Test, LinearAlgebra, SparseArrays, Random
 
 const TOH = TopologyOptimizationHelper

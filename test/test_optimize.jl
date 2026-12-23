@@ -1,4 +1,4 @@
-# The optimizers on small problems: lbfgs_box on a quadratic, optimize_grey in 1D and at the
+# The optimizers on small problems: lbfgs_box on a quadratic, optimize_gray in 1D and at the
 # round-off limit of Q, optimize_binary in 2D.
 ω = 2π
 
@@ -8,7 +8,7 @@
     dl = DesignRegion(gl, box_mask(gl, 10.0); ε_max = 12)
     cl = CavityProblem(gl, dl, point_source(gl, center(gl)), ω)
     pl = 0.4 .+ 0.2rand(MersenneTwister(4), length(dl))
-    r = optimize_grey(cl, pl; maxeval = 2000)
+    r = optimize_gray(cl, pl; maxeval = 2000)
     @test r.return_code in (:STALLED, :SUCCESS, :FAILURE)
     @test r.evaluations < 2000
     @test isfinite(r.value) && r.value > 0
@@ -34,12 +34,12 @@ end
     end
 end
 
-@testset "optimize_grey (1D)" begin
+@testset "optimize_gray (1D)" begin
     g = Grid(3.0; resolution = 20)
     d = DesignRegion(g, box_mask(g, 3.0); ε_min = 1, ε_max = 12)
     c = CavityProblem(g, d, point_source(g, center(g)), 2π)
     p0 = 0.4 .+ 0.2rand(MersenneTwister(3), length(d))
-    r = optimize_grey(c, p0; maxeval = 400)
+    r = optimize_gray(c, p0; maxeval = 400)
     @test r isa CavityResult
     @test r.evaluations <= 400 + 25            # a retraction may finish past the budget
     @test abs(real(r.resonance.ω) - 2π) <= -imag(r.resonance.ω)   # the target lies within the linewidth

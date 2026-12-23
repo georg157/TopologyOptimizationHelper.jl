@@ -24,7 +24,7 @@ mk(εmax) = CavityProblem(gb, DesignRegion(gb, box_mask(gb, 2.0); ε_max = εmax
         ) / c.ldos_scale
     designs = [zeros(length(d)), ones(length(d)), [rand(MersenneTwister(s), length(d)) for s in 1:20]...]
     @test all(p -> val(p) <= B, designs)
-    r = optimize_grey(c, fill(0.5, length(d)); maxeval = 150)     # an optimized design
+    r = optimize_gray(c, fill(0.5, length(d)); maxeval = 150)     # an optimized design
     @test val(r.p) <= B
 end
 

@@ -43,7 +43,7 @@ using TopologyOptimizationHelper
 grid = Grid(5.0; resolution=50)                # 1D, with PML on both sides
 design = DesignRegion(grid, box_mask(grid, 5.0); ε_min=1, ε_max=12)
 problem = CavityProblem(grid, design, point_source(grid, center(grid)), ω)
-result = optimize_grey(problem, fill(0.5, length(design)); maxeval=500)
+result = optimize_gray(problem, fill(0.5, length(design)); maxeval=500)
 result.value, result.Q, result.resonance.ω     # LDOS enhancement, Q, ω₀
 ```
 
@@ -92,7 +92,7 @@ compute cost.
 
 1. **Cleanup**: done.
 2. **1D and 2D optimizer**: done: the pole-matched objective with ridge following
-   (`optimize_grey`), scheduleless binary designs (`optimize_binary`), LDOS bounds, optional
+   (`optimize_gray`), scheduleless binary designs (`optimize_binary`), LDOS bounds, optional
    multithreaded factorization. Open: checks against Meep in the tests.
 3. **3D**: scalar and full-vector (`Maxwell3D`, Yee grid) cavities with mirror symmetries,
    direct factorization (Pardiso) up to about 140 000 reduced unknowns. Open: matrix-free

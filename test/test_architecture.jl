@@ -25,7 +25,7 @@ end
         @test "references.jl" in Architecture.dependency_graph(; dir)["bounds.jl"]
         @test isempty(Architecture.cycle_violations(; dir))
         # grid.jl → pipeline.jl closes a cycle (pipeline.jl already depends on grid.jl via design.jl)
-        open(io -> println(io, "_probe2() = optimize_grey(nothing, nothing)"), joinpath(dir, "grid.jl"), "a")
+        open(io -> println(io, "_probe2() = optimize_gray(nothing, nothing)"), joinpath(dir, "grid.jl"), "a")
         v = Architecture.cycle_violations(; dir)
         @test length(v) >= 1 && all(x -> occursin("src/grid.jl", x) && occursin("src/pipeline.jl", x), v)
     end

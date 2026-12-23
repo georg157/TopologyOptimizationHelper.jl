@@ -6,14 +6,15 @@
 |---|---|
 | [`TopologyOptimizationHelper.jl`](TopologyOptimizationHelper.jl) | module definition, imports, exports |
 | [`grid.jl`](grid.jl) | `Grid` (1D/2D/3D Cartesian + PML), coordinates, masks (box, ball, annulus, PML), point sources |
-| [`physics.jl`](physics.jl) | `AbstractResonanceProblem` interface; PML-stretched Laplacian; `ScalarHelmholtz` |
+| [`physics.jl`](physics.jl) | the `AbstractResonanceProblem` interface; the PML-stretched Laplacian in 1D/2D/3D; `ScalarHelmholtz` (E_z) |
+| [`symmetry.jl`](symmetry.jl) | `SymmetryReduced`, the exact restriction of any physics to symmetric fields (used automatically), and `Restricted`, a problem on part of its unknowns |
+| [`scalar_wave.jl`](scalar_wave.jl) | scalar waves with the design in the stiffness, in 1D/2D/3D: `TEHelmholtz` (H_z), `AcousticHelmholtz`, and `ScalarWave` behind both |
 | [`design.jl`](design.jl) | `DesignRegion`: symmetry reduction (mirror / C2 / C4), fixed solid/void regions, mask-aware conic filter, tanh / sub-pixel projections, interpolation, adjoints |
 | [`solve.jl`](solve.jl) | LDOS (also bandwidth-averaged, at a complex frequency) and its adjoint gradient; the Padé source pole ω̂₀ and its holomorphic gradient; the resonance nearest a frequency (shift-invert Arnoldi, for reporting); pluggable sparse factorization (`set_linear_solver!`) |
 | [`condense.jl`](condense.jl) | `Condensed`: the problem on the unknowns the design touches, with the fixed exterior eliminated once and interpolated between ω and ω + iΓt; every objective runs on it |
 | [`evaluator.jl`](evaluator.jl) | `CavityProblem`; `PoleObjective`, the pole-matched LDOS objective (no eigensolve), its ridge tangent and `retract` onto the ridge Re ω̂₀ = ω; `PrecisionLimitError` |
 | [`algorithms.jl`](algorithms.jl) | `lbfgs_box`: bound-constrained L-BFGS with a known stiff direction, strong-Wolfe line search, optional retraction |
-| [`pipeline.jl`](pipeline.jl) | `optimize_grey` (climb, then follow the ridge), `optimize_binary` (cyclic gray/binary stages), `CavityResult`, the stage-leaving rule |
-| [`physics.jl`](physics.jl) | the physics interface; dimension-generic (1D/2D/3D) scalar operators with PML: `ScalarHelmholtz` (E_z), `TEHelmholtz` (H_z, design in the stiffness), `ScalarWave` (design in stiffness and mass: acoustics); `SymmetryReduced`, the exact restriction to symmetric fields (used automatically) |
+| [`pipeline.jl`](pipeline.jl) | `optimize_gray` (climb, then follow the ridge), `optimize_binary` (cyclic gray/binary stages), `CavityResult`, the stage-leaving rule |
 | [`elasticity.jl`](elasticity.jl) | `Elasticity2D`: plane-stress mechanical resonators (Q1 elements, lumped mass, complex-coordinate PML), `point_force` |
 | [`maxwell.jl`](maxwell.jl) | `Maxwell3D`: full-vector 3D Maxwell on a Yee grid (E on edges, PML as uniaxial material tensors, so K and M stay complex symmetric), `dipole_source` |
 | [`bounds.jl`](bounds.jl) | `ldos_bound`: upper bound on the (bandwidth-averaged) LDOS by the Lagrange dual of the power-conservation relaxation (Newton on the multipliers), and a starting design from its optimal polarization; for symmetry-reduced problems optionally on the symmetry orbits (symmetric designs; 3D) |
@@ -93,7 +94,7 @@ mode dominates, the one-pole fit can land anywhere, even in the upper half-plane
 the uncapped run averaged over a broad band and stalled at LDOS 3; capped, 5.4 × 10³ in 1000
 LUs).
 
-**Climb, then ridge** ([`optimize_grey`](pipeline.jl)). L-BFGS ([`lbfgs_box`](algorithms.jl))
+**Climb, then ridge** ([`optimize_gray`](pipeline.jl)). L-BFGS ([`lbfgs_box`](algorithms.jl))
 climbs with the detuning gradient ∇δ, δ = Re ω̂₀ − ω, built into its initial Hessian as a
 known stiff direction (curvature Γ²/(δ² + Γ²)²), until the pole is a resonance (below) and ω
 is within its linewidth. It
@@ -221,7 +222,7 @@ Use `ldos_bound` to see how much room is left.
 **Precision floor of lossless designs.** Unregularized, the optimizer drives Q to about
 10¹⁴–10¹⁵, where Im ω₀ ≈ Re ω₀/2Q is below the round-off of the eigenvalue. Q, the LDOS at
 Re ω₀ are then noise, and the LDOS can turn negative (paper-v1 crashed in `log` here).
-`PoleObjective` raises `PrecisionLimitError` on a non-positive LDOS; `optimize_grey` stops
+`PoleObjective` raises `PrecisionLimitError` on a non-positive LDOS; `optimize_gray` stops
 once its steps no longer resolve the detuning (code `:STALLED`). The remedy is material loss
 (complex `ε_max`).
 

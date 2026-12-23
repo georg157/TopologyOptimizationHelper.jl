@@ -7,6 +7,7 @@
 # reference design.
 
 using TopologyOptimizationHelper, Random
+using TopologyOptimizationHelper: coordinates, fabry_perot_permittivity
 maxeval = parse(Int, get(ENV, "MAXEVAL", "500"))
 
 ω = 2π                                   # λ = 1 in units with c = 1
@@ -16,7 +17,7 @@ source = point_source(grid, center(grid))
 problem = CavityProblem(grid, design, source, ω)
 
 # climb until the resonance reaches ω, then follow the ridge Re ω̂₀ = ω
-result = optimize_grey(problem, 0.4 .+ 0.2rand(MersenneTwister(1), length(design)); maxeval)
+result = optimize_gray(problem, 0.4 .+ 0.2rand(MersenneTwister(1), length(design)); maxeval)
 println("optimized  : ", result)
 
 ε_fp = ComplexF64[fabry_perot_permittivity(5.0, x) for x in coordinates(grid)[1]]

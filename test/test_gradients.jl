@@ -174,7 +174,7 @@ end
     @testset "retract onto δ = 0" begin
         o = PoleObjective(c; pinned = true)
         # start from a design whose pole lies within its linewidth of ω
-        r = optimize_grey(c, p0; maxeval = 300)
+        r = optimize_gray(c, p0; maxeval = 300)
         q = retract(o, clamp.(r.p .+ 1e-3 .* randn(rngp, length(p0)), 0, 1); tol = 1e-6)
         n = o.factorizations
         g1 = zeros(length(q))
@@ -203,9 +203,9 @@ end
         r = rule(found)
         @test findfirst(n -> r(grow(min(n, 20)), n, false), 1:60) !== nothing    # ...so later stages may leave
     end
-    @testset "optimize_grey leave, optimize_binary" begin
-        r = optimize_grey(c, p0; maxeval = 300)
-        rl = optimize_grey(c, p0; maxeval = 300, leave = (v, n, resonant) -> true)   # leaves on reaching the ridge
+    @testset "optimize_gray leave, optimize_binary" begin
+        r = optimize_gray(c, p0; maxeval = 300)
+        rl = optimize_gray(c, p0; maxeval = 300, leave = (v, n, resonant) -> true)   # leaves on reaching the ridge
         @test rl.evaluations < r.evaluations && abs(rl.constraint) < 1 / rl.Q    # within the linewidth
         if D == 1       # unfiltered pixels: the binary map has no gradient
             @test_throws ArgumentError optimize_binary(c, p0)

@@ -4,7 +4,7 @@
 #
 #   julia --project=<env with TopologyOptimizationHelper> benchmark/pipeline.jl METHOD CASE SEED [RES] [BUDGET] [OUTDIR]
 #
-#   METHOD  grey     : optimize_grey (gray tanh-projected design)
+#   METHOD  gray     : optimize_gray (gray tanh-projected design)
 #           binary   : optimize_binary (exactly binary design, subpixel-smoothed interfaces)
 #   The paper's method runs from the same script on branch `george-paper` (tag paper-v1).
 #   CASE    cen (source at the centre, C2v symmetry) · off (off-centre, no symmetry) ·
@@ -39,7 +39,7 @@ c = CavityProblem(g, design, point_source(g, center(g) .+ src), ω)
 p0 = 0.4 .+ 0.2rand(MersenneTwister(100 + seed), length(c.design))
 
 function run_method()
-    method == "grey" && return [optimize_grey(c, p0; maxeval = budget)]
+    method == "gray" && return [optimize_gray(c, p0; maxeval = budget)]
     method == "binary" && return [optimize_binary(c, p0; maxeval = budget)]
     error("unknown METHOD $method")
 end

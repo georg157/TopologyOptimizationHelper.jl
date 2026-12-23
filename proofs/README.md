@@ -1,6 +1,6 @@
 # proofs/: what the optimizer guarantees
 
-This directory states what `optimize_binary` (and `optimize_grey`, `lbfgs_box` inside it)
+This directory states what `optimize_binary` (and `optimize_gray`, `lbfgs_box` inside it)
 provably does. Each claim is written in plain mathematics below and checked by the Lean 4 proof in
 [Guarantees.lean](Guarantees.lean). It uses core Lean only, so it checks in under a second:
 

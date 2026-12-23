@@ -5,7 +5,7 @@
 | file | contents |
 |---|---|
 | [`legacy.jl`](legacy.jl) | verbatim copy of `src/` at tag `paper-v1` (module `Legacy`, PyPlot removed), so old and new can run side by side |
-| [`pipeline.jl`](pipeline.jl) | end-to-end benchmark of `optimize_grey` / `optimize_binary`: 3 source placements × seeds, equal factorization budget; one summary line per run and the history as CSV in `benchmark/results/` |
+| [`pipeline.jl`](pipeline.jl) | end-to-end benchmark of `optimize_gray` / `optimize_binary`: 3 source placements × seeds, equal factorization budget; one summary line per run and the history as CSV in `benchmark/results/` |
 | [`suite.jl`](suite.jl) | every method on every problem, scored as a fraction of the problem's LDOS bound |
 | [`per_evaluation.jl`](per_evaluation.jl) | seconds per evaluation, paper-v1 (objective + constraint) vs. one `PoleObjective` call, on the paper's 2D problem |
 

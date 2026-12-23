@@ -1,4 +1,4 @@
-# The optimizers: optimize_grey (gray designs) and optimize_binary (its binary wrapper).
+# The optimizers: optimize_gray (gray designs) and optimize_binary (its binary wrapper).
 
 # --------------------------------------------------------------------------------------
 # Results
@@ -79,7 +79,7 @@ _sharpness(P::AbstractProjection) = P.β
 _sharpness(::NoProjection) = 1.0      # the tanh projection of β = 1 is close to the identity
 
 """
-    optimize_grey(problem, p0; maxeval=1000, leave, verbose=false) -> CavityResult
+    optimize_gray(problem, p0; maxeval=1000, leave, verbose=false) -> CavityResult
 
 Maximize the LDOS of a resonance at the target ω over gray designs `p ∈ [0,1]ⁿ`, with no
 eigensolve until the end.
@@ -102,7 +102,7 @@ ends the run early (as [`optimize_binary`](@ref) does). The result is reported w
 (one eigensolve near ω̂₀) and the LDOS at Re ω₀; `history` holds the objective's LDOS and
 ω̂₀ per evaluation.
 """
-function optimize_grey(
+function optimize_gray(
     c::CavityProblem,
     p0::AbstractVector;
     maxeval::Integer = 1000,
@@ -178,7 +178,7 @@ end
 Maximize the LDOS of a resonance at ω over **binary** designs. Each pass goes from the gray
 design of `problem` (e.g. a `TanhProjection`) to the exactly binary one (the step
 `SubpixelProjection(Inf)`, kept differentiable by subpixel averaging at interfaces), with
-[`optimize_grey`](@ref) at every sharpness β. No β schedule and no fixed stage lengths:
+[`optimize_gray`](@ref) at every sharpness β. No β schedule and no fixed stage lengths:
 
 1. **Gray stage** at the problem's own β.
 2. **Ramp**: β doubles, which halves what is left of 1/β, and a stage runs at the new β. After

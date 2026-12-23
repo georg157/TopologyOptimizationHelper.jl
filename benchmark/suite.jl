@@ -2,7 +2,7 @@
 # with the same evaluation budget, scored as a fraction of the problem's LDOS bound.
 #
 #   julia --project=benchmark -t 4 benchmark/suite.jl
-#   RES=30 SEEDS=1:4 BUDGET=4500 METHODS=grey,binary PROBLEMS=outside julia ... suite.jl
+#   RES=30 SEEDS=1:4 BUDGET=4500 METHODS=gray,binary PROBLEMS=outside julia ... suite.jl
 #
 # The bound (`ldos_bound`) holds for any structure in the design region, so "fraction of the
 # bound" compares problems on one scale and shows how much room is left. Bounds are computed
@@ -47,7 +47,7 @@ const PROBLEMS = Dict(
 # Every method gets the same budget (factorizations) and returns a CavityResult whose `value`
 # is the LDOS at Re ω₀ of its design. The paper's method runs from this script on `master`.
 const METHODS = Dict(
-    "grey" => (c, p0) -> optimize_grey(c, p0; maxeval = BUDGET),
+    "gray" => (c, p0) -> optimize_gray(c, p0; maxeval = BUDGET),
     "binary" => (c, p0) -> optimize_binary(c, p0; maxeval = BUDGET),
 )
 

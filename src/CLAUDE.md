@@ -3,7 +3,7 @@
 ↑ [root CLAUDE.md](../CLAUDE.md) · human docs: [README.md](README.md)
 
 - File dependencies must stay acyclic (checked by `test/architecture.jl`). Include order
-  (grid → physics → design → solve → condense → evaluator → algorithms → pipeline → bounds → references)
+  (grid → physics → symmetry → scalar_wave → elasticity → maxwell → design → solve → condense → evaluator → algorithms → pipeline → bounds → references)
   matters only for types:
   a type must be defined before a signature or field uses it.
 - `ScalarHelmholtz.system_matrix` writes into a copy of `K.nzval` at cached diagonal
@@ -31,7 +31,8 @@
   `_eliminated` for the exterior's Schur complement.
 - `PoleObjective` is a pure function of `p` (invariant 4): its only state is the reused
   factorization, the retraction cache and the history, none of which changes the result.
-- When adding exports, update the export block and add a docstring. Aqua checks for
+- Export only what a script needs; tests and benchmarks import internal names explicitly. When
+  adding an export, update the export block and add a docstring. Aqua checks for
   undefined exports, and JET checks inference (avoid captured variables that are reassigned:
   they become `Core.Box`).
 - Any new differentiable map needs a test in `test/test_gradients.jl`.
@@ -51,12 +52,12 @@
 - Ridge following: `retract` takes active-set Newton steps (pixels the step would push past a
   bound are held and the step recomputed: keeps quadratic convergence) and stops within 0.1
   linewidth (measured: tighter wastes factorizations) or when a step fails to halve |δ|.
-  `optimize_grey` maps `PrecisionLimitError` to −∞ so the line search backs off. `_tangent!` projects with bounds by bisection on μ; a fixed
+  `optimize_gray` maps `PrecisionLimitError` to −∞ so the line search backs off. `_tangent!` projects with bounds by bisection on μ; a fixed
   point iteration cycled. Never freeze pixels at bounds: held pixels are released whenever
   the tangent gradient points inward.
 - Measured negative (don't redo without a new idea): see "Measured negative" in README.md.
   Earlier measurements of the CCSA/augmented-Lagrangian pipeline are on branch `george-paper`.
-- `SymmetryReduced` (physics.jl): `ε` keeps its full-grid length (`parameter_length`), while
+- `SymmetryReduced` (symmetry.jl): `ε` keeps its full-grid length (`parameter_length`), while
   fields, sources and systems have `system_size`. Use `system_size` for anything that sizes a
   field vector. `CavityProblem` stores the source reduced, and `CavityResult.resonance.u` is
   expanded back to the full grid. `SymmetryReduced(prob, P)` works for any physics with a

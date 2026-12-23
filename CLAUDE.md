@@ -10,7 +10,7 @@ A Julia package for topology optimization of resonant cavities (maximize the LDO
 resonance at a target frequency). It backs Optics Express 34(5), 7629 (preprint arXiv:2511.16643) and arXiv:2610.42003 (Gearbox cavities)
 (see `CITATION.bib`). Tag `paper-v1` is the frozen paper code: never move or delete it.
 Branch `george-paper` keeps the paper's algorithm (architectural changes and bug fixes only); `main`
-replaces it with the pole-matched objective (`optimize_grey`, `optimize_binary`).
+replaces it with the pole-matched objective (`optimize_gray`, `optimize_binary`).
 
 ## Commands
 - Tests (includes Aqua lint): `julia --project -e 'using Pkg; Pkg.test()'`
@@ -44,7 +44,7 @@ replaces it with the pole-matched objective (`optimize_grey`, `optimize_binary`)
    (p → ε maps) · solve (LDOS, source pole, resonances, adjoints, linear solvers) · condense
    (eliminate the fixed exterior once) · evaluator
    (`CavityProblem`, objectives, retraction) · algorithms (`lbfgs_box`) · pipeline
-   (`optimize_grey`, `optimize_binary`, stages) · bounds (dual bounds) · references (analytic
+   (`optimize_gray`, `optimize_binary`, stages) · bounds (dual bounds) · references (analytic
    reference structures).
 3. **Docs tree:** every documented directory has a README.md (humans) and CLAUDE.md (agents).
    Each CLAUDE.md links ↑ to its parent's only, and the parent links ↓ to it. All relative links
