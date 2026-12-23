@@ -1,0 +1,15 @@
+/* Reference pages: each function has its own heading, so hide the box and the internal path (Uriel.Grids.Grid) around it.
+   The hidden line stays in the page because it is the target of every link to the function. */
+.docstring { border: 0 !important; box-shadow: none !important; margin: 0 0 2.5rem !important; background: none !important; }
+.docstring > summary { height: 0; padding: 0 !important; border: 0 !important; overflow: hidden; opacity: 0; pointer-events: none; scroll-margin-top: 6rem; }
+.docstring > section { padding: 0 !important; position: relative; }
+
+/* argument lists: one ruled row per argument */
+.docstring > section ul { list-style: none !important; margin-left: 0 !important; }
+.docstring > section li { margin: 0 !important; padding: 0.45rem 0; border-top: 1px solid rgba(128, 128, 128, 0.25); }
+
+/* function names as headings */
+article h2 code { background: none !important; padding: 0 !important; }
+
+/* overview tables have no header row */
+article table thead th:empty { display: none; }
