@@ -64,7 +64,7 @@ Physics conventions: e^{-iωt}, c = 1, ω = 2π/λ, Im ω₀ < 0 for leaky modes
 
 ## Continuous integration (`.github/`)
 - `workflows/CI.yml`: one file, three jobs, on pushes to `main` and on pull requests: the tests on Julia 1.10 and the current
-  release; `make check-full` and the Lean proofs; the website. They call the `Makefile`, so running the same
+  release (Linux), and on the current release on macOS; `make check-full` and the Lean proofs; the website. They call the `Makefile`, so running the same
   command locally tells you what CI will say.
 - `hooks/pre-commit` runs the quick checks (format, architecture, frozen paper code) at each commit. `make install`
   turns it on, and `make check` runs it by hand. A quick check belongs in the hook, a slow one in `check-full`.

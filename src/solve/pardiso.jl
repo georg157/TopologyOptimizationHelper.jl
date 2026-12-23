@@ -74,9 +74,8 @@ function Base.:\(F::PardisoFactorization, b::AbstractVecOrMat)
 end
 
 function _factorizer(::Val{:pardiso}, threads::Int)
-    Pardiso.mkl_is_available() || throw(
-        ArgumentError("the :pardiso linear solver needs MKL, which is not available on this machine (x86-64 only)"),
-    )
+    Pardiso.mkl_is_available() ||
+        throw(ArgumentError("the :pardiso linear solver needs MKL, which exists only for x86-64 Linux and Windows"))
     BLAS.set_num_threads(1)
     Backend(threads)
 end

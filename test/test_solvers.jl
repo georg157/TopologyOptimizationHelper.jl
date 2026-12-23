@@ -36,10 +36,15 @@ end
     @test averaged_ldos(P, εhi, real(r.ω), b; q_bandwidth = 1e3) < 1e-3 * ldos(P, εhi, real(r.ω), b)
 end
 
-@testset "linear solver backends (UMFPACK, Pardiso)" begin
-    # UMFPACK is the default, also with Pardiso installed
-    @test Uriel.Solve._FACTORIZE[] === Uriel.Solve._umfpack
+@testset "default linear solver" begin
+    # UMFPACK is the default, also with Pardiso installed, and stays after an error
     @test_throws ArgumentError set_linear_solver!(:nonsense)
+    Uriel.Solve.Pardiso.mkl_is_available() || @test_throws "needs MKL" set_linear_solver!(:pardiso)
+    @test Uriel.Solve._FACTORIZE[] === Uriel.Solve._umfpack
+end
+
+# There is no MKL for macOS
+Uriel.Solve.Pardiso.mkl_is_available() && @testset "linear solver backends (UMFPACK, Pardiso)" begin
     g = Grid((2.0, 2.0); resolution = 12)
     design = DesignRegion(g, box_mask(g, (1.4, 1.4)); ε_max = 6 + 1e-4im, filter_radius = 0.1)
     c = CavityProblem(g, design, point_source(g, center(g) .+ (0.3, -0.2)), ω)

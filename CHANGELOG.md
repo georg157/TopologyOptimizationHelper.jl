@@ -2,6 +2,10 @@
 
 Versions follow [semantic versioning](https://semver.org): before 1.0, a new minor version can break scripts.
 
+## Unreleased
+
+- The tests also run on macOS (Apple silicon). Pardiso is not available there; the default solver, UMFPACK, is.
+
 ## 0.2.0
 
 A rewrite of the package. The code of the paper (*Optics Express* 34(5), 7629) stays available as published at commit

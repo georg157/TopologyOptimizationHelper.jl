@@ -18,8 +18,8 @@ _factor(A) = _FACTORIZE[](A, nothing)
 
 Selects the sparse direct solver for every factorization, until changed again.
 
-- `backend`: `:umfpack` (default, single-threaded) or `:pardiso` (MKL Pardiso, multithreaded, x86-64 processors
-  only). Prefer Pardiso in 3D and on fine 2D grids, with more than one thread.
+- `backend`: `:umfpack` (default, single-threaded) or `:pardiso` (MKL Pardiso, multithreaded, on x86-64
+  Linux and Windows only). Prefer Pardiso in 3D and on fine 2D grids, with more than one thread.
 - `threads`: number of threads for Pardiso.
 """
 function set_linear_solver!(backend::Symbol = :umfpack; threads::Integer = Sys.CPU_THREADS)

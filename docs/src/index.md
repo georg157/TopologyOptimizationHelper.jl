@@ -44,7 +44,7 @@ using Pkg
 Pkg.add(url = "https://github.com/georg157/Uriel.jl")
 ```
 
-On x86-64 machines this also installs MKL (about 540 MB) for the multithreaded Pardiso solver; see [Linear solvers](algorithms.md#Linear-solvers).
+On x86-64 Linux and Windows this also installs MKL (about 540 MB) for the multithreaded Pardiso solver; see [Linear solvers](algorithms.md#Linear-solvers).
 
 ## Documentation
 

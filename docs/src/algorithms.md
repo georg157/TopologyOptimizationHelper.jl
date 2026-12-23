@@ -221,7 +221,7 @@ The default is UMFPACK [12], an unsymmetric multifrontal LU. `set_linear_solver!
 
 - **Measured** (2D, 4 threads): factorizations 6 times faster than UMFPACK at 22 500 and 90 000 unknowns, and whole `optimize_gray` runs about 3 times faster at
   resolution 30.
-- **Caution**: with one thread Pardiso is slower than UMFPACK. It requires an x86-64 processor.
+- **Caution**: with one thread Pardiso is slower than UMFPACK. It is available on x86-64 Linux and Windows only.
 
 # Upper bounds
 

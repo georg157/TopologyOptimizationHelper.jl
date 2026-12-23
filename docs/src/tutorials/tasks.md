@@ -78,7 +78,7 @@ Compare it with `result.value`. The bound is not necessarily attainable, so a de
 ## Performance
 
 1. Use symmetry if the source allows it.
-2. In 3D or on fine 2D grids, select Pardiso, which replaces UMFPACK and uses every core (x86-64 only):
+2. In 3D or on fine 2D grids, select Pardiso, which replaces UMFPACK and uses every core (x86-64 Linux and Windows only):
 
    ```julia
    set_linear_solver!(:pardiso)

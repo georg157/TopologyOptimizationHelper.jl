@@ -51,7 +51,7 @@ For more speed, `set_linear_solver!(:pardiso)` switches every factorization to a
 ## Pardiso
 
 UMFPACK, which comes with Julia, is the default solver. MKL Pardiso is a multithreaded, complex-symmetric LDLᵀ for x86-64
-processors. It is installed with the package and has to be selected:
+Linux and Windows. It is installed with the package and has to be selected:
 
 ```julia
 using Uriel
