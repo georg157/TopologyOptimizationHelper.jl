@@ -1,0 +1,33 @@
+# Changelog
+
+Versions follow [semantic versioning](https://semver.org): before 1.0, a new minor version can break scripts.
+
+## 0.2.0
+
+A rewrite of the package. The code of the paper (*Optics Express* 34(5), 7629) stays available as published at commit
+[`8a0b588`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/8a0b58817b0f53a0f281217ae9c898c3a75260c7), and with bug fixes and tests on
+branch [`george-paper`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/george-paper).
+
+### Changes that break scripts
+
+- The functions of the published code (`LDOS_Optimize`, `mod_LDOS_Optimize2d`, `Maxwell2d`, ...) are gone. Describe the problem
+  with `Grid`, `DesignRegion` and `CavityProblem`, then call `optimize_gray` or `optimize_binary`. The
+  [README](README.md#example) has a complete script.
+- Julia 1.10 or newer is required.
+- For users of the development version: `import Pardiso` no longer selects the Pardiso solver. Call
+  `set_linear_solver!(:pardiso)`; without it the default, UMFPACK, is used. Pardiso is now installed with the package, on
+  x86-64 machines together with MKL (about 540 MB).
+
+### New
+
+- Wave equations: 2D in either polarization, 3D full-vector Maxwell, acoustics and plane-stress elasticity.
+- An optimizer that keeps the resonance at the target frequency without an eigensolve or a frequency constraint, and
+  binary designs without a projection schedule.
+- Mirror and rotation symmetry, fixed solid and void regions, and a filter radius.
+- `ldos_bound`: upper bounds on the LDOS of any structure in the design region, for the scalar Helmholtz equation.
+- Finite-difference tests of every gradient, a comparison with Meep, and Lean proofs of [some of the optimizer's properties](proofs/README.md).
+- A website with the equations, the algorithms and tutorials, and `make` commands for all development tasks.
+
+### Not tested
+
+- macOS and Windows. CI runs on Linux only.

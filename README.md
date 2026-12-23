@@ -93,6 +93,7 @@ commands to reproduce them are in [`benchmark/`](benchmark/README.md).
 
 ```
 .
+├── CHANGELOG.md     what changed in each version
 ├── Makefile         all commands: tests, checks, examples, benchmarks, website
 ├── src/             the package, one folder per layer
 │   ├── grid/        grid, masks, sources, symmetry

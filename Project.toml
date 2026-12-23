@@ -1,7 +1,7 @@
 name = "TopologyOptimizationHelper"
 uuid = "b5275363-5667-4a27-81d8-f48bed5c410a"
 authors = ["George Shaker"]
-version = "0.2.0-DEV"
+version = "0.2.0"
 
 [deps]
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
