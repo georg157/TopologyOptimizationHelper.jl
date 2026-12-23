@@ -15,7 +15,7 @@ install: $(ENVS:%=%/Manifest.toml) ## install all dependencies and turn on the p
 	git config core.hooksPath .github/hooks
 
 lint: test/lint/Manifest.toml ## lint with Aqua: ambiguities, exports, dependencies, type piracy
-	$(JL) --project=test/lint -e 'using Test, TopologyOptimizationHelper; include("test/test_quality.jl")'
+	$(JL) --project=test/lint -e 'using Test, Uriel; include("test/test_quality.jl")'
 
 type: test/typecheck/Manifest.toml ## static type analysis with JET
 	$(JL) --project=test/typecheck test/typecheck/jet.jl

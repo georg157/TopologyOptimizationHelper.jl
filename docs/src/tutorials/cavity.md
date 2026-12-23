@@ -7,7 +7,7 @@ binary design, and evaluates the result. It takes about a minute of computing. F
 ## Problem definition
 
 ```@example tutorial
-using TopologyOptimizationHelper
+using Uriel
 
 ω = 2π                                              # target frequency: one wavelength is 1
 grid = Grid((3.0, 3.0); resolution = 15)            # a 3 × 3 wavelength box, 15 nodes per wavelength
@@ -68,5 +68,5 @@ At 15 nodes per wavelength the resonance frequency is off by a few percent. For 
 ## Further examples
 
 [Common tasks](tasks.md) covers other wave equations, constraints and bounds. The
-[`examples/`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/main/examples) folder has complete scripts for 1D, 3D,
+[`examples/`](https://github.com/georg157/Uriel.jl/tree/main/examples) folder has complete scripts for 1D, 3D,
 full-vector Maxwell, acoustic and elastic cavities.

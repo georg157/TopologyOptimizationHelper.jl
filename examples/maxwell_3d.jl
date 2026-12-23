@@ -7,8 +7,8 @@
 # unknowns per node); the three mirrors (the dipole is even under x and y, odd under z)
 # solve on 1/8 of it. Call `set_linear_solver!(:pardiso)` first for multithreaded factorizations.
 
-using TopologyOptimizationHelper, Random
-using TopologyOptimizationHelper.Waves: system_size
+using Uriel, Random
+using Uriel.Waves: system_size
 maxeval = parse(Int, get(ENV, "MAXEVAL", "300"))
 res = parse(Int, get(ENV, "RESOLUTION", "10"))
 

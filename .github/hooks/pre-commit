@@ -4,7 +4,7 @@
 #   1. verbatim copies of the published code are never edited
 #   2. staged Julia files are formatted (JuliaFormatter, .JuliaFormatter.toml)
 #   3. architecture rules (test/architecture.jl): src layering and the docs tree
-# Set TOH_HOOK_TESTS=1 to also run the full test suite.
+# Set URIEL_HOOK_TESTS=1 to also run the full test suite.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 JULIA=${JULIA:-julia}
@@ -30,7 +30,7 @@ fi
 
 "$JULIA" --startup-file=no test/architecture.jl || fail=1
 
-if [ "${TOH_HOOK_TESTS:-0}" = 1 ] && [ $fail = 0 ]; then
+if [ "${URIEL_HOOK_TESTS:-0}" = 1 ] && [ $fail = 0 ]; then
     "$JULIA" --project -e 'using Pkg; Pkg.test()' || fail=1
 fi
 exit $fail

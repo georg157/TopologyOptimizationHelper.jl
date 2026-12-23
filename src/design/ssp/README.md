@@ -36,8 +36,8 @@ A. M. Hammond *et al.*, [arXiv:2503.20189](https://arxiv.org/abs/2503.20189) (20
 `optimize_binary` switches to this projection automatically. To apply it directly:
 
 ```julia
-using TopologyOptimizationHelper
-using TopologyOptimizationHelper.Design.SSP: SubpixelProjection
+using Uriel
+using Uriel.Design.SSP: SubpixelProjection
 
 grid = Grid((2.0, 2.0); resolution = 20)
 design = DesignRegion(

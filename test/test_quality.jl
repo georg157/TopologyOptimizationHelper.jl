@@ -1,7 +1,7 @@
 # Lint: Aqua checks method ambiguities, unbound type parameters, undefined exports,
 # stale dependencies, compat bounds and type piracy.
 using Aqua
-Aqua.test_all(TopologyOptimizationHelper)
+Aqua.test_all(Uriel)
 
 # Typecheck: JET lives in its own environment (test/typecheck) because each JET release
 # supports only specific Julia versions. Run it here too when it is importable.

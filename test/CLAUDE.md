@@ -9,7 +9,7 @@ What is checked and how. Read this before adding or changing a test.
   layer. Add a name there when a test needs it.
 - `check_gradient` (`fd_utils.jl`) compares an analytic gradient with central differences along random
   directions. It is the most important check in the repository.
-- `TOH` is the package. Reach a private function through its layer, e.g. `TOH.Solve._factor`.
+- Reach a private function through its layer, e.g. `Uriel.Solve._factor`.
 - `test_solvers.jl` selects Pardiso, which changes the global solver; it sets it back.
 
 ## Rules

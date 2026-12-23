@@ -3,7 +3,7 @@
 Each section is independent and starts from
 
 ```@example howto
-using TopologyOptimizationHelper
+using Uriel
 ω = 2π
 grid = Grid((3.0, 3.0); resolution = 12)
 region = box_mask(grid, (2.0, 2.0))

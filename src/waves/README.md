@@ -26,7 +26,7 @@ optimizers use only these matrices, so they apply to every equation unchanged. T
 and pass it in place of the grid:
 
 ```julia
-using TopologyOptimizationHelper
+using Uriel
 
 ω = 2π
 grid = Grid((3.0, 3.0); resolution = 12)
@@ -56,7 +56,7 @@ formula relies on it. Loss and PML make them complex and not Hermitian.
 3. If the unknowns are not one per node, define `system_size` and `_source_nodes`, and `_orbits` to
    say how components change sign under a mirror.
 4. Include the file in [`Waves.jl`](Waves.jl) and export the type there and in
-   [`TopologyOptimizationHelper.jl`](../TopologyOptimizationHelper.jl).
+   [`Uriel.jl`](../Uriel.jl).
 5. Test that `K` and `M` are symmetric and that the gradient matches finite differences;
    [`test_maxwell.jl`](../../test/test_maxwell.jl) does both.
 

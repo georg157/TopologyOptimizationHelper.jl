@@ -27,7 +27,7 @@ References for both are in the [Algorithms](../../docs/src/algorithms.md) page o
 ## Example
 
 ```julia
-using TopologyOptimizationHelper
+using Uriel
 
 grid = Grid((4.0, 4.0); resolution = 20)
 design = DesignRegion(

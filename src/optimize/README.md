@@ -21,7 +21,7 @@ limited to steps as short as the ridge is wide. The optimizer handles this in th
 ## Example
 
 ```julia
-using TopologyOptimizationHelper
+using Uriel
 
 ω = 2π
 grid = Grid(5.0; resolution = 30)                    # 1D: a layered stack

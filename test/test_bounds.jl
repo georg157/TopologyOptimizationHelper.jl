@@ -46,17 +46,17 @@ end
     e = F \ c.source
     w = (F \ conj.(c.source))[d.indices]
     nd = length(d.indices)
-    G = TOH.Bounds._design_green(F, sparse(1:nd, d.indices, ones(nd), nd, length(c.source)), sparse(1.0I, nd, nd))
+    G = Uriel.Bounds._design_green(F, sparse(1:nd, d.indices, ones(nd), nd, length(c.source)), sparse(1.0I, nd, nd))
     Δ = d.ε_max - d.ε_min
     U = (Δ * ω̃^2) .* G
     U[diagind(U)] .-= 1
     lin = conj(-1im * ω̃^2) .* conj.(w)
-    blocks = TOH.Bounds._cluster_blocks(d, 2)
+    blocks = Uriel.Bounds._cluster_blocks(d, 2)
     κ₀ = im * conj(Δ * ω̃^2) / abs(Δ * ω̃^2)
     x = [fill(real(κ₀), 2); fill(imag(κ₀), 2)] .* 3
-    f, g, H, _ = TOH.Bounds._dual(x, U, e[d.indices], Δ, lin, blocks)
-    fx(y) = TOH.Bounds._dual(y, U, e[d.indices], Δ, lin, blocks)[1]
-    gx(y) = TOH.Bounds._dual(y, U, e[d.indices], Δ, lin, blocks)[2]
+    f, g, H, _ = Uriel.Bounds._dual(x, U, e[d.indices], Δ, lin, blocks)
+    fx(y) = Uriel.Bounds._dual(y, U, e[d.indices], Δ, lin, blocks)[1]
+    gx(y) = Uriel.Bounds._dual(y, U, e[d.indices], Δ, lin, blocks)[2]
     @test check_gradient(fx, g, x; rng = MersenneTwister(3), h = 1e-6, rtol = 1e-5)
     for j in 1:2, k in 1:4
         dx = zeros(4)
@@ -65,15 +65,17 @@ end
     end
     @test isposdef(Symmetric(H) + 1e-12 * maximum(abs, H) * I)  # convex dual
     # the interior-point barrier −logdet(−H(κ)): gradient and Hessian
-    ψ, gb, Hb = TOH.Bounds._logdet_barrier(x, U, blocks)
-    bx(y) = TOH.Bounds._logdet_barrier(y, U, blocks)[1]
+    ψ, gb, Hb = Uriel.Bounds._logdet_barrier(x, U, blocks)
+    bx(y) = Uriel.Bounds._logdet_barrier(y, U, blocks)[1]
     @test check_gradient(bx, gb, x; rng = MersenneTwister(4), h = 1e-6, rtol = 1e-5)
     for k in 1:4
         dx = zeros(4)
         dx[k] = 1e-6
         fdk =
-            (TOH.Bounds._logdet_barrier(x .+ dx, U, blocks)[2] - TOH.Bounds._logdet_barrier(x .- dx, U, blocks)[2]) ./
-            2e-6
+            (
+                Uriel.Bounds._logdet_barrier(x .+ dx, U, blocks)[2] -
+                Uriel.Bounds._logdet_barrier(x .- dx, U, blocks)[2]
+            ) ./ 2e-6
         @test fdk ≈ Hb[:, k] rtol = 1e-4 atol = 1e-8 * maximum(abs, Hb)
     end
 end

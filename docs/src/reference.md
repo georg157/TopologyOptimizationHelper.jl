@@ -3,7 +3,7 @@
 The 25 exported names, in the order of a typical script.
 
 ```@docs
-TopologyOptimizationHelper
+Uriel
 ```
 
 ## Grid, masks and sources

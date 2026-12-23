@@ -17,7 +17,7 @@ Each folder is a Julia module. Its first file, named after the module (`Grids.jl
 lists what the layer imports and exports. A module can only use modules loaded before it, so a cycle
 between layers does not load.
 
-[`TopologyOptimizationHelper.jl`](TopologyOptimizationHelper.jl) loads the layers in this order and
+[`Uriel.jl`](Uriel.jl) loads the layers in this order and
 exports the names a script needs.
 
 ## Data flow
@@ -44,9 +44,9 @@ p ──design/──▶ ε ──waves/──▶ A(ω) = K − ω²M(ε) ──
 Scripts need only the 25 exported names. Everything else is reachable through its layer:
 
 ```julia
-using TopologyOptimizationHelper
-using TopologyOptimizationHelper.Solve: source_pole
-using TopologyOptimizationHelper.Optimize: PoleObjective, retract
+using Uriel
+using Uriel.Solve: source_pole
+using Uriel.Optimize: PoleObjective, retract
 ```
 
 Names starting with an underscore are private to the package and may change at any time.

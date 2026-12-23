@@ -9,7 +9,7 @@
 # once per problem; at RES=30 the 3λ × 3λ region has ~8000 nodes and the dense bound takes a
 # long time, so the default resolution is 15.
 
-using TopologyOptimizationHelper, LinearAlgebra, Printf, Random, Statistics
+using Uriel, LinearAlgebra, Printf, Random, Statistics
 
 const RES = parse(Float64, get(ENV, "RES", "15"))
 const SEEDS = eval(Meta.parse(get(ENV, "SEEDS", "1:4")))

@@ -15,7 +15,7 @@ module Architecture
 
 const ROOT = normpath(joinpath(@__DIR__, ".."))
 const SRC = joinpath(ROOT, "src")
-const MAIN = joinpath(SRC, "TopologyOptimizationHelper.jl")
+const MAIN = joinpath(SRC, "Uriel.jl")
 
 # Directories that must carry both a README.md and a CLAUDE.md, and their parent guide.
 const DOC_DIRS = Dict(

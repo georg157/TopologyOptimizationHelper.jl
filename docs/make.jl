@@ -1,6 +1,6 @@
 # Builds the website into docs/build; on GitHub, a push to main also publishes it.
 #     make docs
-using Documenter, TopologyOptimizationHelper
+using Documenter, Uriel
 
 # the list of dropped variants is kept once, next to the code it is about
 readme = read(joinpath(@__DIR__, "..", "src", "optimize", "README.md"), String)
@@ -8,9 +8,9 @@ failed = split(readme, "## What did not work")[2]
 write(joinpath(@__DIR__, "src", "notes.md"), "# What did not work\n" * failed)
 
 makedocs(;
-    sitename = "TopologyOptimizationHelper.jl",
+    sitename = "Uriel.jl",
     authors = "George Shaker",
-    modules = [TopologyOptimizationHelper],
+    modules = [Uriel],
     checkdocs = :exports,
     pages = [
         "Home" => "index.md",
@@ -21,4 +21,4 @@ makedocs(;
         "Citing" => "citing.md",
     ],
 )
-deploydocs(; repo = "github.com/georg157/TopologyOptimizationHelper.jl", devbranch = "main")
+deploydocs(; repo = "github.com/georg157/Uriel.jl", devbranch = "main")

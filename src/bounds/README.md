@@ -13,7 +13,7 @@ every structure.
 ## Example
 
 ```julia
-using TopologyOptimizationHelper
+using Uriel
 
 ω = 2π
 grid = Grid((2.0, 2.0); resolution = 10)

@@ -6,8 +6,8 @@
 # center of a 5λ design region, ε ∈ [1, 12], compared with the quarter-wave Fabry–Pérot
 # reference design.
 
-using TopologyOptimizationHelper, Random
-using TopologyOptimizationHelper.Grids: coordinates
+using Uriel, Random
+using Uriel.Grids: coordinates
 include("fabry_perot.jl")
 maxeval = parse(Int, get(ENV, "MAXEVAL", "500"))
 

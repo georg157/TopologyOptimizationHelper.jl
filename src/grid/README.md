@@ -18,7 +18,7 @@ material.
 ## Example
 
 ```julia
-using TopologyOptimizationHelper
+using Uriel
 
 grid = Grid((4.0, 4.0); resolution = 20)     # 4 × 4 wavelengths, plus 0.5 of PML on each side
 size(grid)                                   # (100, 100): the PML is included

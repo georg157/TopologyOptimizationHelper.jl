@@ -38,7 +38,7 @@ end
 
 @testset "linear solver backends (UMFPACK, Pardiso)" begin
     # UMFPACK is the default, also with Pardiso installed
-    @test TopologyOptimizationHelper.Solve._FACTORIZE[] === TopologyOptimizationHelper.Solve._umfpack
+    @test Uriel.Solve._FACTORIZE[] === Uriel.Solve._umfpack
     @test_throws ArgumentError set_linear_solver!(:nonsense)
     g = Grid((2.0, 2.0); resolution = 12)
     design = DesignRegion(g, box_mask(g, (1.4, 1.4)); ε_max = 6 + 1e-4im, filter_radius = 0.1)
@@ -50,10 +50,10 @@ end
     direct(ε, w) = lu(system_matrix(c.physics, ε, w)) \ b
     @test set_linear_solver!(:pardiso; threads = 2) == :pardiso
     try
-        F = TOH.Solve._factor(system_matrix(c.physics, ε1, ω))
+        F = Uriel.Solve._factor(system_matrix(c.physics, ε1, ω))
         @test F \ b ≈ direct(ε1, ω) rtol = 1e-10
         @test F \ [b 2b] ≈ [direct(ε1, ω) 2direct(ε1, ω)] rtol = 1e-10       # several right-hand sides
-        F2 = TOH.Solve._FACTORIZE[](system_matrix(c.physics, ε2, ω), F)              # numerical phase only
+        F2 = Uriel.Solve._FACTORIZE[](system_matrix(c.physics, ε2, ω), F)              # numerical phase only
         @test F2 === F
         @test F2 \ b ≈ direct(ε2, ω) rtol = 1e-10
         # the same optimization as with UMFPACK, to round-off along a short run

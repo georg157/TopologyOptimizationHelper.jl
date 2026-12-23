@@ -68,12 +68,12 @@ Measured against jumping from gray to ``β = ∞`` in every pass, as the ratio o
 | source off-centre | 300 | 25 | 1.25 |
 
 Full results, including the comparison with the earlier CCSA pipeline and 3D runs, are in
-[`benchmark/`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/main/benchmark).
+[`benchmark/`](https://github.com/georg157/Uriel.jl/tree/main/benchmark).
 
 ## Convergence guarantees
 
 Three properties are proven in Lean 4 for a model of the algorithm
-([statements and proofs](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/main/proofs)):
+([statements and proofs](https://github.com/georg157/Uriel.jl/tree/main/proofs)):
 
 - every run terminates, after at most as many stages as the budget has pole solves;
 - no accepted iterate repeats within one run of L-BFGS (the climb or the ridge of a stage), and the successive best binary designs are
@@ -105,8 +105,8 @@ which equals the LDOS averaged over a Lorentzian of half-width ``W`` [4]. Far fr
 target, ``W`` is the half-width of the resonance. ``D`` is the largest extent of the design region and ``n = \sqrt{\operatorname{Re} ε_{\max}}``, so ``Γ_t`` is the
 linewidth of a mode that survives for one transit of light.
 
-- **Implementation**: [`PoleObjective`](@ref TopologyOptimizationHelper.Optimize.PoleObjective) and
-  [`source_pole`](@ref TopologyOptimizationHelper.Solve.source_pole).
+- **Implementation**: [`PoleObjective`](@ref Uriel.Optimize.PoleObjective) and
+  [`source_pole`](@ref Uriel.Solve.source_pole).
 - **Assumes** that ``A`` is linear in ``ω^2`` (nondispersive materials and a PML at fixed frequency), up to the correction for
   [condensed](#Condensation) systems.
 - **Exact** for one resonance on a background that is constant in ``λ``.
@@ -126,14 +126,14 @@ Averaging the LDOS over a Lorentzian of half-width ``Γ_w = ω/2Q_\mathrm{bw}`` 
 by contour integration, because ``A^{-1}`` is analytic in the upper half-plane for passive media [4]. The response to a resonance saturates at
 ``1/Q_\mathrm{eff} = 1/Q + 1/Q_\mathrm{bw}``.
 
-- **Implementation**: [`averaged_ldos`](@ref TopologyOptimizationHelper.Solve.averaged_ldos), also the quantity bounded by `ldos_bound(problem; q_bandwidth)`.
+- **Implementation**: [`averaged_ldos`](@ref Uriel.Solve.averaged_ldos), also the quantity bounded by `ldos_bound(problem; q_bandwidth)`.
 - **Assumes** passive materials. With the PML at fixed frequency, the identity holds up to ``O(1/Q_\mathrm{bw})``.
 - **As an objective** at a fixed window it rewards ``Q`` only up to about ``Q_\mathrm{bw}``, which would otherwise have to be raised by a schedule. The
   pole-matched objective sets the window from the resonance instead.
 
 ## Retraction
 
-[`retract`](@ref TopologyOptimizationHelper.Optimize.retract) solves ``δ(p) = \operatorname{Re} \hat ω_0(p) - ω = 0`` by Newton's method along ``\nabla δ``, with an active set for the
+[`retract`](@ref Uriel.Optimize.retract) solves ``δ(p) = \operatorname{Re} \hat ω_0(p) - ω = 0`` by Newton's method along ``\nabla δ``, with an active set for the
 bounds: a pixel that the step would push past 0 or 1 is held there and the step recomputed.
 
 - **Stops** within 0.1 linewidth, usually after one Newton step, which costs one factorization; also when a step fails to halve ``|δ|``, or after 20 steps.
@@ -143,7 +143,7 @@ bounds: a pixel that the step would push past 0 or 1 is held there and the step 
 
 ## Bound-constrained L-BFGS
 
-[`lbfgs_box`](@ref TopologyOptimizationHelper.Optimize.lbfgs_box) is limited-memory BFGS [5] on the free variables, with a strong-Wolfe line search [2, algorithms 3.5–3.6]
+[`lbfgs_box`](@ref Uriel.Optimize.lbfgs_box) is limited-memory BFGS [5] on the free variables, with a strong-Wolfe line search [2, algorithms 3.5–3.6]
 along the path projected onto ``[0,1]^n``. During the climb, the initial Hessian contains the gradient of the detuning as a known stiff direction, with the
 curvature ``Γ^2/(δ^2 + Γ^2)^2`` of a single Lorentzian, so that the optimizer does not have to learn it by overshooting.
 
@@ -172,7 +172,7 @@ At ``β = ∞`` the projection is a step and its gradient vanishes almost everyw
 ``d = (η - \tilde ρ)/|\nabla \tilde ρ|``, is below a smoothing radius takes the fill-weighted average of the values on both sides. The material then changes
 smoothly as an interface moves, and binary designs have a nonzero gradient.
 
-- **Implementation**: [`SubpixelProjection`](@ref TopologyOptimizationHelper.Design.SSP.SubpixelProjection), with a radius of 0.55 grid spacings. `optimize_binary` applies it
+- **Implementation**: [`SubpixelProjection`](@ref Uriel.Design.SSP.SubpixelProjection), with a radius of 0.55 grid spacings. `optimize_binary` applies it
   automatically.
 - **Assumes** a filtered density, so that ``\nabla \tilde ρ`` exists.
 - **Limits**: pixels on an interface keep intermediate values, which represent an edge between nodes. Only those pixels have a gradient, so a binary stage moves
@@ -202,7 +202,7 @@ Only the design changes between evaluations. All unknowns that it does not touch
 as in Ref. 10. ``Σ`` is interpolated in ``λ`` over the segment from ``ω`` to ``ω + iΓ_t``, because the objective is evaluated at a complex frequency that changes with
 the design.
 
-- **Implementation**: [`condense`](@ref TopologyOptimizationHelper.Optimize.condense). The optimizers call it themselves; call it directly to share the set-up between runs.
+- **Implementation**: [`condense`](@ref Uriel.Optimize.condense). The optimizers call it themselves; call it directly to share the set-up between runs.
 - **Accuracy**: LDOS and gradient agree with the full problem to ``10^{-7}`` or better. The reported LDOS, resonance and ``Q`` come from the full problem.
 - **Measured** (3D cube, three mirrors, Pardiso on 4 threads, resolution 20, finished design): 81 900 → 8 428 unknowns, 2.7 → 0.47 s per evaluation, after a
   set-up of 35 s.
@@ -244,7 +244,7 @@ quadratic program, and its Lagrange dual, which is convex, is an upper bound [14
   random ones.
 - **Not a starting point**: the dual solution is not a physical structure, and optimizing from it is not reliably better than from a random start.
 
-Tables are in [`src/bounds/`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/main/src/bounds).
+Tables are in [`src/bounds/`](https://github.com/georg157/Uriel.jl/tree/main/src/bounds).
 
 # References
 

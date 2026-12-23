@@ -9,8 +9,8 @@
 # 4 cores with Pardiso (`set_linear_solver!(:pardiso)` before running). Most random starts give
 # L ≈ 9 × 10³, but this one (seed 1) gives 2.7 × 10³ on Julia 1.13: try several (benchmark/README.md).
 
-using TopologyOptimizationHelper, Random
-using TopologyOptimizationHelper.Waves: system_size
+using Uriel, Random
+using Uriel.Waves: system_size
 maxeval = parse(Int, get(ENV, "MAXEVAL", "300"))
 res = parse(Int, get(ENV, "RESOLUTION", "12"))
 

@@ -1,7 +1,7 @@
-using TopologyOptimizationHelper
+using Uriel
 # internal names the tests exercise directly
-using TopologyOptimizationHelper.Grids: cell_volume, coordinates, nearest_index, pml_distance, pml_mask, symmetry_map
-using TopologyOptimizationHelper.Waves:
+using Uriel.Grids: cell_volume, coordinates, nearest_index, pml_distance, pml_mask, symmetry_map
+using Uriel.Waves:
     AbstractResonanceProblem,
     ScalarWave,
     edge_symmetry_map,
@@ -14,19 +14,17 @@ using TopologyOptimizationHelper.Waves:
     stiffness_vjp,
     system_matrix,
     system_size
-using TopologyOptimizationHelper.Design: NoProjection, density_from_permittivity, design_vjp, threshold
-using TopologyOptimizationHelper.Design.SSP: SubpixelProjection
-using TopologyOptimizationHelper.Solve:
-    SymmetryReduced, averaged_ldos, complex_frequency, ldos_gradient, source_pole, vacuum_ldos
-using TopologyOptimizationHelper.Optimize: PoleObjective, condense, lbfgs_box, retract
+using Uriel.Design: NoProjection, density_from_permittivity, design_vjp, threshold
+using Uriel.Design.SSP: SubpixelProjection
+using Uriel.Solve: SymmetryReduced, averaged_ldos, complex_frequency, ldos_gradient, source_pole, vacuum_ldos
+using Uriel.Optimize: PoleObjective, condense, lbfgs_box, retract
 using Test, LinearAlgebra, SparseArrays, Random
 
-const TOH = TopologyOptimizationHelper
 include("legacy_reference.jl")
 include(joinpath(@__DIR__, "..", "examples", "fabry_perot.jl"))
 include("fd_utils.jl")
 
-@testset "TopologyOptimizationHelper" begin
+@testset "Uriel" begin
     @testset "grid" include("test_grid.jl")
     @testset "physics" include("test_physics.jl")
     @testset "design" include("test_design.jl")

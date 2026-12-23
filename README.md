@@ -1,13 +1,16 @@
-# TopologyOptimizationHelper.jl
+# Uriel.jl
 
-[![CI](https://github.com/georg157/TopologyOptimizationHelper.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/georg157/TopologyOptimizationHelper.jl/actions/workflows/CI.yml)
+[![CI](https://github.com/georg157/Uriel.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/georg157/Uriel.jl/actions/workflows/CI.yml)
 
-**TopologyOptimizationHelper.jl** is a free and open-source Julia package for density-based topology
+**Uriel.jl** is a free and open-source Julia package for density-based topology
 optimization of resonant cavities. It maximizes the local density of states (LDOS) at a point, at a
 prescribed frequency, over the material distribution in a design region, for Maxwell's equations and
 for scalar, acoustic and elastic waves in the frequency domain.
 
 <p align="center"><img src="docs/src/assets/cavity.png" width="420" alt="An optimized 2D cavity: outline of the structure in white, field in color, source in red"></p>
+
+**Coming from the *Optics Express* paper?** Uriel.jl was formerly TopologyOptimizationHelper.jl. The paper's code is in release
+[`paper-v1`](https://github.com/georg157/Uriel.jl/tree/paper-v1).
 
 ## Features
 
@@ -36,7 +39,7 @@ Julia 1.10 or newer:
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/georg157/TopologyOptimizationHelper.jl")
+Pkg.add(url = "https://github.com/georg157/Uriel.jl")
 ```
 
 On x86-64 machines this also installs MKL (about 540 MB) for the optional [Pardiso solver](src/solve/README.md#pardiso).
@@ -46,7 +49,7 @@ On x86-64 machines this also installs MKL (about 540 MB) for the optional [Pardi
 A 2D cavity (E_z polarization), from a random start to a binary design:
 
 ```julia
-using TopologyOptimizationHelper
+using Uriel
 
 ω = 2π                                              # wavelength 1, speed of light 1
 grid = Grid((3.0, 3.0); resolution = 15)            # 3 × 3 wavelengths, plus the PML
@@ -142,7 +145,7 @@ The package also supports "Gearbox cavities: Ultrahigh wave confinement via brok
 
 The Optics Express paper uses a different algorithm: it solves an eigenproblem at every step and holds the
 frequency with a constraint. That code, with the scripts behind the figures, is
-in release [`paper-v1`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/paper-v1/paper).
+in release [`paper-v1`](https://github.com/georg157/Uriel.jl/tree/paper-v1/paper).
 
 ## License
 

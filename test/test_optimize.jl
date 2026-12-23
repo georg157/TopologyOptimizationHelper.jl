@@ -52,10 +52,10 @@ end
     d2 = DesignRegion(g2, box_mask(g2, (1.0, 1.0)); ε_max = 12, filter_radius = 0.15, projection = TanhProjection(4.0))
     c2 = CavityProblem(g2, d2, point_source(g2, center(g2)), ω)
     p2 = 0.4 .+ 0.2rand(MersenneTwister(4), length(d2))
-    cb = TOH.Optimize._binary(c2)
+    cb = Uriel.Optimize._binary(c2)
     r = optimize_binary(c2, p2; maxeval = 200)
     # the result is the exact-step (subpixel) design, not the tanh-projected one
-    @test vec(r.ε) ≈ permittivity(TOH.Optimize._binary(c2).design, r.p)
+    @test vec(r.ε) ≈ permittivity(Uriel.Optimize._binary(c2).design, r.p)
     @test !(vec(r.ε) ≈ permittivity(d2, r.p))
     @test abs(real(r.resonance.ω) - ω) <= -imag(r.resonance.ω)
     # where one run ends is chaotic (over 40 seeds the gain on the binary start spans 0.6× to

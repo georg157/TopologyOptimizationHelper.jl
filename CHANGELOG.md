@@ -5,11 +5,13 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a new min
 ## 0.2.0
 
 A rewrite of the package. The code of the paper (*Optics Express* 34(5), 7629) stays available as published at commit
-[`8a0b588`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/8a0b58817b0f53a0f281217ae9c898c3a75260c7), and with bug fixes and tests at
-tag [`paper-v1`](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/paper-v1).
+[`8a0b588`](https://github.com/georg157/Uriel.jl/tree/8a0b58817b0f53a0f281217ae9c898c3a75260c7), and with bug fixes and tests at
+tag [`paper-v1`](https://github.com/georg157/Uriel.jl/tree/paper-v1).
 
 ### Changes that break scripts
 
+- The package was called TopologyOptimizationHelper.jl. Write `using Uriel` instead.
+  In a clone of the repository, run `make clean` and `make install` once, because the package has a new UUID.
 - The functions of the published code (`LDOS_Optimize`, `mod_LDOS_Optimize2d`, `Maxwell2d`, ...) are gone. Describe the problem
   with `Grid`, `DesignRegion` and `CavityProblem`, then call `optimize_gray` or `optimize_binary`. The
   [README](README.md#example) has a complete script.

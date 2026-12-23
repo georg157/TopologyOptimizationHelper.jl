@@ -2,7 +2,7 @@
 # equal evaluation budget. Each run prints one summary line and writes its history (value,
 # ω₀ per evaluation) so that budget studies need no rerun.
 #
-#   julia --project=<env with TopologyOptimizationHelper> benchmark/pipeline.jl METHOD CASE SEED [RES] [BUDGET] [OUTDIR]
+#   julia --project=<env with Uriel> benchmark/pipeline.jl METHOD CASE SEED [RES] [BUDGET] [OUTDIR]
 #
 #   METHOD  gray     : optimize_gray (gray tanh-projected design)
 #           binary   : optimize_binary (exactly binary design, subpixel-smoothed interfaces)
@@ -12,7 +12,7 @@
 #
 # The score is the LDOS at Re ω₀ of the best design whose resonance contains ω within its
 # linewidth, |Re ω₀ − ω| ≤ −Im ω₀. Defaults: RES = 30, BUDGET = 4500, OUTDIR = benchmark/results.
-using TopologyOptimizationHelper, Random, LinearAlgebra, Printf
+using Uriel, Random, LinearAlgebra, Printf
 LinearAlgebra.BLAS.set_num_threads(1)
 
 method, case, seed = ARGS[1], ARGS[2], parse(Int, ARGS[3])

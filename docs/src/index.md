@@ -1,6 +1,6 @@
-# TopologyOptimizationHelper.jl
+# Uriel.jl
 
-**TopologyOptimizationHelper.jl** is a free and open-source Julia package for density-based topology
+**Uriel.jl** is a free and open-source Julia package for density-based topology
 optimization of resonant cavities. It maximizes the local density of states (LDOS) at a point, at a
 prescribed frequency, over the material distribution in a design region, for Maxwell's equations and
 for scalar, acoustic and elastic waves in the frequency domain.
@@ -29,7 +29,7 @@ red dot.*
   Helmholtz equation.
 - **Validation**: gradients are tested against finite differences, and the frequency and ``Q`` of a ring resonator
   agree with [Meep](https://meep.readthedocs.io) to 0.01 % and 0.15 %
-  ([table](https://github.com/georg157/TopologyOptimizationHelper.jl/tree/main/benchmark#independent-check-meep)).
+  ([table](https://github.com/georg157/Uriel.jl/tree/main/benchmark#independent-check-meep)).
 
 The solvers are direct sparse factorizations, whose memory limits 3D problems to about 140 000 reduced
 unknowns, a domain a few wavelengths wide. See [Scope](introduction.md#Scope-and-limitations) for when a
@@ -41,7 +41,7 @@ Julia 1.10 or newer is required.
 
 ```julia
 using Pkg
-Pkg.add(url = "https://github.com/georg157/TopologyOptimizationHelper.jl")
+Pkg.add(url = "https://github.com/georg157/Uriel.jl")
 ```
 
 On x86-64 machines this also installs MKL (about 540 MB) for the multithreaded Pardiso solver; see [Linear solvers](algorithms.md#Linear-solvers).
@@ -54,7 +54,7 @@ On x86-64 machines this also installs MKL (about 540 MB) for the multithreaded P
 - Reference: the [exported functions](reference.md) and the [internal ones](internals.md).
 
 The source code and the issue tracker are on
-[GitHub](https://github.com/georg157/TopologyOptimizationHelper.jl).
+[GitHub](https://github.com/georg157/Uriel.jl).
 
 ## Citing
 
@@ -62,4 +62,4 @@ If the package contributes to a publication, please cite G. Shaker *et al.*, *Op
 (2026). [Citing](citing.md) has the BibTeX entries and the references for individual algorithms.
 
 The package is released under the
-[MIT License](https://github.com/georg157/TopologyOptimizationHelper.jl/blob/main/LICENSE).
+[MIT License](https://github.com/georg157/Uriel.jl/blob/main/LICENSE).

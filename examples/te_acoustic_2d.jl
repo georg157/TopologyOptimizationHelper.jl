@@ -8,7 +8,7 @@
 # the background fluid) and a point source is a monopole. The objective is the LDOS of the
 # source in each case: the power it radiates.
 
-using TopologyOptimizationHelper, Random
+using Uriel, Random
 maxeval = parse(Int, get(ENV, "MAXEVAL", "300"))
 res = parse(Int, get(ENV, "RESOLUTION", "15"))
 

@@ -18,8 +18,8 @@ respect to `ε`. The search over designs is in [`optimize/`](../optimize/README.
 ## Example
 
 ```julia
-using TopologyOptimizationHelper
-using TopologyOptimizationHelper.Solve: vacuum_ldos
+using Uriel
+using Uriel.Solve: vacuum_ldos
 
 ω = 2π
 grid = Grid((3.0, 3.0); resolution = 20)
@@ -54,7 +54,7 @@ UMFPACK, which comes with Julia, is the default solver. MKL Pardiso is a multith
 processors. It is installed with the package and has to be selected:
 
 ```julia
-using TopologyOptimizationHelper
+using Uriel
 set_linear_solver!(:pardiso; threads = 4)    # set_linear_solver!(:umfpack) to go back
 ```
 

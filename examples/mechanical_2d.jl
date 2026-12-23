@@ -12,7 +12,7 @@
 # roughly the steel/epoxy contrast (E = 0.02, ρ = 0.15). Both moduli and densities are
 # interpolated linearly, so neither phase is a near-void that would host spurious modes.
 
-using TopologyOptimizationHelper, Random
+using Uriel, Random
 maxeval = parse(Int, get(ENV, "MAXEVAL", "300"))
 res = parse(Int, get(ENV, "RESOLUTION", "20"))
 
