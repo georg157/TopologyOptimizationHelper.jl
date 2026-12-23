@@ -1,4 +1,4 @@
-# Architecture rules, checked by test/test_architecture.jl, `julia cli.jl check` and CI.
+# Architecture rules, checked by test/test_architecture.jl, `make check` and CI.
 # Uses only Base, so it runs without the package environment:
 #     julia test/architecture.jl            # prints violations, exit code 1 if any
 #

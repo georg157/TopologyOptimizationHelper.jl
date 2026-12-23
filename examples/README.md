@@ -7,8 +7,8 @@ random start and prints the result. `cavity_2d.jl` is the best starting point: i
 paper.
 
 ```bash
-julia cli.jl example cavity_2d
-RESOLUTION=30 MAXEVAL=1000 julia cli.jl example cavity_2d      # finer grid, larger budget
+make example NAME=cavity_2d
+make example NAME=cavity_2d RESOLUTION=30 MAXEVAL=1000      # finer grid, larger budget
 ```
 
 A result line reads `CavityResult(value=…, ω₀=…, Q=…, … evals, …)`: the LDOS enhancement, the complex

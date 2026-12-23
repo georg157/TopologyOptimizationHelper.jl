@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pre-commit checks. Enable once per clone:   git config core.hooksPath .github/hooks
+# Pre-commit checks. `make install` turns them on; `make check` runs them by hand.
 # Skip in an emergency with `git commit --no-verify` (CI runs the same checks).
 #   1. paper-v1 verbatim copies are never edited
 #   2. staged Julia files are formatted (JuliaFormatter, .JuliaFormatter.toml)
@@ -17,17 +17,14 @@ if [ -n "$frozen" ]; then
     fail=1
 fi
 
-mapfile -t jl < <(git diff --cached --name-only --diff-filter=ACMR -- '*.jl' |
+jl=()                                    # no `mapfile`: macOS ships bash 3.2
+while IFS= read -r f; do jl+=("$f"); done < <(git diff --cached --name-only --diff-filter=ACMR -- '*.jl' |
     grep -v -e '^benchmark/legacy.jl$' -e '^test/legacy_reference.jl$' || true)
 if [ ${#jl[@]} -gt 0 ]; then
-    if "$JULIA" --startup-file=no -e 'Base.find_package("JuliaFormatter") === nothing && exit(2)'; then
-        if ! "$JULIA" --startup-file=no -e 'using JuliaFormatter; exit(format(ARGS; overwrite=false) ? 0 : 1)' "${jl[@]}"; then
-            echo "pre-commit: unformatted files. Run: julia -e 'using JuliaFormatter; format(\".\")'" >&2
-            fail=1
-        fi
+    if [ -f test/lint/Manifest.toml ]; then
+        "$JULIA" --startup-file=no --project=test/lint test/lint/fmt.jl --check "${jl[@]}" || fail=1
     else
-        echo "pre-commit: JuliaFormatter not installed in the default environment; format check skipped" >&2
-        echo "            (install: julia -e 'using Pkg; Pkg.add(name=\"JuliaFormatter\", version=\"1\")')" >&2
+        echo "pre-commit: formatter not installed, format check skipped. Run: make install" >&2
     fi
 fi
 

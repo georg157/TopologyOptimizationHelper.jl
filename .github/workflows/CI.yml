@@ -22,7 +22,7 @@ jobs:
         with:
           version: ${{ matrix.version }}
       - uses: julia-actions/cache@v2
-      - run: julia cli.jl test
+      - run: make test
   check:
     name: Format, structure, types, proofs
     runs-on: ubuntu-latest
@@ -32,12 +32,12 @@ jobs:
         with:
           version: '1'
       - uses: julia-actions/cache@v2
-      - run: julia cli.jl check
+      - run: make check-full
       - name: Check proofs/Guarantees.lean
         run: |
           v=$(sed 's/.*:v//' proofs/lean-toolchain)
           curl -sSfL "https://github.com/leanprover/lean4/releases/download/v$v/lean-$v-linux.tar.zst" | tar --zstd -x
-          "lean-$v-linux/bin/lean" proofs/Guarantees.lean
+          make proofs LEAN="lean-$v-linux/bin/lean"
   docs:
     name: Website
     runs-on: ubuntu-latest
@@ -49,6 +49,6 @@ jobs:
         with:
           version: '1'
       - uses: julia-actions/cache@v2
-      - run: julia cli.jl docs
+      - run: make docs
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

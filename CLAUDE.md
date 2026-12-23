@@ -15,10 +15,12 @@ Branch `george-paper` keeps the paper's algorithm (architectural changes and bug
 replaces it with the pole-matched objective (`optimize_gray`, `optimize_binary`).
 
 ## Commands
-- `julia cli.jl test`: all tests and lint. All files are included from `test/runtests.jl`; helpers
+- `make` lists everything. `make install` once per clone: dependencies and the pre-commit hook.
+- `make test`: all tests and lint. All files are included from `test/runtests.jl`; helpers
   live in `test/fd_utils.jl`.
-- `julia cli.jl check`: formatting, architecture rules and types (JET). CI fails on any of them.
-- `julia cli.jl format`; `julia cli.jl example cavity_2d`; `julia cli.jl bench pipeline ...`.
+- `make check`: what the pre-commit hook checks (format of staged files, architecture rules, frozen paper code).
+- `make check-full`: `check` plus `make lint` (Aqua), `make fmt-check` and `make type` (JET). CI fails on any of them.
+- `make fmt` formats; `make proofs`; `make example NAME=cavity_2d`; `make bench NAME=pipeline ARGS="..."`.
 - Architecture check alone, with no packages needed: `julia test/architecture.jl`.
 - Minimum Julia: 1.10 (LTS).
 
@@ -62,10 +64,10 @@ Physics conventions: e^{-iωt}, c = 1, ω = 2π/λ, Im ω₀ < 0 for leaky modes
 
 ## Continuous integration (`.github/`)
 - `workflows/CI.yml`: one file, three jobs, on pushes to `main` and on pull requests: the tests on Julia 1.10 and the current
-  release; `julia cli.jl check` and the Lean proofs; the website. They call `cli.jl`, so running the same
+  release; `make check-full` and the Lean proofs; the website. They call the `Makefile`, so running the same
   command locally tells you what CI will say.
-- `hooks/pre-commit` runs the quick checks (format, architecture, frozen paper code) at each commit. Turn it
-  on once per clone: `git config core.hooksPath .github/hooks`. Keep it in step with `julia cli.jl check`.
+- `hooks/pre-commit` runs the quick checks (format, architecture, frozen paper code) at each commit. `make install`
+  turns it on, and `make check` runs it by hand. A quick check belongs in the hook, a slow one in `check-full`.
 - Keep the Julia versions aligned with `[compat] julia` in `Project.toml`. No secrets in the file.
 - Never skip or `continue-on-error` a failing check to get green.
 

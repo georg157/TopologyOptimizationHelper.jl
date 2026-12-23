@@ -1,5 +1,4 @@
-# Formatting rules checked in CI (.github/workflows/Quality.yml).
-# Apply locally with:  julia -e 'using JuliaFormatter; format(".")'
+# Formatting rules. `make fmt` applies them; the pre-commit hook and CI check them.
 indent = 4
 margin = 120
 always_for_in = true

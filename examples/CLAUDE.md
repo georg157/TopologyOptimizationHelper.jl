@@ -5,7 +5,7 @@
 Short scripts, one per kind of cavity. They are the first code a new user reads.
 
 ## Context
-- Run one with `julia cli.jl example cavity_2d`.
+- Run one with `make example NAME=cavity_2d`.
 - `fabry_perot.jl` is a helper, not an example: the quarter-wave Fabry–Pérot cavity, used by `cavity_1d.jl` and by the
   tests as a structure with a known answer.
 

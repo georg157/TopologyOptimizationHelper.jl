@@ -34,4 +34,4 @@ If code seems to need a layer below it, it is in the wrong layer: move the share
 - Code comments say why, with the measurement if there is one. Keep both current when the code changes.
 
 ## Before you finish
-Run `julia cli.jl test` and `julia cli.jl check`. If results may have moved, rerun an example and compare.
+Run `make test` and `make check-full`. If results may have moved, rerun an example and compare.

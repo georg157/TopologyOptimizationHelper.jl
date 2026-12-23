@@ -1,5 +1,5 @@
 # Builds the website into docs/build; on GitHub, a push to main also publishes it.
-#     julia cli.jl docs
+#     make docs
 using Documenter, TopologyOptimizationHelper
 
 # the list of dropped variants is kept once, next to the code it is about

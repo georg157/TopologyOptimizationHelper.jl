@@ -76,7 +76,7 @@ Newton steps that keep the resonance on target count as well.
 
 ## Documentation
 
-The manual is in [`docs/`](docs/README.md); `julia cli.jl docs` builds it.
+The manual is in [`docs/`](docs/README.md); `make docs` builds it.
 
 - [Introduction](docs/src/introduction.md): equations, discretization, units and scope.
 - [Algorithms](docs/src/algorithms.md): each method with its references, assumptions and failure modes.
@@ -93,7 +93,7 @@ commands to reproduce them are in [`benchmark/`](benchmark/README.md).
 
 ```
 .
-├── cli.jl           all commands: tests, checks, examples, benchmarks, website
+├── Makefile         all commands: tests, checks, examples, benchmarks, website
 ├── src/             the package, one folder per layer
 │   ├── grid/        grid, masks, sources, symmetry
 │   ├── waves/       discretized wave equations
@@ -113,12 +113,16 @@ Every code folder has a `README.md` that documents it and a `CLAUDE.md` with rul
 ## Contributing
 
 ```bash
-julia cli.jl test                 # tests and lint, a few minutes
-julia cli.jl check                # formatting, folder rules, types
-julia cli.jl example cavity_2d    # run an example
-julia cli.jl docs                 # build the website
-git config core.hooksPath .github/hooks    # once: check format and folder rules at each commit
+make install                     # dependencies, and the pre-commit hook
+make test                        # the test suite, a few minutes
+make fmt                         # format the code
+make check                       # what the pre-commit hook checks
+make check-full                  # check, plus lint, formatting and types
+make example NAME=cavity_2d      # run an example
+make docs                        # build the website
 ```
+
+`make` alone lists every command. On Windows, run it from WSL or Git Bash with GNU Make installed.
 
 A new objective or wave equation needs a finite-difference test of its gradient
 ([`test/`](test/README.md)). [`src/waves/`](src/waves/README.md) describes how to add a wave equation.

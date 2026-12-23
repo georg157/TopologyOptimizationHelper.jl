@@ -2,7 +2,7 @@
 
 ↑ [Repository root](../README.md)
 
-`julia cli.jl docs` builds the site with Documenter.jl into `docs/build/`; open `docs/build/index.html`. A push to `main`
+`make docs` builds the site with Documenter.jl into `docs/build/`; open `docs/build/index.html`. A push to `main`
 publishes it through GitHub Pages. The structure follows the manuals of Meep and NLopt.
 
 | file | page |

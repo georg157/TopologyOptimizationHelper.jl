@@ -11,9 +11,8 @@
 | [`meep_ring.py`](meep_ring.py) | the independent check below, in Meep |
 
 ```bash
-julia --project=benchmark -e 'using Pkg; Pkg.develop(path="."); Pkg.instantiate()'
-RESOLUTIONS=20,40,80 julia --project=benchmark benchmark/per_evaluation.jl
-julia --project=benchmark benchmark/pipeline.jl binary off 1 30 1000
+make bench NAME=per_evaluation RESOLUTIONS=20,40,80
+make bench NAME=pipeline ARGS="binary off 1 30 1000"
 ```
 
 The paper's method, and the earlier `optimize_cavity` pipeline with its measurements, are on

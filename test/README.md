@@ -2,7 +2,7 @@
 
 ↑ [Repository root](../README.md) · ↓ [`typecheck/`](typecheck/README.md)
 
-Run with `julia cli.jl test`. The tests themselves take 2–3 minutes on GitHub's machines.
+Run with `make test`. The tests themselves take 2–3 minutes on GitHub's machines.
 
 | file | what it checks |
 |---|---|
@@ -21,4 +21,5 @@ Run with `julia cli.jl test`. The tests themselves take 2–3 minutes on GitHub'
 | [`test_optimize.jl`](test_optimize.jl) | `lbfgs_box` on a stiff quadratic (KKT), `optimize_gray` in 1D, graceful stop at round-off Q, `optimize_binary` returns a binary design on target |
 | [`test_bounds.jl`](test_bounds.jl) | the LDOS bound (also on 3D symmetry orbits) holds for extreme, random and optimized designs (lossless/lossy, three windows), lossless single-frequency gives `Inf`, more clusters never loosen it, exact dual gradient and Hessian (finite differences) and convexity, the seed design |
 | [`architecture.jl`](architecture.jl) / [`test_architecture.jl`](test_architecture.jl) | the file dependency graph of `src/` has no cycles; every documented directory has a README and CLAUDE.md whose ↑/↓ links form a tree; all relative doc links resolve; no plotting dependency. Runs standalone: `julia test/architecture.jl` |
-| [`test_quality.jl`](test_quality.jl) | Aqua lint (+ JET when installed) |
+| [`test_quality.jl`](test_quality.jl) | Aqua lint (+ JET when installed); alone: `make lint` |
+| [`lint/`](lint/Project.toml) | the environment of `make lint` and `make fmt`, and the formatter script [`fmt.jl`](lint/fmt.jl) |
