@@ -66,15 +66,20 @@ The other columns used the earlier code.
 
 The 2D problem's 3D analogue (`examples/cavity_3d.jl`): 1.6λ cube with 0.5λ PML, 1.4λ
 design region, scalar Helmholtz, source at the centre, three mirror symmetries (1/8 of the
-grid), `optimize_binary`, 1000 factorizations, seed 1, same machine and settings.
+grid), `optimize_binary`, 1000 factorizations, MKL Pardiso. Current code (version 0.2.0), Julia 1.13.4,
+4 cores of an Intel Xeon at 2.1 GHz, one run at a time, times including compilation:
 
-| resolution | unknowns (full grid) | LDOS | Q | time |
-|---:|---:|---:|---:|---:|
-| 20 | 17 576 (140 608) | 9.3e3 | 7.2e3 | 140 s |
-| 30 | 59 319 (474 552) | 9.2e3 | 6.3e3 | 695 s |
-| 40 | 140 608 (1 124 864) | 5.3e3 | 4.2e3 | 4.2 h (earlier code, other jobs running; 6 GB) |
+| resolution | unknowns (full grid) | start (seed) | LDOS | Q | time |
+|---:|---:|---:|---:|---:|---:|
+| 20 | 17 576 (140 608) | 1 | 2.7e3 | 2.2e3 | 107 s |
+| 30 | 59 319 (474 552) | 1 | 9.5e3 | 6.6e3 | 542 s |
+| 40 | 140 608 (1 124 864) | 1 | 9.1e3 | 6.4e3 | 40 min (5 GB) |
 
-At resolution 40 one factorization takes 3.3 s, a backsolve 0.09 s. Replacing the
+The result depends on the random start, and seed 1 at resolution 20 is an unlucky one. Seeds 1–9 there give a median LDOS
+of 9.2e3: eight reach 7.9e3–9.9e3, and seed 1 stops at 2.7e3 (one solver thread each, four runs at a time). Run several
+starts and keep the best. A seed also means a different start at each resolution, and on Julia 1.10 than on 1.11 and later.
+
+Measured with earlier code: at resolution 40 one factorization takes 3.3 s, a backsolve 0.09 s. Replacing the
 factorization by GMRES preconditioned with a stale one (from 1 to 10 designs back) needs a
 median 7–17 backsolves per solve and about four solves per evaluation, so it costs more than
 refactorizing at every resolution measured (20, 30, 40).
