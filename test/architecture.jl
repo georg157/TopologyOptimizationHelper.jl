@@ -4,7 +4,8 @@
 #
 # Rule 1 (no cycles): the file-level dependency graph of src/ is acyclic. File f depends on
 #   file g when f uses a name first defined in g (adding methods to g's function counts).
-#   Any direction is allowed; a cycle is not.
+#   Any direction is allowed; a cycle is not. Between folders Julia itself enforces this: each
+#   folder is a module, and a module can only use modules loaded before it.
 # Rule 2 (docs tree): every documented directory has a README.md and a CLAUDE.md. Each
 #   CLAUDE.md links up (↑) to its parent's CLAUDE.md, every ↓ link resolves, and each
 #   child is linked down from its parent. Up and down links must agree, so the guides form
@@ -26,17 +27,29 @@ const DOC_DIRS = Dict(
     "paper" => "",
     "ext" => "",
     "proofs" => "",
+    "src/grid" => "src",
+    "src/waves" => "src",
+    "src/design" => "src",
+    "src/design/ssp" => "src/design",
+    "src/solve" => "src",
+    "src/optimize" => "src",
+    "src/bounds" => "src",
     ".github" => "",
     ".github/workflows" => ".github",
 )
 
 # ---------------------------------------------------------------- rule 1: no cycles
 
-"Files `include`d by the module file, in order."
-function include_order(main = MAIN)
+"""
+Files under src/ in load order, relative to src/: each folder's entry file, then the files it
+`include`s.
+"""
+function include_order(file = basename(MAIN))
     files = String[]
-    for m in eachmatch(r"^\s*include\(\"([^\"]+)\"\)"m, read(main, String))
-        push!(files, m.captures[1])
+    for m in eachmatch(r"^\s*include\(\"([^\"]+)\"\)"m, read(joinpath(SRC, file), String))
+        path = normpath(joinpath(dirname(file), m.captures[1]))
+        push!(files, path)
+        append!(files, include_order(path))
     end
     return files
 end
@@ -265,10 +278,11 @@ function boundary_violations(; root = ROOT)
     for m in eachmatch(r"^(\w+)\s*="m, deps === nothing ? "" : deps.captures[1])
         occursin(PLOTTING, m.captures[1]) && push!(out, "Project.toml: plotting package $(m.captures[1]) in [deps]")
     end
-    for f in readdir(joinpath(root, "src"))
-        endswith(f, ".jl") || continue
-        for m in eachmatch(r"include\(\"([^\"]+)\"\)", read(joinpath(root, "src", f), String))
-            startswith(normpath(joinpath(root, "src", m.captures[1])), joinpath(root, "src")) ||
+    for (dir, _, names) in walkdir(joinpath(root, "src")), name in names
+        endswith(name, ".jl") || continue
+        f = relpath(joinpath(dir, name), joinpath(root, "src"))
+        for m in eachmatch(r"include\(\"([^\"]+)\"\)", read(joinpath(dir, name), String))
+            startswith(normpath(joinpath(dir, m.captures[1])), joinpath(root, "src")) ||
                 push!(out, "src/$f includes $(m.captures[1]) from outside src/")
         end
     end

@@ -8,7 +8,7 @@
 # solve on 1/8 of it. Load Pardiso first (`import Pardiso`) for multithreaded factorizations.
 
 using TopologyOptimizationHelper, Random
-using TopologyOptimizationHelper: system_size
+using TopologyOptimizationHelper.Waves: system_size
 maxeval = parse(Int, get(ENV, "MAXEVAL", "300"))
 res = parse(Int, get(ENV, "RESOLUTION", "10"))
 

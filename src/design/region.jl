@@ -1,0 +1,172 @@
+# Design parameterization:  p ∈ [0,1]^n  ──filter──▶ ρ̃ ──projection──▶ ρ̂ ──interp──▶ ε
+#
+# p lives only on the design-region nodes (a mask); everything outside keeps its
+# background permittivity. Each stage has an explicit forward map and vector-Jacobian
+# product, written by hand.
+
+"""
+    DesignRegion(grid, mask; ε_background=1, ε_min=1, ε_max=12, filter_radius=0,
+                 projection=NoProjection(), symmetry=(), fixed_solid=nothing, fixed_void=nothing)
+
+Maps design variables `p ∈ [0,1]^length(design)` to the full permittivity vector:
+
+0. `x = S p` — copy each variable onto its symmetry orbit (see [`symmetry_map`](@ref);
+   `symmetry` is e.g. `(:mirror_x, :mirror_y)` or `:c4`),
+1. `ρ̃ = W x` — normalized conic filter of radius `filter_radius` restricted to the mask
+   (no wrap-around; `filter_radius=0` disables it),
+2. `ρ̂ = P(ρ̃)` — projection (see [`TanhProjection`](@ref), [`SubpixelProjection`](@ref)),
+3. `ε = ε_min + (ε_max − ε_min) ρ̂` on the mask, `ε_background` elsewhere.
+
+`ε_max`/`ε_min` may be complex to model material loss. `ε_background` may be a scalar or an
+array of `size(grid)` (e.g. to embed fixed structures). `fixed_solid` / `fixed_void` are
+boolean arrays of `size(grid)`: those nodes are removed from the design and pinned to
+`ε_max` / `ε_min` (e.g. a fixed core or a guaranteed air gap around the source).
+"""
+struct DesignRegion{N, P <: AbstractProjection}
+    grid::Grid{N}
+    mask::BitArray{N}
+    indices::Vector{Int}
+    ε_background::Vector{ComplexF64}
+    ε_min::ComplexF64
+    ε_max::ComplexF64
+    W::SparseMatrixCSC{Float64, Int}
+    projection::P
+    G::Vector{SparseMatrixCSC{Float64, Int}}     # spatial-gradient operators, one per axis (subpixel only)
+    pixel_radius::Float64
+    S::SparseMatrixCSC{Float64, Int}
+    symmetry::Tuple{Vararg{Symbol}}
+end
+
+function DesignRegion(
+    g::Grid{N},
+    mask::AbstractArray{Bool};
+    ε_background = 1,
+    ε_min = 1,
+    ε_max = 12,
+    filter_radius::Real = 0,
+    projection::AbstractProjection = NoProjection(),
+    symmetry = (),
+    fixed_solid = nothing,
+    fixed_void = nothing,
+) where {N}
+    size(mask) == size(g) || throw(DimensionMismatch("mask size $(size(mask)) ≠ grid size $(size(g))"))
+    mask = BitArray(mask)
+    εbg = ε_background isa Number ? fill(ComplexF64(ε_background), length(g)) : ComplexF64.(vec(ε_background))
+    length(εbg) == length(g) || throw(DimensionMismatch("ε_background has wrong length"))
+    for (fixed, value) in ((fixed_solid, ε_max), (fixed_void, ε_min))
+        fixed === nothing && continue
+        size(fixed) == size(g) || throw(DimensionMismatch("fixed mask size $(size(fixed)) ≠ grid size $(size(g))"))
+        εbg[vec(fixed)] .= value
+        mask .&= .!fixed
+    end
+    any(mask) || throw(ArgumentError("design mask is empty"))
+    idx = findall(vec(mask))
+    symmetry = symmetry isa Symbol ? (symmetry,) : Tuple(Symbol.(symmetry))
+    S = symmetry_map(g, mask, symmetry)
+    W = filter_radius > 0 ? conic_filter_matrix(g, mask, filter_radius) : sparse(1.0I, length(idx), length(idx))
+    G = uses_spatial_gradient(projection) ? collect(gradient_matrices(g, mask)) : SparseMatrixCSC{Float64, Int}[]
+    R = projection isa SubpixelProjection ? projection.radius_factor * minimum(g.h) : 0.0
+    DesignRegion{N, typeof(projection)}(
+        g,
+        mask,
+        idx,
+        εbg,
+        ComplexF64(ε_min),
+        ComplexF64(ε_max),
+        W,
+        projection,
+        G,
+        R,
+        S,
+        symmetry,
+    )
+end
+
+"""
+    length(design)
+
+Number of free design variables: one per symmetry orbit of the design nodes (equal to
+`count(design.mask)` without symmetry).
+"""
+Base.length(d::DesignRegion) = size(d.S, 2)
+
+"""
+    with_projection(design, projection)
+
+Copy of `design` with a different projection (e.g. for β-continuation). The filter is reused.
+"""
+function with_projection(d::DesignRegion{N}, P::AbstractProjection) where {N}
+    G = uses_spatial_gradient(P) && isempty(d.G) ? collect(gradient_matrices(d.grid, d.mask)) : d.G
+    R = P isa SubpixelProjection ? P.radius_factor * minimum(d.grid.h) : 0.0
+    DesignRegion{N, typeof(P)}(
+        d.grid,
+        d.mask,
+        d.indices,
+        d.ε_background,
+        d.ε_min,
+        d.ε_max,
+        d.W,
+        P,
+        G,
+        R,
+        d.S,
+        d.symmetry,
+    )
+end
+
+# --------------------------------------------------------------------------------------
+# forward / backward
+
+_gradient_norm2(d::DesignRegion, x̃) = uses_spatial_gradient(d.projection) ? sum(abs2.(G * x̃) for G in d.G) : zero(x̃)
+# (ρ̂, ∂ρ̂/∂ρ̃, ∂ρ̂/∂|∇ρ̃|²) of every pixel
+_project_all(d::DesignRegion, x̃) = _project.(Ref(d.projection), x̃, _gradient_norm2(d, x̃), d.pixel_radius)
+
+"""
+    filtered_density(design, p) -> ρ̃
+    projected_density(design, p) -> ρ̂
+"""
+filtered_density(d::DesignRegion, p) = d.W * (d.S * p)
+
+projected_density(d::DesignRegion, p) = first.(_project_all(d, filtered_density(d, p)))
+
+"""
+    permittivity(design, p) -> Vector{ComplexF64}
+
+Full permittivity vector (length `length(grid)`) for design variables `p`.
+"""
+function permittivity(d::DesignRegion, p)
+    length(p) == length(d) || throw(DimensionMismatch("expected $(length(d)) design variables, got $(length(p))"))
+    ε = copy(d.ε_background)
+    ε[d.indices] .= d.ε_min .+ (d.ε_max - d.ε_min) .* projected_density(d, p)
+    ε
+end
+
+"""
+    design_vjp(design, p, gε) -> Vector{Float64}
+
+Pull back a permittivity gradient through the design map. `gε` is the complex vector with
+`δf = Re(Σ gε .* δε)` (see the objective functions); returns `∂f/∂p`.
+"""
+function design_vjp(d::DesignRegion, p, gε)
+    gρ̂ = real.(gε[d.indices] .* (d.ε_max - d.ε_min))
+    x̃ = filtered_density(d, p)
+    J = _project_all(d, x̃)
+    gx̃ = getindex.(J, 2) .* gρ̂
+    if uses_spatial_gradient(d.projection)
+        w = 2 .* getindex.(J, 3) .* gρ̂            # ∂ρ̂/∂|∇ρ̃|² · 2∇ρ̃ per axis
+        gx̃ = gx̃ .+ sum(G' * (w .* (G * x̃)) for G in d.G)
+    end
+    d.S' * (d.W' * gx̃)
+end
+
+"""
+    density_from_permittivity(design, ε) -> p
+
+Inverse of the interpolation step (ignores filter/projection): the natural design variables
+for a given permittivity, clamped to [0, 1] and averaged over symmetry orbits. Useful to
+start from a hand-made structure.
+"""
+function density_from_permittivity(d::DesignRegion, ε)
+    x = clamp.(real.((vec(ε)[d.indices] .- d.ε_min) ./ (d.ε_max - d.ε_min)), 0, 1)
+    (d.S' * x) ./ vec(sum(d.S; dims = 1))
+end

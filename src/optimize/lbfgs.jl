@@ -1,8 +1,5 @@
 # Optimization algorithm: bound-constrained L-BFGS with a known stiff direction.
 
-# --------------------------------------------------------------------------------------
-# Bound-constrained L-BFGS with a known stiff direction and a strong-Wolfe line search
-
 """
     lbfgs_box(f, p0; maxeval, memory=10, stiff=() -> nothing, leave=(v, n) -> false)
         -> (p, f(p), evaluations, code)

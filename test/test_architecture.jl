@@ -18,15 +18,16 @@ end
     mktempdir() do dir
         files = Architecture.include_order()
         for f in files
+            mkpath(dirname(joinpath(dir, f)))
             cp(joinpath(Architecture.SRC, f), joinpath(dir, f))
         end
-        # bounds.jl → references.jl: a forward reference, no cycle
-        open(io -> println(io, "_probe1() = fabry_perot_permittivity(1.0, 0.5)"), joinpath(dir, "bounds.jl"), "a")
-        @test "references.jl" in Architecture.dependency_graph(; dir)["bounds.jl"]
+        # solve/pole.jl → solve/resonance.jl: a forward reference, no cycle
+        open(io -> println(io, "_probe1() = resonance(nothing, nothing, nothing)"), joinpath(dir, "solve/pole.jl"), "a")
+        @test "solve/resonance.jl" in Architecture.dependency_graph(; dir)["solve/pole.jl"]
         @test isempty(Architecture.cycle_violations(; dir))
-        # grid.jl → pipeline.jl closes a cycle (pipeline.jl already depends on grid.jl via design.jl)
-        open(io -> println(io, "_probe2() = optimize_gray(nothing, nothing)"), joinpath(dir, "grid.jl"), "a")
+        # grid.jl → gray.jl closes a cycle (gray.jl already depends on grid.jl via problem.jl)
+        open(io -> println(io, "_probe2() = optimize_gray(nothing, nothing)"), joinpath(dir, "grid/grid.jl"), "a")
         v = Architecture.cycle_violations(; dir)
-        @test length(v) >= 1 && all(x -> occursin("src/grid.jl", x) && occursin("src/pipeline.jl", x), v)
+        @test length(v) >= 1 && all(x -> occursin("src/grid/grid.jl", x) && occursin("src/optimize/gray.jl", x), v)
     end
 end

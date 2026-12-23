@@ -1,0 +1,48 @@
+"""
+Answers for one given structure: the LDOS, the resonance and their gradients. Also the two ways to
+solve a smaller problem with the same answers: `symmetry_reduced.jl` (symmetric fields only) and
+`condense.jl` (only what the design touches).
+"""
+module Solve
+
+using LinearAlgebra, SparseArrays
+using ..Waves:
+    AbstractResonanceProblem,
+    LinearStiffness,
+    _assemble,
+    _diagonal_positions,
+    _linear_stiffness_vjp,
+    _stiffness_uncached
+# the smaller problems are wave problems too: they add their own methods to these
+import ..Waves:
+    _bilinear_vjp,
+    _coefficients_vjp,
+    _linear_stiffness,
+    _mass_map,
+    _mass_vjp_product,
+    _source_nodes,
+    _stiffness_coefficients,
+    expand_field,
+    fixed_stiffness,
+    mass,
+    mass_diagonal,
+    mass_matrix_is_diagonal,
+    mass_vjp,
+    parameter_length,
+    stiffness,
+    stiffness_vjp,
+    system_matrix,
+    system_size
+using ..Design: DesignRegion
+
+include("linear_solver.jl")
+include("ldos.jl")
+include("pole.jl")
+include("resonance.jl")
+include("symmetry_reduced.jl")
+include("restricted.jl")
+include("condense.jl")
+
+export ldos, resonance, quality_factor, set_linear_solver!
+
+end

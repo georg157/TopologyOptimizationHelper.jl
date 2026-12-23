@@ -1,0 +1,21 @@
+"""
+The wave equations, one file each: given a material `ε` on the grid, the matrices of
+`K(ε)u = ω²M(ε)u`. `interface.jl` says what a new wave type must define. Solves nothing.
+"""
+module Waves
+
+using LinearAlgebra, SparseArrays
+using ..Grids: Grid, nearest_index, signed_orbit_map, _image
+
+include("interface.jl")
+include("linear_stiffness.jl")
+include("pml.jl")
+include("helmholtz.jl")     # E_z; scalar waves
+include("scalar_wave.jl")   # H_z (TE) and acoustics
+include("elasticity.jl")    # mechanical resonators
+include("maxwell.jl")       # full-vector 3D
+
+export ScalarHelmholtz, TEHelmholtz, AcousticHelmholtz, Elasticity2D, Maxwell3D
+export dipole_source, point_force
+
+end

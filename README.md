@@ -67,7 +67,14 @@ linked in the same tree as the repository:
 
 ```
 .                    README.md · CLAUDE.md
-├── src/             package source               → src/README.md
+├── cli.jl           every command: tests, checks, examples
+├── src/             package source, one folder per layer → src/README.md
+│   ├── grid/        where: the simulation box
+│   ├── waves/       which wave: light, sound, vibration
+│   ├── design/      what may change; ssp/ makes it binary
+│   ├── solve/       how good is one structure
+│   ├── optimize/    which structure is best
+│   └── bounds/      how good could any be
 ├── test/            test suite (gradients!)      → test/README.md
 │   └── typecheck/   JET static analysis          → test/typecheck/README.md
 ├── examples/        runnable tutorials           → examples/README.md
@@ -82,9 +89,10 @@ linked in the same tree as the repository:
 ## Development
 
 ```bash
-julia --project -e 'using Pkg; Pkg.test()'                       # tests + Aqua lint
-julia --project=test/typecheck test/typecheck/jet.jl              # JET (see test/typecheck)
-julia -e 'using JuliaFormatter; format(".")'                     # formatting
+julia cli.jl test                 # tests and lint
+julia cli.jl check                # formatting, folder rules, types
+julia cli.jl format
+julia cli.jl example cavity_2d    # run an example
 ```
 
 Roadmap. The goal is open-source solver software that beats commercial tools (e.g. Tidy3D) on

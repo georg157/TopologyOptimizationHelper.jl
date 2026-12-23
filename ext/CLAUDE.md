@@ -3,7 +3,7 @@
 ↑ [root CLAUDE.md](../CLAUDE.md) · human docs: [README.md](README.md)
 
 - Extensions plug into a hook the core defines (`_factorizer(::Val{backend}, threads)` in
-  `src/solve.jl`); the core never imports them. A backend is a callable `(A, F_old) -> F`; the
+  `src/solve/linear_solver.jl`); the core never imports them. A backend is a callable `(A, F_old) -> F`; the
   Pardiso one also has its own `_eliminated` (a partial factorization returns the Schur
   complement), which halves the set-up of `condense` or better.
 - Pardiso factors only the lower triangle: it relies on A = Aᵀ (invariant 3). Its internal

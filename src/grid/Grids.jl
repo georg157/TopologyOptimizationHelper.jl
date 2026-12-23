@@ -1,0 +1,16 @@
+"""
+The simulation box: its nodes and absorbing boundary, masks that pick out nodes, point sources, and
+the box's symmetries. Knows nothing about waves or materials.
+"""
+module Grids
+
+using LinearAlgebra, SparseArrays
+
+include("grid.jl")
+include("masks.jl")
+include("sources.jl")
+include("symmetry.jl")
+
+export Grid, center, box_mask, ball_mask, annulus_mask, point_source
+
+end

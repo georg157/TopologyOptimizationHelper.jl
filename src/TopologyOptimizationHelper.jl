@@ -11,26 +11,21 @@ See the README for a tour; the main entry points are [`Grid`](@ref),
 """
 module TopologyOptimizationHelper
 
-using LinearAlgebra
-using SparseArrays
+using LinearAlgebra: BLAS
 
-include("grid.jl")
-include("physics.jl")
-include("symmetry.jl")
-include("scalar_wave.jl")
-include("elasticity.jl")
-include("maxwell.jl")
-include("design.jl")
-include("solve.jl")
-include("condense.jl")
-include("evaluator.jl")
-include("algorithms.jl")
-include("pipeline.jl")
-include("bounds.jl")
-include("references.jl")
+# One folder per layer, each a module whose first file lists what it uses and what it offers. A
+# layer can only use the ones above it, so there are no cycles.
+include("grid/Grids.jl")          # where: the simulation box
+include("waves/Waves.jl")         # which wave: the equations
+include("design/Design.jl")       # what changes: variables -> material
+include("solve/Solve.jl")         # one structure -> LDOS, resonance, gradients
+include("optimize/Optimize.jl")   # the best structure
+include("bounds/Bounds.jl")       # the limit for any structure
+
+using .Grids, .Waves, .Design, .Solve, .Optimize, .Bounds
 
 # Exported: what a script needs. Everything else (the physics interface, filters, gradients and
-# optimizer steps) is documented and reachable as `TopologyOptimizationHelper.name`.
+# optimizer steps) is documented and reachable through its layer, e.g. `Solve.source_pole`.
 # geometry and sources
 export Grid, center, box_mask, ball_mask, annulus_mask, point_source, dipole_source, point_force
 # physics

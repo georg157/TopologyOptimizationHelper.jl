@@ -133,7 +133,7 @@ end
     end
     for binary in (false, true)
         D == 1 && binary && continue     # binary needs a filtered design (2D case)
-        cc = binary ? TopologyOptimizationHelper._binary(c) : c
+        cc = binary ? TopologyOptimizationHelper.Optimize._binary(c) : c
         @testset "PoleObjective binary=$binary" begin
             o = PoleObjective(cc)
             gp = zeros(length(p0))
@@ -164,7 +164,7 @@ end
                 # with pixels at the bounds: tangent on the free pixels, held ones point outward
                 pb = clamp.(2 .* rand(rngp, length(p0)) .- 0.5, 0, 1)
                 g0 = randn(rngp, length(p0))
-                gb = TopologyOptimizationHelper._tangent!(copy(g0), dδ, pb)
+                gb = TopologyOptimizationHelper.Optimize._tangent!(copy(g0), dδ, pb)
                 held = ((pb .<= 0) .& (gb .<= 0)) .| ((pb .>= 1) .& (gb .>= 0))
                 @test abs(dot(gb .* .!held, dδ .* .!held)) <= 1e-10 * norm(gb) * norm(dδ)
                 @test any(held) && any((pb .<= 0) .& .!held)   # both kinds of bound pixel occur
@@ -188,7 +188,7 @@ end
         @test o(q, g2) == f1 && g2 == g1 && o.factorizations == n
     end
     @testset "stage leave rule" begin
-        rule = TopologyOptimizationHelper._leave_rule
+        rule = TopologyOptimizationHelper.Optimize._leave_rule
         grow(n) = exp(0.1n)
         r = rule()
         @test !any(r(1.0, n, false) for n in 1:50)                      # no resonance yet: stays
@@ -212,7 +212,10 @@ end
         else
             b = optimize_binary(c, p0; maxeval = 300)
             @test 300 <= b.evaluations <= 320 && b.return_code == :MAXEVAL_REACHED   # may finish a retraction
-            ρ = TopologyOptimizationHelper.projected_density(TopologyOptimizationHelper._binary(c).design, b.p)
+            ρ = TopologyOptimizationHelper.Design.projected_density(
+                TopologyOptimizationHelper.Optimize._binary(c).design,
+                b.p,
+            )
             @test count(x -> 0 < x < 1, ρ) < length(ρ) / 2     # binary up to interface pixels
             @test b.value > 0 && abs(b.constraint) < 1e-3
         end
@@ -223,11 +226,11 @@ end
 struct GeneralMass{P} <: AbstractResonanceProblem
     P::P
 end
-TOH.parameter_length(g::GeneralMass) = parameter_length(g.P)
-TOH.stiffness(g::GeneralMass, ε) = stiffness(g.P, ε)
-TOH.mass(g::GeneralMass, ε) = mass(g.P, ε)
-TOH.stiffness_vjp(g::GeneralMass, a...) = TOH.stiffness_vjp(g.P, a...)
-TOH.mass_vjp(g::GeneralMass, a...) = TOH.mass_vjp(g.P, a...)
+TOH.Waves.parameter_length(g::GeneralMass) = parameter_length(g.P)
+TOH.Waves.stiffness(g::GeneralMass, ε) = stiffness(g.P, ε)
+TOH.Waves.mass(g::GeneralMass, ε) = mass(g.P, ε)
+TOH.Waves.stiffness_vjp(g::GeneralMass, a...) = TOH.Waves.stiffness_vjp(g.P, a...)
+TOH.Waves.mass_vjp(g::GeneralMass, a...) = TOH.Waves.mass_vjp(g.P, a...)
 
 @testset "condensed objective = direct solves on the full grid" begin
     # Fixed and design-dependent stiffness, a vector field, a source outside the design, a
@@ -281,19 +284,20 @@ TOH.mass_vjp(g::GeneralMass, a...) = TOH.mass_vjp(g.P, a...)
         q = condense(c).condensed
         bk = c.source[q.keep]
         ε = permittivity(c.design, fill(0.5, length(c.design)))
-        F = TOH._factor(system_matrix(q, ε, ω))
+        F = TOH.Solve._factor(system_matrix(q, ε, ω))
         V = source_pole(q, ε, ω, bk; F)[3]
         for W in (1e-3, 1e-2)
             A = system_matrix(q, ε, ω + im * W)
-            @test TOH._solve_in_span(A, bk, V, F) ≈ A \ bk rtol = 1e-5
+            @test TOH.Solve._solve_in_span(A, bk, V, F) ≈ A \ bk rtol = 1e-5
         end
-        @test TOH._solve_in_span(system_matrix(q, ε, ω + 2im), bk, V, F; most = 3) === nothing
+        @test TOH.Solve._solve_in_span(system_matrix(q, ε, ω + 2im), bk, V, F; most = 3) === nothing
     end
-    @testset "Schur complement of the $backend backend" for backend in unique((TOH._umfpack, TOH._FACTORIZE[]))
+    @testset "Schur complement of the $backend backend" for backend in
+                                                            unique((TOH.Solve._umfpack, TOH.Solve._FACTORIZE[]))
         A = system_matrix(TM, ones(ComplexF64, length(g)), ω)
         n = size(A, 1) - 20
         E, I = 1:n, (n + 1):size(A, 1)
-        @test TOH._eliminated(backend, A, n) ≈ transpose(A[E, I]) * (lu(A[E, E]) \ Matrix(A[E, I])) rtol = 1e-10
+        @test TOH.Solve._eliminated(backend, A, n) ≈ transpose(A[E, I]) * (lu(A[E, E]) \ Matrix(A[E, I])) rtol = 1e-10
     end
     @testset "sharp resonance outside the design: every unknown is kept" begin
         g = Grid(8.0; resolution = 30)

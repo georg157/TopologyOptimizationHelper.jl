@@ -1,5 +1,6 @@
 # ScalarWave physics (TE, acoustics): the design enters the stiffness K(ε) and the mass.
 
+ω = 2π
 @testset "$name ($(D)D)" for D in (1, 2),
     (name, make, εmax) in (
         ("TE", g -> TEHelmholtz(g; ω_pml = ω), 6.0),

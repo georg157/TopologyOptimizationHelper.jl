@@ -13,12 +13,11 @@ Branch `george-paper` keeps the paper's algorithm (architectural changes and bug
 replaces it with the pole-matched objective (`optimize_gray`, `optimize_binary`).
 
 ## Commands
-- Tests (includes Aqua lint): `julia --project -e 'using Pkg; Pkg.test()'`
-- Single test file: `julia --project=<env with Test,Random> test/runtests.jl` (all files are
-  included from runtests.jl; helpers live in `test/fd_utils.jl`).
-- Typecheck: `julia --project=test/typecheck test/typecheck/jet.jl` (after `Pkg.develop(path=".")`).
-- Format: `julia -e 'using JuliaFormatter; format(".")'`. CI fails on unformatted code.
-- Architecture check: `julia test/architecture.jl` (no package environment needed).
+- `julia cli.jl test`: all tests and lint. All files are included from `test/runtests.jl`; helpers
+  live in `test/fd_utils.jl`.
+- `julia cli.jl check`: formatting, architecture rules and types (JET). CI fails on any of them.
+- `julia cli.jl format`; `julia cli.jl example cavity_2d`; `julia cli.jl bench pipeline ...`.
+- Architecture check alone, with no packages needed: `julia test/architecture.jl`.
 - Pre-commit hook (once per clone): `git config core.hooksPath .github/hooks`.
 - Minimum Julia: 1.10 (LTS).
 
@@ -37,15 +36,13 @@ replaces it with the pole-matched objective (`optimize_gray`, `optimize_binary`)
 6. Plotting stays out of the core dependencies.
 
 ## Architecture rules (checked by `test/architecture.jl`, in tests, pre-commit and CI)
-1. **`src/` files form a dependency graph with no cycles.** File f depends on g when f uses a
-   name first defined in g (adding methods to g's function counts). Any direction is fine; a
-   cycle is not. Types used in signatures or fields must still be included before their use.
-2. **File roles:** grid (geometry, no physics) · physics (operators K, M, sources) · design
-   (p → ε maps) · solve (LDOS, source pole, resonances, adjoints, linear solvers) · condense
-   (eliminate the fixed exterior once) · evaluator
-   (`CavityProblem`, objectives, retraction) · algorithms (`lbfgs_box`) · pipeline
-   (`optimize_gray`, `optimize_binary`, stages) · bounds (dual bounds) · references (analytic
-   reference structures).
+1. **One folder per layer in `src/`, no cycles:** grid (the simulation box) → waves (the operators K
+   and M of each wave type) → design (p → ε, with ssp) → solve (LDOS, resonances, adjoints, smaller
+   equivalent systems) → optimize (problem, objective, search) → bounds. Each folder is a module that
+   can only use the ones before it, so Julia enforces the order between folders.
+2. **Files inside a folder have no cycles either:** file f depends on g when f uses a name first
+   defined in g (adding methods to g's function counts). Types used in signatures or fields must be
+   included before their use.
 3. **Docs tree:** every documented directory has a README.md (humans) and CLAUDE.md (agents).
    Each CLAUDE.md links ↑ to its parent's only, and the parent links ↓ to it. All relative links
    resolve.

@@ -7,7 +7,8 @@
 # reference design.
 
 using TopologyOptimizationHelper, Random
-using TopologyOptimizationHelper: coordinates, fabry_perot_permittivity
+using TopologyOptimizationHelper.Grids: coordinates
+using TopologyOptimizationHelper.Design: fabry_perot_permittivity
 maxeval = parse(Int, get(ENV, "MAXEVAL", "500"))
 
 ω = 2π                                   # λ = 1 in units with c = 1

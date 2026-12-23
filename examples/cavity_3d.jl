@@ -9,7 +9,7 @@
 # 4 cores with the Pardiso extension (`import Pardiso` before running) and give L ≈ 10⁴.
 
 using TopologyOptimizationHelper, Random
-using TopologyOptimizationHelper: system_size
+using TopologyOptimizationHelper.Waves: system_size
 maxeval = parse(Int, get(ENV, "MAXEVAL", "300"))
 res = parse(Int, get(ENV, "RESOLUTION", "12"))
 

@@ -51,7 +51,7 @@ end
 
 # Pardiso can stop its factorization at the last unknowns and return their Schur complement,
 # −A_IE A_EE⁻¹ A_EI once A_II is set to zero: about twice as fast as solving for every column
-function TOH._eliminated(P::Backend, A, n)
+function TOH.Solve._eliminated(P::Backend, A, n)
     N, nr = size(A, 1), size(A, 1) - n
     (n == 0 || nr == 0) && return zeros(ComplexF64, nr, nr)
     L = SparseMatrixCSC{ComplexF64, Int}(tril(A))
@@ -74,7 +74,7 @@ function Base.:\(F::PardisoFactorization, b::AbstractVecOrMat)
     x
 end
 
-function TOH._factorizer(::Val{:pardiso}, threads::Int)
+function TOH.Solve._factorizer(::Val{:pardiso}, threads::Int)
     BLAS.set_num_threads(1)
     Backend(threads)
 end

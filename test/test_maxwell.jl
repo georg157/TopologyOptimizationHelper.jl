@@ -18,9 +18,13 @@
     @test A1.colptr == A2.colptr && A1.rowval == A2.rowval
     # ∇×∇φ = 0 exactly on the Yee grid, through the PML (the curl is unstretched): the
     # discrete gradient of any node field lies in the null space of K
-    D(a) = TOH._yee_axis(g, a, 2π).D
+    D(a) = TOH.Waves._yee_axis(g, a, 2π).D
     I_(a) = sparse(1.0I, g.n[a], g.n[a])
-    Gr = [TOH._kron3(D(1), I_(2), I_(3)); TOH._kron3(I_(1), D(2), I_(3)); TOH._kron3(I_(1), I_(2), D(3))]
+    Gr = [
+        TOH.Waves._kron3(D(1), I_(2), I_(3))
+        TOH.Waves._kron3(I_(1), D(2), I_(3))
+        TOH.Waves._kron3(I_(1), I_(2), D(3))
+    ]
     φ = randn(rng, ComplexF64, N)
     @test norm(K * (Gr * φ)) <= 1e-10 * norm(K) * norm(Gr * φ)
     # the bilinear forms' ε-derivatives

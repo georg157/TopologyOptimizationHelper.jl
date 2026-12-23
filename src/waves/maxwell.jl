@@ -205,3 +205,7 @@ function edge_symmetry_map(prob::Maxwell3D, mirrors, parities)
     end
     signed_orbit_map(N, maps)
 end
+
+_source_nodes(physics::Maxwell3D, b) = transpose(physics.average) * abs.(b)
+
+_orbits(physics::Maxwell3D, sym, χ) = edge_symmetry_map(physics, sym, χ)
