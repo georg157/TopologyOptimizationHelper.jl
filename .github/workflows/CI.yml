@@ -1,31 +1,54 @@
 name: CI
 on:
   push:
-    branches: [main, george-paper]
-    tags: ['*']
+    branches: [main]
   pull_request:
   workflow_dispatch:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ startsWith(github.ref, 'refs/pull/') }}
+  cancel-in-progress: true
 jobs:
   test:
-    name: Julia ${{ matrix.version }} - ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
+    name: Tests (Julia ${{ matrix.version }})
+    runs-on: ubuntu-latest
     timeout-minutes: 60
-    permissions:
-      actions: write
-      contents: read
     strategy:
       fail-fast: false
       matrix:
-        version: ['1.10', '1', 'pre']
-        os: [ubuntu-latest]
+        version: ['1.10', '1']
     steps:
       - uses: actions/checkout@v6
       - uses: julia-actions/setup-julia@v2
         with:
           version: ${{ matrix.version }}
       - uses: julia-actions/cache@v2
-      - uses: julia-actions/julia-buildpkg@v1
-      - uses: julia-actions/julia-runtest@v1
+      - run: julia cli.jl test
+  check:
+    name: Format, structure, types, proofs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v2
+      - run: julia cli.jl check
+      - name: Check proofs/Guarantees.lean
+        run: |
+          v=$(sed 's/.*:v//' proofs/lean-toolchain)
+          curl -sSfL "https://github.com/leanprover/lean4/releases/download/v$v/lean-$v-linux.tar.zst" | tar --zstd -x
+          "lean-$v-linux/bin/lean" proofs/Guarantees.lean
+  docs:
+    name: Website
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v2
+      - run: julia cli.jl docs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
