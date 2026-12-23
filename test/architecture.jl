@@ -17,8 +17,7 @@ const ROOT = normpath(joinpath(@__DIR__, ".."))
 const SRC = joinpath(ROOT, "src")
 const MAIN = joinpath(SRC, "TopologyOptimizationHelper.jl")
 
-# Directories that must carry both a README.md and a CLAUDE.md, and their parent guide. `ext/`
-# is not one: it holds a stub that includes src/solve/pardiso.jl.
+# Directories that must carry both a README.md and a CLAUDE.md, and their parent guide.
 const DOC_DIRS = Dict(
     "src" => "",
     "test" => "",

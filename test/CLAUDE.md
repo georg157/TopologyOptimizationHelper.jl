@@ -10,7 +10,7 @@ What is checked and how. Read this before adding or changing a test.
 - `check_gradient` (`fd_utils.jl`) compares an analytic gradient with central differences along random
   directions. It is the most important check in the repository.
 - `TOH` is the package. Reach a private function through its layer, e.g. `TOH.Solve._factor`.
-- `test_solvers.jl` loads Pardiso, which changes the global solver; it sets it back.
+- `test_solvers.jl` selects Pardiso, which changes the global solver; it sets it back.
 
 ## Rules
 - New differentiable code ⇒ new `check_gradient` test. Use complex directions for complex

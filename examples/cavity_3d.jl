@@ -6,7 +6,7 @@
 # centre. The scalar Helmholtz equation in 3D (−∇²u − ω²εu = b) is a model of the vector
 # problem with the same discretization cost. The three mirrors solve on 1/8 of the grid.
 # At RESOLUTION = 20 (17 576 unknowns after symmetry), 1000 LUs take about 2.5 minutes on
-# 4 cores with the Pardiso extension (`import Pardiso` before running) and give L ≈ 10⁴.
+# 4 cores with Pardiso (`set_linear_solver!(:pardiso)` before running) and give L ≈ 10⁴.
 
 using TopologyOptimizationHelper, Random
 using TopologyOptimizationHelper.Waves: system_size

@@ -39,6 +39,8 @@ using Pkg
 Pkg.add(url = "https://github.com/georg157/TopologyOptimizationHelper.jl")
 ```
 
+On x86-64 machines this also installs MKL (about 540 MB) for the optional [Pardiso solver](src/solve/README.md#pardiso).
+
 ## Example
 
 A 2D cavity (E_z polarization), from a random start to a binary design:
@@ -103,12 +105,10 @@ commands to reproduce them are in [`benchmark/`](benchmark/README.md).
 ├── examples/        one script per kind of cavity
 ├── test/            test suite
 ├── benchmark/       measured results, and the comparison with Meep
-├── proofs/          properties of the optimizer, proven in Lean
-└── ext/             stub through which Julia loads the optional Pardiso solver
+└── proofs/          properties of the optimizer, proven in Lean
 ```
 
-Every code folder has a `README.md` that documents it and a `CLAUDE.md` with rules for coding agents. The exception is
-`ext/`, a stub documented in [`src/solve/`](src/solve/README.md#pardiso).
+Every code folder has a `README.md` that documents it and a `CLAUDE.md` with rules for coding agents.
 
 ## Contributing
 

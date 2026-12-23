@@ -42,6 +42,7 @@ include("resonance.jl")
 include("symmetry_reduced.jl")
 include("restricted.jl")
 include("condense.jl")
+include("pardiso.jl")
 
 export ldos, resonance, quality_factor, set_linear_solver!
 

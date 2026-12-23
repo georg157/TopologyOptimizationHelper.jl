@@ -1,11 +1,8 @@
-# MKL Pardiso as the sparse factorization behind every solve: selected when Pardiso is
-# loaded on a multi-core machine; set_linear_solver!(:umfpack) / (:pardiso; threads) to change
-#
-# Not part of the `Solve` module: Pardiso is optional, so this file is included by the package extension
-# ext/TopologyOptimizationHelperPardisoExt.jl, which Julia loads together with Pardiso.
+# MKL Pardiso as the sparse factorization behind every solve: `set_linear_solver!(:pardiso; threads)`.
 
-using TopologyOptimizationHelper, Pardiso, SparseArrays, LinearAlgebra
-const TOH = TopologyOptimizationHelper
+import Pardiso
+using Pardiso:
+    MKLPardisoSolver, fix_iparm!, pardiso, pardisoinit, set_iparm!, set_matrixtype!, set_nprocs!, set_perm!, set_phase!
 
 # A Pardiso LDLᵀ of a complex-symmetric A (its lower triangle; A = Aᵀ by the physics).
 mutable struct PardisoFactorization
@@ -49,11 +46,11 @@ _release(ps) = (set_phase!(ps, Pardiso.RELEASE_ALL); pardiso(ps))
 struct Backend
     threads::Int
 end
-(P::Backend)(A, F; dense_block = false) = _factorize(A, F, P.threads, dense_block)
+(solver::Backend)(A, F; dense_block = false) = _factorize(A, F, solver.threads, dense_block)
 
 # Pardiso can stop its factorization at the last unknowns and return their Schur complement,
 # −A_IE A_EE⁻¹ A_EI once A_II is set to zero: about twice as fast as solving for every column
-function TOH.Solve._eliminated(P::Backend, A, n)
+function _eliminated(P::Backend, A, n)
     N, nr = size(A, 1), size(A, 1) - n
     (n == 0 || nr == 0) && return zeros(ComplexF64, nr, nr)
     L = SparseMatrixCSC{ComplexF64, Int}(tril(A))
@@ -76,10 +73,10 @@ function Base.:\(F::PardisoFactorization, b::AbstractVecOrMat)
     x
 end
 
-function TOH.Solve._factorizer(::Val{:pardiso}, threads::Int)
+function _factorizer(::Val{:pardiso}, threads::Int)
+    Pardiso.mkl_is_available() || throw(
+        ArgumentError("the :pardiso linear solver needs MKL, which is not available on this machine (x86-64 only)"),
+    )
     BLAS.set_num_threads(1)
     Backend(threads)
 end
-
-# Loading Pardiso selects it on a multi-core machine (single-threaded it is slower than UMFPACK).
-__init__() = Sys.CPU_THREADS > 1 && TOH.set_linear_solver!(:pardiso; threads = Sys.CPU_THREADS)

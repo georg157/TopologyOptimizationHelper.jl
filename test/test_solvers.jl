@@ -36,13 +36,8 @@ end
     @test averaged_ldos(P, εhi, real(r.ω), b; q_bandwidth = 1e3) < 1e-3 * ldos(P, εhi, real(r.ω), b)
 end
 
-import Pardiso   # loads the extension, which selects Pardiso (`using` would clash: Pardiso exports `solve`)
-
-@testset "linear solver backends (UMFPACK, Pardiso extension)" begin
-    # loading Pardiso selected it (multi-core machine)
-    Sys.CPU_THREADS > 1 &&
-        @test TopologyOptimizationHelper.Solve._FACTORIZE[] !== TopologyOptimizationHelper.Solve._umfpack
-    set_linear_solver!(:umfpack)
+@testset "linear solver backends (UMFPACK, Pardiso)" begin
+    # UMFPACK is the default, also with Pardiso installed
     @test TopologyOptimizationHelper.Solve._FACTORIZE[] === TopologyOptimizationHelper.Solve._umfpack
     @test_throws ArgumentError set_linear_solver!(:nonsense)
     g = Grid((2.0, 2.0); resolution = 12)

@@ -219,7 +219,7 @@ complex-symmetric Rayleigh quotient ``u^T K u / u^T M u``, whose error is quadra
 
 ## Linear solvers
 
-The default is UMFPACK [12], an unsymmetric multifrontal LU. Loading `Pardiso` selects the MKL implementation of PARDISO [13], a multithreaded
+The default is UMFPACK [12], an unsymmetric multifrontal LU. `set_linear_solver!(:pardiso)` selects the MKL implementation of PARDISO [13], a multithreaded
 ``LDL^T`` that uses ``A = A^T``. [`set_linear_solver!`](@ref) changes the choice.
 
 - **Measured** (2D, 4 threads): factorizations 6 times faster than UMFPACK at 22 500 and 90 000 unknowns, and whole `optimize_gray` runs about 3 times faster at
