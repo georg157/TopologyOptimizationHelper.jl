@@ -10,7 +10,7 @@
 # Every design satisfies, node by node, Δ p̄ᵢ uᵢ − |pᵢ|² = |pᵢ|²(1/ρᵢ − 1) ∈ ℝ≥0. Summing
 # over a cluster of nodes gives a quadratic constraint C(p) with Im C = 0 and Re C ≥ 0; with
 # one cluster per subregion these are the "conservation of power" constraints of Kuang &
-# Miller, PRL 125, 263607 (2020) and Chao et al., Rep. Prog. Phys. 85, 126401 (2022).
+# Miller, PRL 125, 263607 (2020) and Chao et al., Nat. Rev. Phys. 4, 543 (2022).
 # Maximizing the LDOS over *all* p satisfying them is a QCQP; its Lagrange dual
 #
 #     g(κ) = Im(b†e) − ¼ v(κ)† H(κ)⁻¹ v(κ),   H = Σₖ Herm(κₖ Uₖ) ≺ 0,  Re κₖ ≥ 0,
@@ -36,7 +36,7 @@ Compare an optimized design's value against the bound to see how much room is le
 bound is not necessarily attained. `info` holds the multipliers, the number of dual
 iterations and whether the dual converged, and `info.design`: design variables built from the
 bound's optimal polarization. With the current optimizers it is not a better start than a
-random one (measured on the three benchmark cases; see src/README.md).
+random one (measured on the three benchmark cases; see src/bounds/README.md).
 
 For a symmetry-reduced problem, `symmetric = true` bounds the designs with the problem's
 symmetry only (those the optimizer searches), with the dual on the symmetry orbits: at least
