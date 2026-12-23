@@ -17,4 +17,3 @@ p ──symmetry──▶ x ──filter──▶ ρ̃ ──projection──▶
 | [`projection.jl`](projection.jl) | `TanhProjection`, from gray toward binary |
 | [`ssp/`](ssp/README.md) | subpixel-smoothed projection, for exactly binary designs |
 | [`transfer.jl`](transfer.jl) | move a design to another grid |
-| [`references.jl`](references.jl) | the quarter-wave Fabry–Pérot cavity |

@@ -1,4 +1,5 @@
-# Analytical reference structures.
+# The textbook 1D cavity: a structure whose resonance is known, to compare optimized designs with.
+# Used by cavity_1d.jl and the tests.
 
 """
     fabry_perot_permittivity(L, x; λ=1, n=round(Int, 2L/λ - 2), ε_high=12, ε_low=1)

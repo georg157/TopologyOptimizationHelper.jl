@@ -14,8 +14,7 @@ using TopologyOptimizationHelper.Waves:
     stiffness_vjp,
     system_matrix,
     system_size
-using TopologyOptimizationHelper.Design:
-    NoProjection, density_from_permittivity, design_vjp, fabry_perot_permittivity, threshold, transfer_design
+using TopologyOptimizationHelper.Design: NoProjection, density_from_permittivity, design_vjp, threshold, transfer_design
 using TopologyOptimizationHelper.Design.SSP: SubpixelProjection
 using TopologyOptimizationHelper.Solve:
     SymmetryReduced, averaged_ldos, complex_frequency, ldos_gradient, source_pole, vacuum_ldos
@@ -24,6 +23,7 @@ using Test, LinearAlgebra, SparseArrays, Random
 
 const TOH = TopologyOptimizationHelper
 include("legacy_reference.jl")
+include(joinpath(@__DIR__, "..", "examples", "fabry_perot.jl"))
 include("fd_utils.jl")
 
 @testset "TopologyOptimizationHelper" begin
