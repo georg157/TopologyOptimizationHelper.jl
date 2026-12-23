@@ -5,7 +5,7 @@
 """
     ScalarHelmholtz(grid; ω_pml)
 
-Scalar wave equation `−∇²u − ω²ε(x)u = b`: the ``E_z`` polarization in 2D, normal incidence on a layered stack
+Scalar wave equation `−∇²v − ω²εv = b`: the ``E_z`` polarization in 2D, normal incidence on a layered stack
 in 1D, scalar waves in 3D.
 
 - `ω_pml`: frequency at which the PML is evaluated, normally the target frequency.

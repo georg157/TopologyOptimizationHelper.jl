@@ -22,13 +22,13 @@ using Uriel
 
 grid = Grid((4.0, 4.0); resolution = 20)     # 4 × 4 wavelengths, plus 0.5 of PML on each side
 size(grid)                                   # (100, 100): the PML is included
-ring = annulus_mask(grid, 0.5, 1.0)          # nodes 0.5 to 1 from the centre
+ring = annulus_mask(grid, 0.5, 1.0)          # nodes 0.5 to 1 from the center
 square = box_mask(grid, (3.0, 3.0))
 region = square .& .!ring                    # the square with a ring cut out
 source = point_source(grid, center(grid))    # a vector, one entry per node
 ```
 
-A source between two nodes is shared among its neighbours, so a centred source stays symmetric
+A source between two nodes is shared among its neighbors, so a centered source stays symmetric
 whether the number of nodes is even or odd.
 
 ## Files

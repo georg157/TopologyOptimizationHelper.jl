@@ -38,7 +38,7 @@ design = DesignRegion(
     filter_radius = 0.1,
     projection = TanhProjection(8.0),
 )
-force = point_force(grid, center(grid), (1.0, 0.0))   # horizontal force at the centre
+force = point_force(grid, center(grid), (1.0, 0.0))   # horizontal force at the center
 problem = CavityProblem(physics, design, force, ω)
 
 p0 = 0.4 .+ 0.2rand(MersenneTwister(1), length(design))

@@ -19,13 +19,13 @@ tried next. Most obvious variants have already been measured; see "What did not 
 - `PoleObjective` is a pure function of `p` (invariant 4): its only state is the reused
   factorization, the retraction cache and the history, none of which changes the result.
 - A non-finite or non-positive LDOS raises `PrecisionLimitError`. Don't clamp or hide it.
-- No schedules: stages end on conditions (ω inside the pole's linewidth, the leave rule
+- No schedules: stages end on conditions (ω inside the pole's half-width, the leave rule
   `_leave_rule` on the ridge, L-BFGS convergence, the budget), never on counts. Don't add
   knobs for stage counts, β steps or windows. `optimize_binary` needs a filtered design:
   unfiltered pixels have no gradient under the β = ∞ map (it throws).
 - Ridge following: `retract` takes active-set Newton steps (pixels the step would push past a
   bound are held and the step recomputed: keeps quadratic convergence) and stops within 0.1
-  linewidth (measured: tighter wastes factorizations) or when a step fails to halve |δ|.
+  half-width (measured: tighter wastes factorizations) or when a step fails to halve |δ|.
   `optimize_gray` maps `PrecisionLimitError` to −∞ so the line search backs off. `_tangent!` projects with bounds by bisection on μ; a fixed
   point iteration cycled. Never freeze pixels at bounds: held pixels are released whenever
   the tangent gradient points inward.
@@ -42,7 +42,7 @@ leave rule). `proofs/README.md` states what must stay true: runs end, no accepte
 
 ## Common changes
 - **Changing the search:** read "What did not work" in README.md first. Then compare with the current code
-  on at least 12 seeds per case (source centred and off-centre, 2D and 3D), at equal pole solves and at
+  on at least 12 seeds per case (source centered and off-center, 2D and 3D), at equal pole solves and at
   several filter radii. Report the geometric mean ratio, its error and the number of wins, and record a
   negative result in README.md too.
 - **Changing the stage loop or the line search:** check that the theorems in `proofs/` still hold.

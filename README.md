@@ -89,8 +89,8 @@ The manual is in [`docs/`](docs/README.md); `make docs` builds it.
 ## Performance
 
 2D, the geometry of the Optics Express paper, resolution 30, 1000 factorizations, two starts per case. Compared with the
-previous pipeline of this package, `optimize_binary` reaches a similar LDOS with the source at the centre, 1.6–2.0× the
-LDOS off-centre and 2.7–11× with the source outside the design region, in 22–37 % of the time. Tables and the
+previous pipeline of this package, `optimize_binary` reaches a similar LDOS with the source at the center, 1.6–2.0× the
+LDOS off-center and 2.7–11× with the source outside the design region, in 22–37 % of the time. Tables and the
 commands to reproduce them are in [`benchmark/`](benchmark/README.md).
 
 ## Repository layout

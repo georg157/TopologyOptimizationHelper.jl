@@ -17,7 +17,7 @@ red dot.*
   [perfectly matched layers](introduction.md#Discretization-and-boundaries).
 - **[Pole-matched objective](algorithms.md#Pole-matched-objective)**: the resonance is estimated from the factorization that
   the LDOS needs anyway, without an eigensolve or a frequency constraint.
-- **[Ridge-following optimizer](algorithms.md#Ridge-following-optimizer)** for high-``Q`` designs, whose linewidth is much smaller
+- **[Ridge-following optimizer](algorithms.md#Ridge-following-optimizer)** for high-``Q`` designs, which are much narrower
   than the frequency shift caused by a typical design update.
 - **[Binary designs](algorithms.md#Binary-optimizer)**: exactly two materials away from interfaces, with no projection
   schedule to choose.

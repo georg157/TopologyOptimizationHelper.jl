@@ -2,7 +2,7 @@
 
 # 1. Climb with `lbfgs_box` on the pole-matched objective (`PoleObjective`), log LDOS at ω + i|ω̂₀ − ω|, with the detuning
 #    gradient as the known stiff direction, until the pole is a resonance of the structure (narrower than the design
-#    region's transit linewidth) and ω lies within its linewidth (|δ| ≤ Γ), or L-BFGS converges.
+#    region's transit half-width) and ω lies within its half-width (|δ| ≤ Γ), or L-BFGS converges.
 # 2. Ridge: then follow the ridge δ = 0 until L-BFGS converges or the budget is spent. Each trial point is pulled back onto
 #    it by Newton's method on δ (`retract`), and the gradient is taken tangent to it. At high Q the ridge is narrower than
 #    any useful step (its width in p is about Γ/|∇δ|), so straight steps fall off it while steps along it stay long.
@@ -32,7 +32,7 @@ function optimize_gray(
     _report(c, r.p, r.history, r.code, r.used)
 end
 
-# Whether ω lies within the pole's linewidth, |δ| ≤ Γ
+# Whether ω lies within the pole's half-width, |δ| ≤ Γ
 _on_ridge(pole, ω) = abs(real(pole) - ω) <= -imag(pole)
 
 # The objective, but −∞ past double-precision Q, where its value is unresolvable: the line search
@@ -73,7 +73,7 @@ function _climb_and_ridge(c, p0; maxeval, leave, verbose)
         )
         (p = pb, f = fb, code = code)
     end
-    # the ridge exists once the target lies within the pole's linewidth, |δ| ≤ Γ
+    # the ridge exists once the target lies within the pole's half-width, |δ| ≤ Γ
     x = run(up, p0, (v, n) -> _resonant(up) && _on_ridge(up.pole, c.ω))
     best = x
     if used[] < maxeval

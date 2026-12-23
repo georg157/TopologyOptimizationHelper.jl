@@ -1,6 +1,6 @@
 # A 2D cavity
 
-This tutorial optimizes a 2D cavity (``E_z`` polarization) for a point source at its centre, from a random start to a
+This tutorial optimizes a 2D cavity (``E_z`` polarization) for a point source at its center, from a random start to a
 binary design, and evaluates the result. It takes about a minute of computing. For installation see
 [Home](../index.md#Installation).
 
@@ -20,9 +20,9 @@ design = DesignRegion(
     projection = TanhProjection(8.0),
     symmetry = (:mirror_x, :mirror_y),
 )
-source = point_source(grid, center(grid))           # point source at the centre
+source = point_source(grid, center(grid))           # point source at the center
 problem = CavityProblem(grid, design, source, ω)
-length(design)                                      # degrees of freedom, one per symmetry orbit
+length(design)                                      # design variables, one per symmetry orbit
 ```
 
 With ``ω = 2π`` lengths are in vacuum wavelengths ([Units](../introduction.md#Units)). A PML of thickness 0.5 is added

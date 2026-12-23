@@ -7,10 +7,10 @@ discretization, the design parameterization and the units. The methods used to s
 ## Maxwell's equations in the frequency domain
 
 Fields have the time dependence ``e^{-iωt}``, in units with ``c = μ_0 = ε_0 = 1``. In a nonmagnetic medium with
-relative permittivity ``ε(\mathbf{x})``, a current ``\mathbf{J}`` drives
+relative permittivity ``ε(\mathbf{r})``, a current ``\mathbf{J}`` drives
 
 ```math
-\nabla × \nabla × \mathbf{E} - ω^2 ε(\mathbf{x})\, \mathbf{E} = iω\, \mathbf{J}.
+\nabla × \nabla × \mathbf{E} - ω^2 ε(\mathbf{r})\, \mathbf{E} = iω\, \mathbf{J}.
 ```
 
 In two dimensions this separates into two scalar problems,
@@ -27,26 +27,27 @@ After discretization, every wave equation in the package has the form
 A(ω)\, v = b, \qquad A(ω) = K(ε) - ω^2 M(ε),
 ```
 
-with sparse, complex-symmetric matrices, ``K = K^T`` and ``M = M^T``. Absorption and the absorbing boundary make them
+where ``b`` is the source and ``v`` the field it drives (``E_z``, ``H_z``, ``\mathbf{E}``, pressure or displacement), with sparse, complex-symmetric matrices, ``K = K^T`` and ``M = M^T``. Absorption and the absorbing boundary make them
 complex, hence not Hermitian. The available equations are
 
 | type | equation | material field |
 |:---|:---|:---|
-| [`ScalarHelmholtz`](@ref) | ``-\nabla^2 u - ω^2 ε u = b`` (1D; ``E_z`` in 2D; scalar waves in 3D) | permittivity ``ε`` |
-| [`TEHelmholtz`](@ref) | ``-\nabla·(ε^{-1}\nabla u) - ω^2 u = b`` (``H_z`` in 2D) | permittivity ``ε`` |
-| [`Maxwell3D`](@ref) | ``\nabla×\nabla×\mathbf{E} - ω^2 ε \mathbf{E} = \mathbf{b}`` | permittivity ``ε`` |
-| [`AcousticHelmholtz`](@ref) | ``-\nabla·(ρ^{-1}\nabla p) - ω^2 κ^{-1} p = b`` | compressibility ``κ^{-1}``, relative to the background fluid |
-| [`Elasticity2D`](@ref) | ``-\nabla·σ(\mathbf{u}) - ω^2 ρ \mathbf{u} = \mathbf{f}`` (plane stress) | fraction of stiff material |
+| [`ScalarHelmholtz`](@ref) | ``-\nabla^2 v - ω^2 ε v = b`` (1D; ``E_z`` in 2D; scalar waves in 3D) | permittivity ``ε`` |
+| [`TEHelmholtz`](@ref) | ``-\nabla·(ε^{-1}\nabla v) - ω^2 v = b`` (``H_z`` in 2D) | permittivity ``ε`` |
+| [`Maxwell3D`](@ref) | ``\nabla×\nabla×v - ω^2 ε v = b`` | permittivity ``ε`` |
+| [`AcousticHelmholtz`](@ref) | ``-\nabla·(ρ^{-1}\nabla v) - ω^2 κ^{-1} v = b``, with mass density ``ρ`` | compressibility ``κ^{-1}``, relative to the background fluid |
+| [`Elasticity2D`](@ref) | ``-\nabla·τ(v) - ω^2 ρ v = b``, with plane stress ``τ`` | fraction of stiff material |
 
 ## Resonances
 
-A resonance is a solution without a source,
+A resonance, or mode, is a solution ``u`` without a source,
 
 ```math
 K u = ω_0^2 M u, \qquad ω_0 = ω_r - iΓ, \qquad Q = \frac{\operatorname{Re} ω_0}{-2 \operatorname{Im} ω_0} = \frac{ω_r}{2Γ}.
 ```
 
-Radiation and absorption make ``ω_0`` complex, with ``Γ > 0`` for a leaky mode in this sign convention.
+Radiation and absorption make ``ω_0`` complex, with ``Γ > 0`` for a leaky mode in this sign convention. ``Γ`` is the
+half-width of the resonance: its Lorentzian peak has a full width at half maximum of ``2Γ = ω_r/Q``.
 [`resonance`](@ref) computes the mode nearest a given frequency and [`quality_factor`](@ref) its ``Q``.
 
 ## Local density of states
@@ -85,7 +86,7 @@ back-substitution. For ``M = \operatorname{diag}(ε)`` and fixed ``K`` this is
 
 ### Why sharp resonances are difficult
 
-A detuning of half a linewidth, ``ω/2Q``, halves the LDOS. At ``Q = 10^5`` that is a relative shift of 0.0005 %, smaller than the
+A detuning of one half-width, ``Γ = ω_r/2Q``, halves the LDOS. At ``Q = 10^5`` that is a relative shift of 0.0005 %, smaller than the
 shift caused by almost any change of the design. As a function of the design, the LDOS then has a narrow ridge along
 ``\operatorname{Re} ω_0 = ω``, and gradient ascent is limited to steps as short as the ridge is wide. The method of the
 Optics Express paper [3] solves an eigenproblem at each step, evaluates the LDOS at the resonance and constrains its
@@ -94,8 +95,8 @@ frequency. This package replaces the eigenproblem and the constraint by the
 
 ## Discretization and boundaries
 
-- **Grid.** [`Grid`](@ref) is uniform and Cartesian, with ``n = \mathrm{round}((L + 2d)\,\mathtt{resolution})`` interior nodes per axis,
-  spacing ``h = (L + 2d)/(n+1)`` and Dirichlet walls behind the absorbing layers of thickness ``d``.
+- **Grid.** [`Grid`](@ref) is uniform and Cartesian, with ``N = \mathrm{round}((L + 2d)\,\mathtt{resolution})`` interior nodes per axis,
+  spacing ``h = (L + 2d)/(N+1)`` and Dirichlet walls behind the absorbing layers of thickness ``d``.
 - **Operators.** Scalar equations use second-order finite differences. `Maxwell3D` uses a Yee grid [4] with the components of
   ``\mathbf{E}`` on the edges, each edge taking the mean ``ε`` of its two end nodes. `Elasticity2D` uses bilinear finite elements
   with a lumped mass matrix.
@@ -108,21 +109,20 @@ frequency. This package replaces the eigenproblem and the constraint by the
 
 ## Design parameterization
 
-The degrees of freedom are ``p ∈ [0,1]^n``, one per symmetry orbit of the nodes in the design region. [`DesignRegion`](@ref)
+The design variables are ``p ∈ [0,1]^n``, one per symmetry orbit of the nodes in the design region. [`DesignRegion`](@ref)
 maps them to the material:
 
 ```math
-x = S p, \qquad
-\tilde ρ = W x, \qquad
+\tilde ρ = F S p, \qquad
 \hat ρ = P_β(\tilde ρ), \qquad
 ε = ε_{\min} + (ε_{\max} - ε_{\min})\, \hat ρ .
 ```
 
-``S`` copies each variable to its orbit. ``W`` is a conic filter whose radius sets the length scale. ``P_β`` is a projection toward 0 or 1.
+``S`` copies each variable to its orbit. ``F`` is a conic filter whose radius sets the length scale. ``P_β`` is a projection toward 0 or 1.
 See [Filter and projection](algorithms.md#Filter-and-projection). The optimization problem is
 
 ```math
-\max_{p ∈ [0,1]^n} \; \log \mathrm{LDOS}(ω; ε(p)),
+\max_{p ∈ [0,1]^n} \; \log \mathrm{LDOS}(ω), \qquad ε = ε(p),
 ```
 
 for gray designs with [`optimize_gray`](@ref), and in the limit ``β → ∞`` with [`optimize_binary`](@ref).
@@ -130,7 +130,7 @@ for gray designs with [`optimize_gray`](@ref), and in the limit ``β → ∞`` w
 ## Units
 
 The equations are scale invariant. With ``c = 1`` and ``ω = 2π``, the unit of length is the vacuum wavelength, which is the
-convention of all examples. In general ``ω = 2π/λ``, and `resolution` is the number of nodes per unit length.
+convention of all examples. For a vacuum wavelength ``λ``, ``ω = 2π/λ``, and `resolution` is the number of nodes per unit length.
 
 For example, with ``ω = 2π`` and a wavelength of 1.55 μm, `filter_radius = 0.1` is 155 nm, and `resolution = 30` is a node spacing of
 52 nm, or 12 nodes per wavelength in a medium with ``ε = 6``.
@@ -138,8 +138,8 @@ For example, with ``ω = 2π`` and a wavelength of 1.55 μm, `filter_radius = 0.
 In acoustics the unit of speed is the speed of sound in the background fluid. In elasticity it follows from the modulus and
 density supplied by the user.
 
-Material loss is a positive imaginary part of ``ε``. A mode with a fraction ``f`` of its energy in a material of
-``Q_\mathrm{mat} = \operatorname{Re} ε/\operatorname{Im} ε`` has an absorption-limited ``Q ≈ Q_\mathrm{mat}/f``.
+Material loss is a positive imaginary part of ``ε``. A mode with a fraction ``φ`` of its energy in a material of
+``Q_\mathrm{mat} = \operatorname{Re} ε/\operatorname{Im} ε`` has an absorption-limited ``Q ≈ Q_\mathrm{mat}/φ``.
 
 ## Scope and limitations
 

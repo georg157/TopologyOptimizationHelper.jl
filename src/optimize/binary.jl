@@ -40,9 +40,9 @@ _sharpness(::NoProjection) = 1.0      # the tanh projection of β = 1 is close t
 # 1. Gray stage at the problem's own β.
 # 2. Ramp: β doubles, which halves what is left of 1/β, and a stage runs at the new β. After each one the exactly binary
 #    design is tried: pulled back onto Re ω̂₀ = ω, does the resonance survive β = ∞? It does if it keeps half its LDOS,
-#    what a detuning of one linewidth costs. If not, β doubles again.
+#    what a detuning of one half-width costs. If not, β doubles again.
 # 3. Binary stage (β = ∞), given at least as many pole solves as everything before it.
-# 4. If that gave the best binary design so far (one resonant within its linewidth of ω beats any that is not), the next
+# 4. If that gave the best binary design so far (one resonant within its half-width of ω beats any that is not), the next
 #    pass starts from it: a gray stage can move material continuously again where the binary one is stuck. Otherwise the
 #    rest of the budget goes to a binary stage from the best design.
 # A stage leaves once its second half gained log LDOS three times more slowly per pole solve than its first. No stage

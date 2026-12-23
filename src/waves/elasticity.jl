@@ -1,10 +1,10 @@
 # 2D linear elasticity (plane stress) with a complex-coordinate PML: mechanical resonators.
 #
-#   −∇·σ(u) − ω² ρ u = f,   σ = D(E, ν) ε(u)
+#   −∇·τ(v) − ω² ρ v = b,   τ = D(E, ν) strain(v)
 #
 # Bilinear (Q1) finite elements on the grid's cells, nodes = grid nodes, two displacement
 # unknowns per node (interleaved: ux₁, uy₁, ux₂, …). The PML stretches each cell's
-# coordinates by s = 1 + iσ(ξ)/ω_pml at its centre: ∂/∂x̃ = s_x⁻¹ ∂/∂x and dx̃dỹ = s_x s_y dxdy.
+# coordinates by s = 1 + iσ(ξ)/ω_pml at its center: ∂/∂x̃ = s_x⁻¹ ∂/∂x and dx̃dỹ = s_x s_y dxdy.
 # The weak form is a bilinear form (no complex conjugates), so K and M are complex symmetric
 # (Kᵀ = K, Mᵀ = M), as the single-adjoint formulas require. The material field ε (one value
 # per node) sets Young's modulus E(ε) and density ρ(ε) through user-given interpolations;
@@ -14,7 +14,7 @@
 """
     Elasticity2D(grid; ω_pml, modulus, density, ν=0.3)
 
-Plane-stress elasticity in 2D, `−∇·σ(u) − ω²ρu = f`, with two displacement components per node. Its sources are
+Plane-stress elasticity in 2D, `−∇·τ(v) − ω²ρv = b`, with stress `τ` and two displacement components `v` per node. Its sources are
 forces, see [`point_force`](@ref), and its LDOS is the power that a time-harmonic point force injects.
 
 - `ω_pml`: frequency at which the PML is evaluated, normally the target frequency.
@@ -116,13 +116,13 @@ function mass_vjp(p::Elasticity2D, ε, a, c)
 end
 
 """
-    point_force(grid, x, direction) -> Vector
+    point_force(grid, point, direction) -> Vector
 
-Unit point force for [`Elasticity2D`](@ref), at the node nearest to `x` and along the vector `direction`.
+Unit point force for [`Elasticity2D`](@ref), at the node nearest to `point` and along the vector `direction`.
 """
-function point_force(g::Grid{2}, x, direction)
+function point_force(g::Grid{2}, point, direction)
     b = zeros(ComplexF64, 2length(g))
-    n = LinearIndices(size(g))[nearest_index(g, x)]
+    n = LinearIndices(size(g))[nearest_index(g, point)]
     d = collect(Float64, direction) ./ norm(direction)
     b[2n - 1], b[2n] = d
     b

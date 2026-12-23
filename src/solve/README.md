@@ -75,8 +75,8 @@ takes 11 ms instead of 40 ms, and a 300-evaluation run 3.1 s instead of 14 s. It
 the modes of the other symmetry classes. On the full grid, the eigenvalue nearest ω is
 sometimes such a mode: the source cannot excite it, and its LDOS gradient is exactly zero.
 
-A point source between nodes is shared among its neighbouring nodes (multilinear weights), so
-a centred source stays symmetric on any grid. In 3D, three mirrors solve on 1/8 of the grid
+A point source between nodes is shared among its neighboring nodes (multilinear weights), so
+a centered source stays symmetric on any grid. In 3D, three mirrors solve on 1/8 of the grid
 (res 20 cube: 140 608 → 17 576 unknowns). `CavityProblem` reports when it falls back to the
 full grid.
 

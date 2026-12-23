@@ -29,11 +29,11 @@ unless the window is wide (then a second factorization finds it). No eigensolve.
 
 The LDOS at `ω + iW`, `W = min(|ω̂₀ − ω|, Γ_t)`, with ω̂₀ the [`source_pole`](@ref): the LDOS
 averaged over a Lorentzian as wide as the pole's distance from the target, but never wider than
-`Γ_t = 1/(n D)`, the linewidth of a mode that lives one light transit of the design region
+`Γ_t = 1/(n D)`, the half-width of a mode that lives one light transit of the design region
 (`n = √Re ε_max`, `D` its largest extent). Broader "poles" are not cavity modes: with no
 dominant mode (a random start) the one-pole estimate is arbitrary, even unphysical, and the
 window then stays at `Γ_t`. On target
-(`δ = Re ω̂₀ − ω = 0`) it is the LDOS averaged over the mode's own linewidth, and detuning
+(`δ = Re ω̂₀ − ω = 0`) it is the LDOS averaged over the mode's own half-width, and detuning
 lowers it smoothly. `W` depends on `δ² + Γ²` only, so the objective is smooth even where the
 estimate crosses the real axis. With `pinned=true` the gradient is projected tangent to the
 ridge δ = 0 (see [`retract`](@ref)).
@@ -51,7 +51,7 @@ mutable struct PoleObjective{C <: CavityProblem{<:Any, <:Any, <:Condensed}}
     factorizations::Int
     history::NamedTuple{(:value, :ω₀), Tuple{Vector{Float64}, Vector{ComplexF64}}}
     last::Any             # (p, pole) of the last pole solve; reused at the same p only
-    Γt::Float64           # widest window: the transit linewidth of the design region (`_transit_width`)
+    Γt::Float64           # widest window: the transit half-width of the design region (`_transit_width`)
 end
 PoleObjective(c::CavityProblem; pinned = false) = PoleObjective(
     condense(c),

@@ -20,7 +20,7 @@ the run stopped. `MAXEVAL_REACHED` is normal; a larger budget usually gives a be
 | [`cavity_1d.jl`](cavity_1d.jl) | `optimize_gray`: climb until the resonance reaches ω, then follow the ridge Re ω̂₀ = ω; compared with the Fabry–Pérot reference |
 | [`cavity_2d.jl`](cavity_2d.jl) | `optimize_binary`: 2D E_z cavity with conic filter and mirror symmetry, ramped from gray (tanh) to exactly binary (β = ∞, sub-pixel-smoothed) |
 | [`cavity_3d.jl`](cavity_3d.jl) | `optimize_binary` in 3D: scalar Helmholtz cavity in a cube, three mirror symmetries (1/8 of the grid); 1 minute at the default resolution |
-| [`maxwell_3d.jl`](maxwell_3d.jl) | `optimize_binary` with the full vector Maxwell equations (`Maxwell3D`, Yee grid): z-dipole at the centre of a cube, three mirrors with the dipole's parities (1/8 of the unknowns); 1 minute at the default resolution |
+| [`maxwell_3d.jl`](maxwell_3d.jl) | `optimize_binary` with the full vector Maxwell equations (`Maxwell3D`, Yee grid): z-dipole at the center of a cube, three mirrors with the dipole's parities (1/8 of the unknowns); 1 minute at the default resolution |
 | [`mechanical_2d.jl`](mechanical_2d.jl) | plane-stress mechanical resonator in a stiff substrate with a PML (anchor loss): `optimize_binary` maximizes the power a point force injects at a resonance at the target frequency, with two elastic materials |
 | [`te_acoustic_2d.jl`](te_acoustic_2d.jl) | the 2D cavity in TE (H_z, design in the stiffness, magnetic dipole) and in pressure acoustics (dense slow solid, monopole), both with `optimize_binary` |
 | [`fabry_perot.jl`](fabry_perot.jl) | helper: the quarter-wave Fabry–Pérot cavity that `cavity_1d.jl` and the tests compare with |

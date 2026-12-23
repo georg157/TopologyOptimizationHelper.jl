@@ -1,14 +1,14 @@
 # The resonance a source sees near ω, without an eigensolve, and the field at a nearby frequency.
 
 """
-    source_pole(prob, ε, ω, b; F) -> (ω̂₀, gω̂₀, [x y w])
+    source_pole(prob, ε, ω, b; F) -> (ω̂₀, gω̂₀, [v y w])
 
 The resonance that the source `b` excites near `ω`, without an eigensolve. Two steps of
-inverse iteration from `b`, `x = A⁻¹b` and `y = A⁻¹Mx`, give the Rayleigh quotient
+inverse iteration from `b`, `v = A⁻¹b` and `y = A⁻¹Mv`, give the Rayleigh quotient
 
-    λ̂₀ = ω² + xᵀMx / xᵀMy,    ω̂₀ = √λ̂₀.
+    λ̂₀ = ω² + vᵀMv / vᵀMy,    ω̂₀ = √λ̂₀.
 
-With `G(λ) = bᵀA(λ)⁻¹b` (λ = ω²), `xᵀMx = G′` and `2xᵀMy = G″`, so `λ̂₀ − λ = 2G′/G″`: the
+With `G(λ) = bᵀA(λ)⁻¹b` (λ = ω²), `vᵀMv = G′` and `2vᵀMy = G″`, so `λ̂₀ − λ = 2G′/G″`: the
 pole of `G ≈ a + c/(λ₀ − λ)`, exact for one resonance on any smooth background. Each mode
 enters weighted by its coupling to `b` and by its distance from ω, so ω̂₀ is the mode the
 source sees; when no single mode dominates (a gray start) it is an effective, broad pole.
@@ -17,20 +17,20 @@ source sees; when no single mode dominates (a gray start) it is an effective, br
 Three solves in all, on one factorization `F` of `A(ε, ω)`; the three fields are returned too.
 """
 function source_pole(prob::AbstractResonanceProblem, ε, ω, b; F = _factor(system_matrix(prob, ε, ω)))
-    x = F \ b
-    Mx = _mass_times(prob, ε, x)
-    y = F \ Mx
-    h = _curvature_times(prob, x)      # 0 when A is linear in ω²
+    v = F \ b
+    Mv = _mass_times(prob, ε, v)
+    y = F \ Mv
+    h = _curvature_times(prob, v)      # 0 when A is linear in ω²
     w = F \ (_mass_times(prob, ε, y) .+ h)
-    N = sum(x .* Mx)
-    D = sum(y .* Mx) + sum(x .* h)
+    N = sum(v .* Mv)
+    D = sum(y .* Mv) + sum(v .* h)
     ω̂ = sqrt(ω^2 + N / D)
-    # aᵀ δA c = δ(aᵀKc) − ω² δ(aᵀMc) and δx = −A⁻¹ δA x:
-    #   δN = xᵀδM x − 2 yᵀδA x,   δD = 2 xᵀδM y − 2 wᵀδA x − yᵀδA y
+    # aᵀ δA c = δ(aᵀKc) − ω² δ(aᵀMc) and δv = −A⁻¹ δA v:
+    #   δN = vᵀδM v − 2 yᵀδA v,   δD = 2 vᵀδM y − 2 wᵀδA v − yᵀδA y
     # and δω̂ = (δN/D − N δD/D²)/2ω̂: one VJP of all five bilinear terms, (α_K, β_M, a, c)
     cN, cD = 1 / (2ω̂ * D), -N / (2ω̂ * D^2)
-    terms = ((0, cN, x, x), (-2cN, 2ω^2 * cN, y, x), (0, 2cD, x, y), (-2cD, 2ω^2 * cD, w, x), (-cD, ω^2 * cD, y, y))
-    ω̂, _bilinear_vjp(prob, ε, terms), hcat(x, y, w)
+    terms = ((0, cN, v, v), (-2cN, 2ω^2 * cN, y, v), (0, 2cD, v, y), (-2cD, 2ω^2 * cD, w, v), (-cD, ω^2 * cD, y, y))
+    ω̂, _bilinear_vjp(prob, ε, terms), hcat(v, y, w)
 end
 
 # v = A⁻¹b from the span of the columns of `V` and a factorization `F` of a nearby matrix, or

@@ -104,7 +104,7 @@ end
 CavityProblem(g::Grid, design::DesignRegion, b, ω::Real; kw...) =
     CavityProblem(ScalarHelmholtz(g; ω_pml = ω), design, b, ω; kw...)
 
-# The widest linewidth a mode of the design region can have: Γ_t = 1/(n D), the inverse time light
+# The widest half-width a mode of the design region can have: Γ_t = 1/(n D), the inverse time light
 # takes to cross it (n = √Re ε_max, D the region's largest extent; c = 1). A cavity mode lives
 # longer than one transit, 2/Γ > n D, i.e. Γ < Γ_t, or Q > ω n D / 2. Anything broader is the
 # background's response to the source (or, with no dominant mode, an artifact of the one-pole

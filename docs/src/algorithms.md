@@ -18,13 +18,11 @@ material loss. Use `optimize_gray` for studies of the unconstrained problem, or 
 
 ### Ridge-following optimizer
 
-Below, ``Γ = -\operatorname{Im} \hat ω_0`` is the half-width of the resonance, and *linewidth* means ``Γ``.
-
 [`optimize_gray`](@ref) maximizes the [pole-matched objective](#Pole-matched-objective) over ``p ∈ [0,1]^n`` at a fixed projection, in two
 phases.
 
-1. **Climb.** [Bound-constrained L-BFGS](#Bound-constrained-L-BFGS) runs until the source excites a resonance, meaning a pole narrower than the
-   transit linewidth ``Γ_t``, and the target lies within its linewidth, ``|\operatorname{Re} \hat ω_0 - ω| ≤ Γ``.
+1. **Climb.** [Bound-constrained L-BFGS](#Bound-constrained-L-BFGS) runs until the source excites a resonance, meaning a pole whose
+   half-width ``Γ = -\operatorname{Im} \hat ω_0`` is below the transit half-width ``Γ_t``, and the target lies within it, ``|\operatorname{Re} \hat ω_0 - ω| ≤ Γ``.
 2. **Ridge.** Each trial point is [retracted](#Retraction) onto ``\operatorname{Re} \hat ω_0 = ω``, and the gradient is projected onto the tangent of
    that surface. This is Riemannian L-BFGS with transport by projection [1].
 
@@ -45,7 +43,7 @@ At high ``Q`` the ridge is narrower than any useful step, so a straight step lea
 
 1. **Gray**, at the problem's own ``β``.
 2. **Ramp**: ``β`` doubles until the design survives the step to ``β = ∞``, meaning that the binary design, retracted onto the ridge, keeps at
-   least half the LDOS. A detuning of one linewidth costs the same factor.
+   least half the LDOS. A detuning of ``Γ`` costs the same factor.
 3. **Binary**: ``β = ∞`` with [subpixel smoothing](#Subpixel-smoothed-projection), for at least as many evaluations as everything before it.
 
 A stage ends when ``\log \mathrm{LDOS}`` gained three times more slowly per evaluation in its second half than in its first, but never
@@ -70,7 +68,7 @@ Three properties are proven in Lean 4 for a model of the algorithm
 - every run terminates, after at most as many stages as the budget has pole solves;
 - no accepted iterate repeats within one run of L-BFGS (the climb or the ridge of a stage), and the successive best binary designs are
   distinct;
-- if the objective is bounded above, only finitely many steps gain ``ε`` or more, for any ``ε > 0``.
+- if the objective is bounded above, only finitely many steps gain more than any fixed amount.
 
 Convergence of the gradient to zero follows from Zoutendijk's theorem [2] only where the gradient is Lipschitz, which fails where the
 dominant pole switches from one mode to another. The global maximum is not guaranteed.
@@ -79,39 +77,39 @@ dominant pole switches from one mode to another. The global maximum is not guara
 
 ### Pole-matched objective
 
-Let ``x = A^{-1}b``, ``y = A^{-1}Mx``, with ``A = A(ω)``. The resonance that the source excites is estimated by
+Let ``v = A^{-1}b`` and ``y = A^{-1}Mv``, with ``A = A(ω)``. The resonance that the source excites is estimated by
 
 ```math
-\hat ω_0^2 = ω^2 + \frac{x^T M x}{x^T M y} .
+\hat ω_0^2 = ω^2 + \frac{v^T M v}{v^T M y} .
 ```
 
-With ``G(λ) = b^T A^{-1} b`` and ``λ = ω^2``, the correction is ``2G'/G''``, the pole of the model ``G ≈ a + c/(λ_0 - λ)``. This is the ``[1/1]``
+With ``G(ζ) = b^T A^{-1} b`` and ``ζ = ω^2``, the correction is ``2G'/G''``, the pole of the model ``G ≈ g_0 + g_1/(ζ_0 - ζ)``. This is the ``[1/1]``
 Padé approximant of ``G``, the lowest order of the Padé-via-Lanczos approach to transfer functions [3]. A third solve, ``w = A^{-1}My``, gives its
 derivative with respect to ``ε``. The objective is the LDOS at a complex frequency,
 
 ```math
-f(p) = \log \operatorname{Im}\left(b^† A(ω + iW)^{-1} b\right), \qquad W = \min\left(|\hat ω_0 - ω|,\, Γ_t\right), \qquad Γ_t = \frac{1}{nD},
+f(p) = \log \operatorname{Im}\left(b^† A(ω + iW)^{-1} b\right), \qquad W = \min\left(|\hat ω_0 - ω|,\, Γ_t\right), \qquad Γ_t = \frac{1}{D\sqrt{\operatorname{Re} ε_{\max}}},
 ```
 
 which equals the LDOS averaged over a Lorentzian of half-width ``W`` [4]. Far from the target the window is wide and the objective smooth. On
-target, ``W`` is the half-width of the resonance. ``D`` is the largest extent of the design region and ``n = \sqrt{\operatorname{Re} ε_{\max}}``, so ``Γ_t`` is the
-linewidth of a mode that survives for one transit of light.
+target, ``W`` is the half-width of the resonance. ``D`` is the largest extent of the design region, so ``Γ_t`` is the
+half-width of a mode that survives for one transit of light.
 
 - **Implementation**: [`PoleObjective`](https://github.com/georg157/Uriel.jl/blob/main/src/optimize/objective.jl) and
   [`source_pole`](https://github.com/georg157/Uriel.jl/blob/main/src/solve/pole.jl).
 - **Assumes** that ``A`` is linear in ``ω^2`` (nondispersive materials and a PML at fixed frequency), up to the correction for
   [condensed](#Condensation) systems.
-- **Exact** for one resonance on a background that is constant in ``λ``.
+- **Exact** for one resonance on a background that is constant in ``ω^2``.
 - **Cost**: one factorization and three solves; a second factorization is needed in 5–20 % of evaluations, when the window is wide.
 - **Fails** when no mode dominates, for example at a random start: the estimate can then lie anywhere, including the upper half-plane.
   The cap ``Γ_t`` handles this case.
 
 ### Bandwidth-averaged LDOS
 
-Averaging the LDOS over a Lorentzian of half-width ``Γ_w = ω/2Q_\mathrm{bw}`` is equivalent to one solve at a complex frequency,
+Averaging the LDOS over a Lorentzian of half-width ``W = ω/2Q_\mathrm{bw}`` is equivalent to one solve at a complex frequency,
 
 ```math
-\int \mathrm{LDOS}(ω') \frac{Γ_w/π}{(ω'-ω)^2 + Γ_w^2}\, dω' = \operatorname{Im}\left(b^† A(ω + iΓ_w)^{-1} b\right),
+\int \mathrm{LDOS}(ω') \frac{W/π}{(ω'-ω)^2 + W^2}\, dω' = \operatorname{Im}\left(b^† A(ω + iW)^{-1} b\right),
 ```
 
 by contour integration, because ``A^{-1}`` is analytic in the upper half-plane for passive media [4]. The response to a resonance saturates at
@@ -124,17 +122,17 @@ by contour integration, because ``A^{-1}`` is analytic in the upper half-plane f
 
 ### Retraction
 
-[`retract`](https://github.com/georg157/Uriel.jl/blob/main/src/optimize/ridge.jl) solves ``δ(p) = \operatorname{Re} \hat ω_0(p) - ω = 0`` by Newton's method along ``\nabla δ``, with an active set for the
-bounds: a pixel that the step would push past 0 or 1 is held there and the step recomputed.
+[`retract`](https://github.com/georg157/Uriel.jl/blob/main/src/optimize/ridge.jl) solves ``Δ(p) = \operatorname{Re} \hat ω_0(p) - ω = 0`` by Newton's method along ``\nabla Δ``, with an active set for the
+bounds: a variable that the step would push past 0 or 1 is held there and the step recomputed.
 
-- **Stops** within 0.1 linewidth, usually after one Newton step, which costs one factorization; also when a step fails to halve ``|δ|``, or after 20 steps.
-- **Fails** when every free pixel is at a bound, in which case it returns the best clamped step.
+- **Stops** within ``0.1\,Γ``, usually after one Newton step, which costs one factorization; also when a step fails to halve ``|Δ|``, or after 20 steps.
+- **Fails** when every free variable is at a bound, in which case it returns the best clamped step.
 
 ### Bound-constrained L-BFGS
 
 [`lbfgs_box`](https://github.com/georg157/Uriel.jl/blob/main/src/optimize/lbfgs.jl) is limited-memory BFGS [5] on the free variables, with a strong-Wolfe line search [2, algorithms 3.5–3.6]
 along the path projected onto ``[0,1]^n``. During the climb, the initial Hessian contains the gradient of the detuning as a known stiff direction, with the
-curvature ``Γ^2/(δ^2 + Γ^2)^2`` of a single Lorentzian, so that the optimizer does not have to learn it by overshooting.
+curvature ``Γ^2/(Δ^2 + Γ^2)^2`` of a single Lorentzian, so that the optimizer does not have to learn it by overshooting.
 
 - **Assumes** a smooth objective. A switch of the dominant pole violates this; the memory is cleared after a failed line search.
 - **Parameters**: 10 correction pairs.
@@ -143,7 +141,7 @@ curvature ``Γ^2/(δ^2 + Γ^2)^2`` of a single Lorentzian, so that the optimizer
 
 ### Filter and projection
 
-The filter is a normalized conic (hat) convolution [6], ``W_{ij} ∝ \max(0, 1 - r_{ij}/R)``, over the nodes of the design region. The projection is the smoothed step
+The filter is a normalized conic (hat) convolution [6], ``F_{ij} ∝ \max(0, 1 - r_{ij}/r_f)``, with ``r_{ij}`` the distance between nodes and ``r_f`` the `filter_radius`, over the nodes of the design region. The projection is the smoothed step
 [7]
 
 ```math
@@ -152,7 +150,7 @@ P_β(\tilde ρ) = \frac{\tanh(βη) + \tanh(β(\tilde ρ - η))}{\tanh(βη) + \
 
 - **Implementation**: `filter_radius` of [`DesignRegion`](@ref), and [`TanhProjection`](@ref).
 - **Assumes** that `filter_radius` exceeds the grid spacing; below it the filter is the identity.
-- **Limits**: the filter discourages features smaller than ``R`` but does not strictly enforce a minimum solid and void width. The robust
+- **Limits**: the filter discourages features smaller than ``r_f`` but does not strictly enforce a minimum solid and void width. The robust
   formulation of Ref. 7, which does, is not implemented. At finite ``β`` some material remains gray.
 
 ### Subpixel-smoothed projection
@@ -166,7 +164,7 @@ everywhere else and keeps a useful gradient. See the paper for the method.
 ### Symmetry reduction
 
 If the design region, the background and the source are symmetric under mirrors, ``C_2`` or ``C_4``, the problem is restricted to fields of the source's symmetry:
-``P^T K P - ω^2 P^T M P``, with ``P`` the signed map from orbits to unknowns.
+``T^T K T - ω^2 T^T M T``, with ``T`` the signed map from orbits to unknowns.
 
 - **Exact** for the LDOS of the source and for every mode it can excite. Modes of other symmetry classes are removed.
 - **Assumes** that the source has a definite parity under each symmetry. Otherwise the full grid is solved and a message says so.
@@ -179,10 +177,10 @@ If the design region, the background and the source are symmetric under mirrors,
 Only the design changes between evaluations. All unknowns that it does not touch (background and PML) are eliminated once by a Schur complement,
 
 ```math
-\left(A_{II}(λ) - Σ(λ)\right) x = b, \qquad Σ(λ) = A_{IE}\, A_{EE}(λ)^{-1} A_{EI}, \qquad λ = ω^2 ,
+\left(A_{II}(ζ) - Σ(ζ)\right) v_I = b_I, \qquad Σ(ζ) = A_{IE}\, A_{EE}(ζ)^{-1} A_{EI}, \qquad ζ = ω^2 ,
 ```
 
-as in Ref. 10. ``Σ`` is interpolated in ``λ`` over the segment from ``ω`` to ``ω + iΓ_t``, because the objective is evaluated at a complex frequency that changes with
+with ``I`` the kept unknowns and ``E`` the eliminated ones, as in Ref. 10. ``Σ`` is interpolated in ``ζ`` over the segment from ``ω`` to ``ω + iΓ_t``, because the objective is evaluated at a complex frequency that changes with
 the design.
 
 - **Implementation**: [`condense`](https://github.com/georg157/Uriel.jl/blob/main/src/optimize/problem.jl). The optimizers call it themselves; call `Uriel.Optimize.condense(problem)` to share the set-up between runs.
@@ -197,7 +195,7 @@ the design.
 complex-symmetric Rayleigh quotient ``u^T K u / u^T M u``, whose error is quadratic in the eigenvector error.
 
 - **Cost**: one factorization, plus one solve per Arnoldi step.
-- **Fails** by returning a neighbouring mode if the guess is poor; compare `mode.ω` with the guess. The field `converged` reports the Arnoldi residual test.
+- **Fails** by returning a neighboring mode if the guess is poor; compare `mode.ω` with the guess. The field `converged` reports the Arnoldi residual test.
 - The optimizers call it once, at the end, with ``\hat ω_0`` as the guess.
 
 ### Linear solvers
@@ -222,7 +220,7 @@ quadratic program, and its Lagrange dual, which is convex, is an upper bound [14
 - **Valid** at every feasible dual point, so an unconverged run gives a looser bound but not a wrong one.
 - **Cost**: one solve per design node and a dense factorization per iteration. A region of 3 × 3 wavelengths (2025 nodes) takes about 10 s.
   With `symmetric = true`, only designs with the problem's symmetry are bounded.
-- **Tightness** (2D, source at the centre, resolution 16–30): for the bandwidth-averaged LDOS of lossless materials, optimized designs come within a factor 1.6–1.9 of
+- **Tightness** (2D, source at the center, resolution 16–30): for the bandwidth-averaged LDOS of lossless materials, optimized designs come within a factor 1.6–1.9 of
   the bound, consistent with the nearly tight bounds of Ref. 16. For a single frequency with ``ε = 6 + 10^{-4}i`` the gap is a factor 5 for the best starts and 12 for
   random ones.
 

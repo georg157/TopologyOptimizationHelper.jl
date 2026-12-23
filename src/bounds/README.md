@@ -57,14 +57,14 @@ Optics Express paper (4λ × 4λ, 3λ × 3λ design region), with Q_bw = 10 / 10
 
 | problem | bound (1 cluster) | achieved |
 |---|---|---|
-| source at the centre | 15 / 153 / 1.5e3 / 1.5e4 (= 1.53 Q_bw) | LDOS ≈ 1.0 Q (designs at 65–90 % of the per-Q limit) |
+| source at the center | 15 / 153 / 1.5e3 / 1.5e4 (= 1.53 Q_bw) | LDOS ≈ 1.0 Q (designs at 65–90 % of the per-Q limit) |
 | source outside | 1.8 / 4.2 / 17 / 88 (lossy: ≤ 955 at a single frequency) | 50 at Q ≈ 1.5e4 |
 
 16 clusters tighten these by about 1 %. With the source outside, a broad window can gain at most
 about 2, so a broad stage optimizes a near-field reflector and not a resonator, and continuation in the
 window does not help. The remaining room is at high Q, up to the single-frequency bound.
 
-**Tightness** depends on the regime (2D TM, source at the centre, resolution 16–30).
+**Tightness** depends on the regime (2D TM, source at the center, resolution 16–30).
 
 *Bandwidth-averaged LDOS: nearly tight, as in Chao et al.,
 [Nanophotonics 12, 549 (2023)](https://doi.org/10.1515/nanoph-2022-0600).* Designs optimized directly
@@ -108,8 +108,8 @@ it does not (2D, resolution 20, 1000 factorizations, single-frequency bound):
 
 | case | 6 random starts | bound design (1 / 3 clusters) | 0.4 + 0.2·bound design (+ noise, 5 runs) | bound |
 |---|---|---|---|---|
-| centre | 5.3e4 – 6.5e4 | 1.6e3 / 2.9e4 | 4.1e4 – 9.4e4 (median 6.8e4) | 1.2e6 |
-| off-centre | 2.6e4 – 4.5e4 | 5.4e2 / 8.4e3 | 1.1e3 – 3.7e4 | 1.0e6 |
+| center | 5.3e4 – 6.5e4 | 1.6e3 / 2.9e4 | 4.1e4 – 9.4e4 (median 6.8e4) | 1.2e6 |
+| off-center | 2.6e4 – 4.5e4 | 5.4e2 / 8.4e3 | 1.1e3 – 3.7e4 | 1.0e6 |
 | outside | 8 – 245 (median 174) | 182 / 10 | 27 – 162 | 7.4e2 |
 
 The reason is that the dual's optimum is not a structure. A structure needs χ = p*/(Δu) real and in [0, 1]
@@ -117,7 +117,7 @@ on every node; over 1–8 clusters about half of |p*|² (49–58%) sits where Re
 [0, 1] (permittivities below ε_min or above ε_max), while Im χ is near 0. After clamping, the field is
 no longer the same: the seed itself has LDOS 0.3–3 (the bound is 10⁶) and its nearest
 mode has Q ≈ 30. It is not a cavity, and as a near-binary start it also stalls the gray climb
-(blended toward 0.5 it is on par with random starts at the centre and worse elsewhere). The
+(blended toward 0.5 it is on par with random starts at the center and worse elsewhere). The
 same unphysical polarization is what makes the bound loose. The best random-start designs reach about 5% of the bound (air-core starts about 20%) with
 the source in the design region and a third of it with the source outside.
 Use `ldos_bound` to see how much room is left.

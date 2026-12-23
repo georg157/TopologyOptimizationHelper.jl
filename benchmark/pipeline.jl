@@ -7,11 +7,11 @@
 #   METHOD  gray     : optimize_gray (gray tanh-projected design)
 #           binary   : optimize_binary (exactly binary design, subpixel-smoothed interfaces)
 #   The paper's method is at tag `paper-v1`.
-#   CASE    cen (source at the centre, C2v symmetry) · off (off-centre, no symmetry) ·
+#   CASE    cen (source at the center, C2v symmetry) · off (off-center, no symmetry) ·
 #           out (source outside the design region, mirror symmetry)
 #
 # The score is the LDOS at Re ω₀ of the best design whose resonance contains ω within its
-# linewidth, |Re ω₀ − ω| ≤ −Im ω₀. Defaults: RES = 30, BUDGET = 4500, OUTDIR = benchmark/results.
+# half-width, |Re ω₀ − ω| ≤ −Im ω₀. Defaults: RES = 30, BUDGET = 4500, OUTDIR = benchmark/results.
 using Uriel, Random, LinearAlgebra, Printf
 LinearAlgebra.BLAS.set_num_threads(1)
 

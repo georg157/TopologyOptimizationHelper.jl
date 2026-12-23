@@ -112,7 +112,7 @@ The assumptions are stronger than the code can promise everywhere:
 - the theorem as stated is for unconstrained problems; with the box `[0,1]ⁿ` the analogous result
   uses the projected gradient.
 
-So 3′ is the expected behaviour on smooth stretches, not a theorem about every run.
+So 3′ is the expected behavior on smooth stretches, not a theorem about every run.
 
 ## Not claimed: the global maximum
 

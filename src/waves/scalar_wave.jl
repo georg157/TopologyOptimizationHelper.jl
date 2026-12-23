@@ -3,7 +3,7 @@
 
 # Symmetrized PML first difference along one axis: G = S′^{1/2} D S^{1/2} ((n+1) × n), so
 # that −∂ₓ(c ∂ₓ) with face coefficients c is Gᵀ diag(c) G (complex symmetric). Also returns
-# the face ← node averaging matrix (a wall face sees only its one neighbour).
+# the face ← node averaging matrix (a wall face sees only its one neighbor).
 function _first_difference(g::Grid, axis::Integer, ω_pml::Real)
     n, h = g.n[axis], g.h[axis]
     Ltot = g.L[axis] + 2g.dpml
@@ -84,7 +84,7 @@ stiffness_vjp(p::ScalarWave, ε, a, c) = _linear_stiffness_vjp(p, ε, a, c)
 """
     TEHelmholtz(grid; ω_pml)
 
-Wave equation `−∇·(ε⁻¹∇)u − ω²u = b` for the ``H_z`` polarization in 2D, or for the magnetic field of a layered
+Wave equation `−∇·(ε⁻¹∇v) − ω²v = b` for the ``H_z`` polarization in 2D, or for the magnetic field of a layered
 stack in 1D. A point source is a magnetic dipole, and its LDOS is the magnetic LDOS.
 
 - `ω_pml`: frequency at which the PML is evaluated, normally the target frequency.
@@ -96,7 +96,7 @@ TEHelmholtz(g::Grid; ω_pml::Real) =
 """
     AcousticHelmholtz(grid; ω_pml, ρ_solid, κ_solid)
 
-Pressure acoustics, `−∇·(ρ⁻¹∇)p − ω²κ⁻¹p = b`, in units where the background fluid has `ρ = κ = 1`. The material
+Pressure acoustics, `−∇·(ρ⁻¹∇v) − ω²κ⁻¹v = b` for the pressure `v`, in units where the background fluid has `ρ = κ = 1`. The material
 field is the relative compressibility `κ⁻¹`: use `ε_max = 1/κ_solid` in `DesignRegion`. A point source is
 a monopole.
 

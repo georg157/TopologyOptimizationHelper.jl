@@ -16,7 +16,7 @@ coordinates, sizes or anything indexed by node.
 - Symmetry maps live here because a design (`symmetry_map`) and a vector field (`signed_orbit_map`)
   both need them. How a wave's components change sign is that wave's business (`_orbits` in `waves/`).
 - Nodes match the published code exactly (`n = round((L + 2dpml) * resolution)`): keep it that way.
-- `point_source` shares its amplitude among neighbouring nodes and is not divided by the cell volume
+- `point_source` shares its amplitude among neighboring nodes and is not divided by the cell volume
   (as in the published code). Changing either changes every raw LDOS value; only enhancements would survive.
 
 ## Tests that guard this

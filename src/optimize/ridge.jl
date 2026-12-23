@@ -5,12 +5,12 @@
 
 Newton's method on the detuning δ(p) = Re ω̂₀ − ω along its own gradient, restricted to the
 pixels free to move (a pixel the step would push past a bound is held at it, so the step
-stays an exact Newton step): the nearest point of the ridge δ = 0 (to `tol` linewidths).
+stays an exact Newton step): the nearest point of the ridge δ = 0 (to `tol` half-widths).
 Each step costs one factorization and the three pole solves; the evaluation at the returned
 point reuses the last of them. Quadratic convergence; it also stops when a step fails to halve
 |δ| (round-off); at most 20 steps.
 
-Within `tol` linewidths of the ridge the objective is within O(tol²) of its ridge value, and
+Within `tol` half-widths of the ridge the objective is within O(tol²) of its ridge value, and
 that is all the ridge-follower needs: at `tol = 0.1` a retraction is usually one Newton step,
 where 10⁻⁶ took about three. Measured over 8 seeds × 3 cases (2D, 300 LUs), 3 seeds (3D,
 1000 LUs) and 4 seeds × 3 problems (1D): equal or better everywhere, 1.5–4× higher LDOS at

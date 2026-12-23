@@ -39,33 +39,33 @@ checks this package at resolution 20 against Meep at 40, to 0.1% in frequency an
 2D paper geometry (4λ × 4λ, 3λ × 3λ design, ε = 6 + 10⁻⁴i, filter radius 0.1λ, tanh β = 8),
 resolution 30, 1000 factorizations per run, random starts `0.4 + 0.2·rand(MersenneTwister(100 + seed))`.
 Score: LDOS at Re ω₀ (vacuum-normalized) of the returned design evaluated with the exactly
-binary map; every run below ends with ω within the linewidth. MKL Pardiso, 4 threads, one run
+binary map; every run below ends with ω within the half-width. MKL Pardiso, 4 threads, one run
 at a time. "previous default": `optimize_cavity` (warm-up, CCSAQ main stage, binary step-up,
 escapes), as of commit 946f48a.
 
 | source | seed | `optimize_binary` | earlier `optimize_binary` | one gray→binary pass | previous default |
 |---|---:|---:|---:|---:|---:|
-| centre | 1 | 6.5e4 (29 s) | 6.6e4 (47 s) | 5.9e4 (42 s) | 6.8e4 (109 s) |
-| centre | 2 | 6.3e4 (29 s) | 5.7e4 (53 s) | 5.4e4 (44 s) | 5.6e4 (85 s) |
-| off-centre | 1 | 4.3e4 (61 s) | 3.3e4 (51 s) | 3.8e4 (44 s) | 2.2e4 (164 s) |
-| off-centre | 2 | 4.1e4 (57 s) | 4.4e4 (50 s) | 4.3e4 (45 s) | 2.5e4 (261 s) |
+| center | 1 | 6.5e4 (29 s) | 6.6e4 (47 s) | 5.9e4 (42 s) | 6.8e4 (109 s) |
+| center | 2 | 6.3e4 (29 s) | 5.7e4 (53 s) | 5.4e4 (44 s) | 5.6e4 (85 s) |
+| off-center | 1 | 4.3e4 (61 s) | 3.3e4 (51 s) | 3.8e4 (44 s) | 2.2e4 (164 s) |
+| off-center | 2 | 4.1e4 (57 s) | 4.4e4 (50 s) | 4.3e4 (45 s) | 2.5e4 (261 s) |
 | outside | 1 | 168 (42 s) | 163 (64 s) | 2.4, off target (38 s) | 62 (140 s) |
 | outside | 2 | 268 (44 s) | 239 (55 s) | 174 (49 s) | 25 (127 s) |
 
-Against the previous default, the current code gives 0.96–1.1× the LDOS at the centre, 1.6–2.0× off-centre and
-2.7–11× outside, in 22–37 % of the time. For the earlier code these ratios were 1.5–1.8× off-centre and 2.6–10×
+Against the previous default, the current code gives 0.96–1.1× the LDOS at the center, 1.6–2.0× off-center and
+2.7–11× outside, in 22–37 % of the time. For the earlier code these ratios were 1.5–1.8× off-center and 2.6–10×
 outside.
 
 Cycling between gray and binary stages beat a single gray→binary pass on 5 of 6 runs.
 
-The first column is the current code (commit 950c670: retraction to 0.1 linewidth, reused
+The first column is the current code (commit 950c670: retraction to 0.1 half-width, reused
 stage-start factorizations, Pardiso for the reported resonance); "earlier" retracted to 10⁻⁶.
 The other columns used the earlier code.
 
 ## Results: 3D
 
 The 2D problem's 3D analogue (`examples/cavity_3d.jl`): 1.6λ cube with 0.5λ PML, 1.4λ
-design region, scalar Helmholtz, source at the centre, three mirror symmetries (1/8 of the
+design region, scalar Helmholtz, source at the center, three mirror symmetries (1/8 of the
 grid), `optimize_binary`, 1000 factorizations, MKL Pardiso. Current code (version 0.2.0), Julia 1.13.4,
 4 cores of an Intel Xeon at 2.1 GHz, one run at a time, times including compilation:
 

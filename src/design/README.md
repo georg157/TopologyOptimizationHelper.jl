@@ -12,9 +12,9 @@ artifacts of the discretization, and intermediate materials that cannot be fabri
 suppress both:
 
 ```
-p ──symmetry──▶ x ──filter──▶ ρ̃ ──projection──▶ ρ̂ ──interpolation──▶ ε
-  copy to the      blur over      push toward      ε_min + (ε_max − ε_min) ρ̂
-  mirror images    filter_radius  0 or 1
+p ──symmetry──▶ Sp ──filter──▶ ρ̃ ──projection──▶ ρ̂ ──interpolation──▶ ε
+  copy to the       blur over      push toward      ε_min + (ε_max − ε_min) ρ̂
+  mirror images     filter_radius  0 or 1
 ```
 
 - **Filter.** A conic average over `filter_radius`, which suppresses much smaller features. Choose the radius

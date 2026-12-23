@@ -34,7 +34,7 @@ complex_frequency(ω, q_bandwidth) = ω * (1 + im / (2q_bandwidth))
     averaged_ldos(prob, ε, ω, b; q_bandwidth) -> Float64
 
 **Bandwidth-averaged LDOS** (Liang & Johnson, Opt. Express 21, 30812 (2013)): the LDOS
-averaged over a Lorentzian window of full width `ω/q_bandwidth` centred at `ω`,
+averaged over a Lorentzian window of full width `ω/q_bandwidth` centered at `ω`,
 
     ⟨LDOS⟩(ω) = ∫ LDOS(ω′) (Γ/π) / ((ω′ − ω)² + Γ²) dω′  =  Im[b† A(ω + iΓ)⁻¹ b],
     Γ = ω / 2q_bandwidth.

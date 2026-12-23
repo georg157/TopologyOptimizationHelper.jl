@@ -129,20 +129,20 @@ function system_matrix(p::Maxwell3D, ε, ω)
     A
 end
 
-# Spread multilinearly over the nearest edges of that component: the weights sum to 1, and a source at the centre of a
+# Spread multilinearly over the nearest edges of that component: the weights sum to 1, and a source at the center of a
 # symmetric grid stays symmetric.
 """
-    dipole_source(physics::Maxwell3D, x, axis) -> Vector
+    dipole_source(physics::Maxwell3D, point, axis) -> Vector
 
-Unit electric point dipole at the point `x`, polarized along `axis` (1, 2 or 3 for x, y or z). Its LDOS is the
+Unit electric point dipole at `point`, polarized along `axis` (1, 2 or 3 for x, y or z). Its LDOS is the
 electric LDOS of that polarization.
 """
-function dipole_source(prob::Maxwell3D, x, axis::Integer)
+function dipole_source(prob::Maxwell3D, point, axis::Integer)
     1 <= axis <= 3 || throw(ArgumentError("axis must be 1, 2 or 3"))
     g = prob.grid
     n = g.n
     dims = ntuple(a -> a == axis ? n[a] + 1 : n[a], 3)
-    x = Tuple(x)
+    x = Tuple(point)
     length(x) == 3 || throw(DimensionMismatch("point has $(length(x)) coordinates, grid has 3"))
     # position in index units of that component's lattice (half nodes along `axis`)
     t = ntuple(a -> (x[a] + g.dpml) / g.h[a] + (a == axis ? 0.5 : 0.0), 3)
@@ -173,10 +173,10 @@ const _MIRROR_AXIS = (mirror_x = 1, mirror_y = 2, mirror_z = 3)
     edge_symmetry_map(prob::Maxwell3D, mirrors, parities) -> P (unknowns × orbits, entries ±1)
 
 Orbit map of the E fields that are invariant under the given mirrors (`:mirror_x`,
-`:mirror_y`, `:mirror_z`, about the grid's centre), each with a parity `+1` or `-1`: under a
+`:mirror_y`, `:mirror_z`, about the grid's center), each with a parity `+1` or `-1`: under a
 mirror normal to axis m the field maps as `E(x) ↦ χ R E(Rx)`, where `R` flips the m-th
 coordinate and the m-th component (E is a polar vector) and `χ` is the parity. A z-polarized
-dipole at the centre is invariant under `:mirror_x` and `:mirror_y` with parity +1 and under
+dipole at the center is invariant under `:mirror_x` and `:mirror_y` with parity +1 and under
 `:mirror_z` with parity −1. Unknowns forced to zero by the symmetry (e.g. E_x on an x-mirror
 plane with parity +1) belong to no orbit. For `SymmetryReduced`.
 """

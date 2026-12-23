@@ -13,7 +13,7 @@ limited to steps as short as the ridge is wide. The optimizer handles this in th
 
 1. **Smoothed objective.** The LDOS is averaged over a frequency window as wide as the resonance's distance from
    the target. Far away the window is wide and the objective smooth. On target the window is the
-   resonance's own linewidth.
+   resonance's own half-width.
 2. **Ridge following.** Once on target, steps are tangent to the ridge, and a Newton correction removes the
    remaining detuning after each step.
 3. **Gray to binary in stages**, returning to gray while that still improves the binary design.
@@ -60,25 +60,25 @@ design `p`, the material `ε`, the LDOS enhancement `value`, `Q`, the `resonance
 References and assumptions are in the [Algorithms](../../docs/src/algorithms.md) page of the manual.
 
 **Objective** ([`PoleObjective`](objective.jl)). Three solves with one factorization of A(ω)
-give x = A⁻¹b, y = A⁻¹Mx, w = A⁻¹My, and from them the Padé estimate of the resonance the
-source excites, ω̂₀² = ω² + xᵀMx / xᵀMy, with an exact holomorphic gradient. The objective is
+give v = A⁻¹b, y = A⁻¹Mv, w = A⁻¹My, and from them the Padé estimate of the resonance the
+source excites, ω̂₀² = ω² + vᵀMv / vᵀMy, with an exact holomorphic gradient. The objective is
 log LDOS at ω + iW, W = |ω̂₀ − ω|: the LDOS averaged over a Lorentzian as wide as the pole's
-distance from the target. On target it is the LDOS averaged over the mode's own linewidth;
+distance from the target. On target it is the LDOS averaged over the mode's own half-width;
 detuning lowers it smoothly. There is no eigensolve, mode tracking or frequency constraint.
 
-W is capped at the transit linewidth Γₜ = 1/(nD) (D the design region's extent, n = √Re ε_max). Before any
+W is capped at the transit half-width Γₜ = 1/(nD) (D the design region's extent, n = √Re ε_max). Before any
 mode dominates, the one-pole fit can land anywhere, even in the upper half-plane. In 3D at resolution 14
 the uncapped run averaged over a broad band and stalled at LDOS 3; the capped run reached 5.4 × 10³ in 1000
 factorizations.
 
 **Climb, then ridge** ([`optimize_gray`](gray.jl)). L-BFGS ([`lbfgs_box`](lbfgs.jl))
 climbs with the detuning gradient ∇δ, δ = Re ω̂₀ − ω, built into its initial Hessian as a
-known stiff direction (curvature Γ²/(δ² + Γ²)², with Γ = −Im ω̂₀ the half-width, called the linewidth here), until the pole is a resonance (below) and ω
-is within its linewidth. It then follows the ridge δ = 0: every trial point is pulled back by Newton's
-method on δ ([`retract`](ridge.jl), active-set steps, to within 0.1 linewidth: usually one
+known stiff direction (curvature Γ²/(δ² + Γ²)², with Γ = −Im ω̂₀ the half-width), until the pole is a resonance (below) and ω
+is within its half-width. It then follows the ridge δ = 0: every trial point is pulled back by Newton's
+method on δ ([`retract`](ridge.jl), active-set steps, to within 0.1 half-width: usually one
 Newton step, which costs one factorization), and the gradient is taken tangent to the ridge on the free pixels.
 
-Retracting to 10⁻⁶ linewidths took about 3 factorizations per trial point and gave 1.5–4× lower LDOS at
+Retracting to 10⁻⁶ half-widths took about 3 factorizations per trial point and gave 1.5–4× lower LDOS at
 equal factorizations (2D 8 seeds × 3 cases, 3D 3 seeds, 1D). Without retraction the iterates drift off the
 ridge. At high Q the ridge is narrower than any useful step, so straight steps leave it while steps along
 it stay long. The landscape along the ridge is a narrow valley (2–4 stiff concave directions, the
@@ -87,7 +87,7 @@ rest flat; measured in 2D at resolution 30), which limits the step length of L-B
 **Binary designs** ([`optimize_binary`](binary.jl)). Each pass runs gray (tanh) → ramp → exactly
 binary (β = ∞, subpixel-smoothed). In the ramp β doubles until the resonance survives the step to
 β = ∞: pulled back onto the ridge, the binary design keeps at least half the LDOS, what a detuning
-of one linewidth costs. A stage ends once its second half progressed three times more slowly
+of one half-width costs. A stage ends once its second half progressed three times more slowly
 than its first, but never before the run has found a resonance (a pole that outlives one light
 transit of the design region). A binary stage gets at least as many pole solves as everything
 before it. While passes improve, the next one starts from the best binary design; then the rest
@@ -97,9 +97,9 @@ Compared with jumping from gray to β = ∞ in every pass (ratio of the geometri
 
 | case | pole solves | seeds | ratio |
 |:---|---:|---:|---:|
-| 2D, resolution 16, centred source | 300 | 70 | 1.08 |
-| 2D, resolution 16, centred source | 1000 | 36 | 1.09 |
-| 2D, resolution 16, off-centre source | 300 | 25 | 1.25 |
+| 2D, resolution 16, centered source | 300 | 70 | 1.08 |
+| 2D, resolution 16, centered source | 1000 | 36 | 1.09 |
+| 2D, resolution 16, off-center source | 300 | 25 | 1.25 |
 | 2D, softer start (β = 4, ε = 12, resolution 10) | 200 | 60 | 2.0 |
 | 2D, softer start (β = 4, ε = 12, resolution 10) | 600 | 60 | 2.8 |
 
@@ -119,11 +119,11 @@ These variants were measured and dropped. Factors are LDOS ratios to the method 
 
 **Stages and projection**
 
-- Ramping β only as far as ω stays inside the linewidth, without a retraction: β advances too slowly, 0.3–0.6×.
+- Ramping β only as far as ω stays inside the half-width, without a retraction: β advances too slowly, 0.3–0.6×.
 - Ramping β by the largest step that keeps half the LDOS: still too slow, 0.6–0.9×.
 - A single gray → ramp → binary pass: best at 300 solves, but it cannot leave a poor design (3D seed 2
   stuck at 1.6 × 10³).
-- Binary-only stages after the first cycle: 0.6–0.9×, re-measured with the 0.1-linewidth retraction.
+- Binary-only stages after the first cycle: 0.6–0.9×, re-measured with the 0.1-half-width retraction.
 - Resolution continuation: +13–40 % in 2D, but the choice of levels is a schedule, and it is worse in 1D.
 - Moving β halfway to binary, measured by how much the material changes, instead of doubling it: 1.09× in 3D (Maxwell,
   res 14, 1000 solves, filter radius 0.15 and 0.2, 15/24 wins) and 1.08× in 2D (res 16, 300 solves, radius 0.1–0.3,
@@ -138,7 +138,7 @@ These variants were measured and dropped. Factors are LDOS ratios to the method 
 - L-BFGS memory of 30–300, or of every step of the run. The latter stops short of the optimum on a quadratic with a stiffness of 10⁶.
 - BB1 or geometric-mean initial scaling.
 - A line-search drift predictor.
-- L-BFGS memory carried across `optimize_binary` stages: better off-centre, worse elsewhere. Carrying only its step
+- L-BFGS memory carried across `optimize_binary` stages: better off-center, worse elsewhere. Carrying only its step
   scale: 27/48 wins, ≈ 1.0× except on the weak outside case.
 
 **Retraction and objective**
