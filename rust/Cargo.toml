@@ -1,0 +1,11 @@
+[package]
+name = "uriel"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.95"
+license = "MIT"
+publish = false
+description = "Trial Rust port of Uriel.jl: LDOS and its gradient for 2D scalar waves"
+
+[dependencies]
+faer = "0.24"

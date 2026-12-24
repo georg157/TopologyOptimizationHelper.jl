@@ -2,7 +2,8 @@
 
 Guidance for coding agents. Human-facing overview: [README.md](README.md).
 Child guides: [src/](src/CLAUDE.md) · [test/](test/CLAUDE.md) · [examples/](examples/CLAUDE.md) ·
-[docs/](docs/CLAUDE.md) · [benchmark/](benchmark/CLAUDE.md) · [proofs/](proofs/CLAUDE.md)
+[docs/](docs/CLAUDE.md) · [benchmark/](benchmark/CLAUDE.md) · [proofs/](proofs/CLAUDE.md) ·
+[rust/](rust/CLAUDE.md)
 
 Read this file, then the guide of the folder you will change. Each guide gives the context, the rules with
 their reasons, and the tests that guard that code.
