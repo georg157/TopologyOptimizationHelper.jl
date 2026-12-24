@@ -64,7 +64,7 @@ function optimize_binary(
     maxeval::Integer = 3000,
     verbose::Bool = false,
 )
-    c.design.W == I && throw(
+    c.design.F == I && throw(
         ArgumentError(
             "optimize_binary needs a filtered design (filter_radius > 0): the binary map of unfiltered pixels has no gradient",
         ),

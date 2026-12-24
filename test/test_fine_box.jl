@@ -17,7 +17,7 @@
     end
     @test coordinates(uneven)[1][findall(vec(any(reshape(d.mask, size(uneven)[1], :); dims = 2)))] ≈
           coordinates(even)[1][findall(vec(any(reshape(e.mask, size(even)[1], :); dims = 2)))]
-    @test d.S == e.S && d.W == e.W
+    @test d.S == e.S && d.F == e.F
 end
 
 @testset "wrong input" begin

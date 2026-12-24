@@ -129,7 +129,7 @@ function _surface_average_vjp(
         end
     end
     uses_spatial_gradient(d.projection) && (gρ̃ .+= sum(G' * v for (G, v) in zip(d.G, g∇ρ̃)))
-    gp .+ d.S' * (d.W' * gρ̃)
+    gp .+ d.F' * (d.S' * gρ̃)
 end
 
 # The nₓ⁴⁻ᵏn_yᵏ, k = 0:4, for a gradient (x, y), and their derivatives in x and y
@@ -194,5 +194,5 @@ function _surface_average_elastic_vjp(d, p, average, modulus, g, cells, weights,
     end
     gn = weights' * gρ̃
     uses_spatial_gradient(d.projection) && (gn .+= d.G[1]' * (weights' * gx) .+ d.G[2]' * (weights' * gy))
-    gp .+ d.S' * (d.W' * gn)
+    gp .+ d.F' * (d.S' * gn)
 end

@@ -3,14 +3,14 @@ mask = box_mask(g, (1.0, 0.8))
 d = DesignRegion(g, mask; ε_max = 12 + 0.1im, filter_radius = 0.25)
 n = length(d)
 @test n == count(mask)
-@test all(sum(d.W; dims = 2) .≈ 1)                                # partition of unity
-@test all(d.W .>= 0)
+@test all(sum(d.F; dims = 2) .≈ 1)                                # partition of unity
+@test all(d.F .>= 0)
 
 # no wrap-around: a node on the left edge of the mask only sees nodes near it
 idx = d.indices
 cart = CartesianIndices(size(g))
 leftmost = argmin([cart[i][1] for i in idx])
-nbrs = findall(!iszero, d.W[leftmost, :])
+nbrs = findall(!iszero, d.F[leftmost, :])
 @test maximum(abs(cart[idx[j]][1] - cart[idx[leftmost]][1]) for j in nbrs) <= 3
 
 p = rand(MersenneTwister(4), n)

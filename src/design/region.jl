@@ -33,12 +33,11 @@ struct DesignRegion{N, P <: AbstractProjection}
     ε_background::Vector{ComplexF64}
     ε_min::ComplexF64
     ε_max::ComplexF64
-    W::SparseMatrixCSC{Float64, Int}
     projection::P
     G::Vector{SparseMatrixCSC{Float64, Int}}     # spatial gradient, one per axis (subpixel only)
     pixel_radius::Vector{Float64}                # half the width over which a pixel sees a surface, on the design nodes
     S::SparseMatrixCSC{Float64, Int}
-    F::SparseMatrixCSC{Float64, Int}             # the filter on the orbits, `_on_orbits(W, S)`
+    F::SparseMatrixCSC{Float64, Int}             # the filter, from and to one value per orbit
     G_orbits::Vector{SparseMatrixCSC{Float64, Int}}      # and the gradient
     symmetry::Tuple
     points::Base.RefValue{Any}                   # `_design_points`, formed on first use
@@ -85,7 +84,10 @@ function DesignRegion(
         throw(ArgumentError("the design must lie inside the grid's fine_box"))
     symmetry = symmetry isa Union{Symbol, AbstractMatrix} ? (symmetry,) : Tuple(symmetry)
     S = symmetry_map(g, mask, symmetry)
-    W = filter_radius > 0 ? conic_filter_matrix(g, mask, filter_radius) : sparse(1.0I, length(idx), length(idx))
+    # Only one row per orbit is formed: the full filter of a polar grid takes gigabytes
+    F =
+        filter_radius > 0 ? conic_filter_matrix(g, mask, filter_radius, _orbit_nodes(S)) * S :
+        sparse(1.0I, size(S, 2), size(S, 2))
     G = uses_spatial_gradient(projection) ? collect(gradient_matrices(g, mask)) : SparseMatrixCSC{Float64, Int}[]
     R = _pixel_radius(g, idx, projection)
     DesignRegion{N, typeof(projection)}(
@@ -95,12 +97,11 @@ function DesignRegion(
         εbg,
         ComplexF64(ε_min),
         ComplexF64(ε_max),
-        W,
         projection,
         G,
         R,
         S,
-        _on_orbits(W, S),
+        F,
         _on_orbits.(G, Ref(S)),
         symmetry,
         Ref{Any}(nothing),
@@ -140,7 +141,6 @@ function with_projection(d::DesignRegion{N}, P::AbstractProjection) where {N}
         d.ε_background,
         d.ε_min,
         d.ε_max,
-        d.W,
         P,
         G,
         R,
@@ -161,7 +161,8 @@ end
 # of them with three mirrors) and `S` copies the result to the others. For an operator `A` on the design nodes that
 # commutes with the symmetry, this is `A` from orbit values to orbit values.
 _on_orbits(A, S) = _one_per_orbit(A, S) * S
-_one_per_orbit(A, S) = A[rowvals(S)[S.colptr[1:(end - 1)]], axes(A)[2:end]...]
+_orbit_nodes(S) = rowvals(S)[S.colptr[1:(end - 1)]]
+_one_per_orbit(A, S) = A[_orbit_nodes(S), axes(A)[2:end]...]
 # The gradient's components are not symmetric, but |∇ρ̃|² is, and nothing else of them is used here.
 _gradient_norm2(d::DesignRegion, x̃) =
     uses_spatial_gradient(d.projection) ? sum(abs2.(G * x̃) for G in d.G_orbits) : zero(x̃)
