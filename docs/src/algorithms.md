@@ -47,7 +47,7 @@ At high ``Q`` the ridge is narrower than any useful step, so a straight step lea
 3. **Binary**: ``β = ∞`` with [subpixel smoothing](#Subpixel-smoothed-projection), for at least as many evaluations as everything before it.
 
 A stage ends when ``\log \mathrm{LDOS}`` gained three times more slowly per evaluation in its second half than in its first, but never
-before the run has found a resonance. While passes improve, the next one starts from the best binary design. The rest of the budget
+before that stage has seen a resonance. While passes improve, the next one starts from the best binary design. The rest of the budget
 then goes to a binary stage.
 
 - **Assumes** a filtered design. Without a filter the ``β = ∞`` map has no gradient, and the function throws an error.
@@ -131,8 +131,7 @@ bounds: a variable that the step would push past 0 or 1 is held there and the st
 ### Bound-constrained L-BFGS
 
 [`lbfgs_box`](https://github.com/georg157/Uriel.jl/blob/main/src/optimize/lbfgs.jl) is limited-memory BFGS [5] on the free variables, with a strong-Wolfe line search [2, algorithms 3.5–3.6]
-along the path projected onto ``[0,1]^n``. During the climb, the initial Hessian contains the gradient of the detuning as a known stiff direction, with the
-curvature ``Γ^2/(Δ^2 + Γ^2)^2`` of a single Lorentzian, so that the optimizer does not have to learn it by overshooting.
+along the path projected onto ``[0,1]^n``.
 
 - **Assumes** a smooth objective. A switch of the dominant pole violates this; the memory is cleared after a failed line search.
 - **Parameters**: 10 correction pairs.

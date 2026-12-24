@@ -50,7 +50,7 @@ design `p`, the material `ε`, the LDOS enhancement `value`, `Q`, the `resonance
 | [`problem.jl`](problem.jl) | `CavityProblem`: wave equation, design region, source and target frequency |
 | [`objective.jl`](objective.jl) | `PoleObjective`: the objective, with its gradient |
 | [`ridge.jl`](ridge.jl) | `retract`: back onto the target frequency |
-| [`lbfgs.jl`](lbfgs.jl) | `lbfgs_box`: L-BFGS with bounds and a known stiff direction |
+| [`lbfgs.jl`](lbfgs.jl) | `lbfgs_box`: L-BFGS with bounds |
 | [`gray.jl`](gray.jl) | `optimize_gray`: climb, then follow the ridge |
 | [`binary.jl`](binary.jl) | `optimize_binary`: gray, ramp, then exactly binary |
 | [`result.jl`](result.jl) | `CavityResult` |
@@ -72,9 +72,8 @@ the uncapped run averaged over a broad band and stalled at LDOS 3; the capped ru
 factorizations.
 
 **Climb, then ridge** ([`optimize_gray`](gray.jl)). L-BFGS ([`lbfgs_box`](lbfgs.jl))
-climbs with the detuning gradient ∇δ, δ = Re ω̂₀ − ω, built into its initial Hessian as a
-known stiff direction (curvature Γ²/(δ² + Γ²)², with Γ = −Im ω̂₀ the half-width), until the pole is a resonance (below) and ω
-is within its half-width. It then follows the ridge δ = 0: every trial point is pulled back by Newton's
+climbs until the pole is a resonance (below) and ω is within its half-width Γ = −Im ω̂₀.
+It then follows the ridge δ = Re ω̂₀ − ω = 0: every trial point is pulled back by Newton's
 method on δ ([`retract`](ridge.jl), active-set steps, to within 0.1 half-width: usually one
 Newton step, which costs one factorization), and the gradient is taken tangent to the ridge on the free pixels.
 
@@ -88,7 +87,7 @@ rest flat; measured in 2D at resolution 30), which limits the step length of L-B
 binary (β = ∞, subpixel-smoothed). In the ramp β doubles until the resonance survives the step to
 β = ∞: pulled back onto the ridge, the binary design keeps at least half the LDOS, what a detuning
 of one half-width costs. A stage ends once its second half progressed three times more slowly
-than its first, but never before the run has found a resonance (a pole that outlives one light
+than its first, but never before the stage has seen a resonance (a pole that outlives one light
 transit of the design region). A binary stage gets at least as many pole solves as everything
 before it. While passes improve, the next one starts from the best binary design; then the rest
 of the budget goes to a binary stage.
@@ -134,6 +133,9 @@ These variants were measured and dropped. Factors are LDOS ratios to the method 
 
 **L-BFGS and line search**
 
+- The gradient of the detuning, with the curvature of a single Lorentzian, in the initial Hessian of the climb. Together with
+  letting all later stages leave early once one stage had seen a resonance, 300 solves: the method without both is 1.14×
+  (95 % interval 1.04–1.25) in 2D, about 1.0× in 1D, and 1.04× (0.38–2.85) in 3D (resolution 16, 14/24 wins).
 - Newton–Krylov ridge steps: +20 % per factorization, slower at equal time.
 - L-BFGS memory of 30–300, or of every step of the run. The latter stops short of the optimum on a quadratic with a stiffness of 10⁶.
 - BB1 or geometric-mean initial scaling.

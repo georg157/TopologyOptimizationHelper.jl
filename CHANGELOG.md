@@ -12,6 +12,9 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a new min
 - Changed: cavities with `Maxwell3D` use the same wave-speed correction, and a permittivity tensor in pixels cut by a surface.
   On a sphere with ε = 6 at resolution 12 the error of a mode's frequency falls from 6% to 1%.
   `Maxwell3D(grid; ω_pml, corrected = false)` gives the previous equations. `ldos` and `resonance` with an array `ε` are unchanged.
+- Changed: the optimizers no longer use the gradient of the detuning as a known steep direction, nor remember across stages
+  that a resonance formed. In 2D the LDOS after 300 solves is 1.14 times higher on average, in 1D it is unchanged, and in 3D
+  the runs vary too much to tell.
 
 ## 0.2.0
 

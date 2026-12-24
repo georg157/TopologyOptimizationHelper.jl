@@ -38,15 +38,12 @@ lowers it smoothly. `W` depends on `δ² + Γ²` only, so the objective is smoot
 estimate crosses the real axis. With `pinned=true` the gradient is projected tangent to the
 ridge δ = 0 (see [`retract`](@ref)).
 
-After each call `o.stiff` holds `(∇δ, a)`: the gradient of the detuning in `p` and the
-single-pole curvature `−∂²f/∂δ² ≈ a = Γ²/(δ² + Γ²)²` along it (`nothing` when pinned).
-`o.pole` holds ω̂₀, and `o.history` the per-call `L` and ω̂₀.
+After each call `o.pole` holds ω̂₀, and `o.history` the per-call `L` and ω̂₀.
 """
 mutable struct PoleObjective{C <: CavityProblem{<:Any, <:Any, <:Condensed}}
     problem::C
     factorization::Any
     pole::ComplexF64
-    stiff::Any
     pinned::Bool          # on the ridge δ = 0: gradient projected along it (see `retract`)
     factorizations::Int
     history::NamedTuple{(:value, :ω₀), Tuple{Vector{Float64}, Vector{ComplexF64}}}
@@ -57,7 +54,6 @@ PoleObjective(c::CavityProblem; pinned = false) = PoleObjective(
     condense(c),
     nothing,
     complex(NaN, NaN),
-    nothing,
     pinned,
     0,
     (value = Float64[], ω₀ = ComplexF64[]),
@@ -94,15 +90,10 @@ function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
     end
     L, gε, _, dW = ldos_gradient(prob, ε, ωc, b; F = o.factorization, v)
     abs(e) < o.Γt && (gε = gε .+ dW .* ((conj(e) / W) .* gω̂))   # δW = Re(conj(e)/W ⋅ δω̂₀)
-    δ, Γ = real(e), -imag(ω̂)
-    o.stiff = (material_vjp(c.physics, design, p, gω̂), Γ^2 / (δ^2 + Γ^2)^2)
     L /= c.ldos_scale
     (isfinite(L) && L > 0) || throw(PrecisionLimitError(L, NaN))
     g .= material_vjp(c.physics, design, p, gε ./ (c.ldos_scale * L))
-    if o.pinned   # tangent to δ = 0; the stiff direction is then not in the problem
-        _tangent!(g, o.stiff[1], p)
-        o.stiff = nothing
-    end
+    o.pinned && _tangent!(g, material_vjp(c.physics, design, p, gω̂), p)      # tangent to δ = 0
     o.pole = ω̂
     push!(o.history.value, L)
     push!(o.history.ω₀, ω̂)

@@ -1,16 +1,13 @@
-# Optimization algorithm: bound-constrained L-BFGS with a known stiff direction.
+# Optimization algorithm: bound-constrained L-BFGS.
 
 """
-    lbfgs_box(f, p0; maxeval, memory=10, stiff=() -> nothing, leave=(v, n) -> false)
+    lbfgs_box(f, p0; maxeval, memory=10, leave=(v, n) -> false)
         -> (p, f(p), evaluations, code)
 
 Maximize `f(p, g) -> value` (gradient written into `g`) over `p ∈ [0,1]ⁿ`.
 
-* **Quasi-Newton model of −f**: L-BFGS (`memory` pairs) on the free variables, with the
-  initial Hessian `B₀ = σI + a ddᵀ` when `stiff()` returns `(d, a)` for the current point.
-  One stiff direction known in closed form (for a resonance, the detuning gradient) is then
-  part of the model from the first step instead of being learned by overshooting; σ comes
-  from the latest secant pair with the stiff part removed. `B₀⁻¹` is applied by Woodbury.
+* **Quasi-Newton model of −f**: L-BFGS (`memory` pairs) on the free variables. The initial
+  inverse Hessian is `γI`, with γ from the latest secant pair.
 * **Line search**: strong Wolfe (Nocedal & Wright, Alg. 3.5–3.6) on the projected path
   `clamp(p + t d, 0, 1)`, constants 10⁻⁴ and 0.9: each step reaches near the 1D optimum and
   every secant pair carries positive curvature. Steps may grow beyond the quasi-Newton step.
@@ -29,7 +26,6 @@ function lbfgs_box(
     p0::AbstractVector;
     maxeval::Integer,
     memory::Integer = 10,
-    stiff = () -> nothing,
     leave = (v, n) -> false,
     retract = identity,
     cost = nothing,
@@ -37,7 +33,7 @@ function lbfgs_box(
     n = length(p0)
     nev, best, stop = Ref(0), Ref((-Inf, clamp.(collect(Float64, p0), 0.0, 1.0))), Ref(false)
     more() = nev[] < maxeval && !stop[]
-    # minimize φ = −f; each trial carries the stiff data of its own point
+    # minimize φ = −f
     c0 = cost === nothing ? 0 : cost()
     function trial(z)
         z = retract(z)
@@ -46,7 +42,7 @@ function lbfgs_box(
         nev[] = cost === nothing ? nev[] + 1 : cost() - c0
         isfinite(v) && v > best[][1] && (best[] = (v, copy(z)))
         stop[] = stop[] || leave(exp(best[][1]), nev[])
-        (z = z, φ = -v, g = -g, stiff = stiff())
+        (z = z, φ = -v, g = -g)
     end
     cur = trial(best[][2])
     S, Y = Vector{Vector{Float64}}(), Vector{Vector{Float64}}()
@@ -58,8 +54,6 @@ function lbfgs_box(
         free = .!(((x .<= 0) .& (gx .> 0)) .| ((x .>= 1) .& (gx .< 0)))
         q = gx .* free
         norm(q) == 0 && (code = :SUCCESS; break)
-        d, a = something(cur.stiff, (zeros(n), 0.0))
-        u = sqrt(a) .* d .* free
         isfinite(γ) || (γ = 0.01 / maximum(abs, q))          # first step: largest change 0.01
         αs = zeros(length(S))
         for i in length(S):-1:1
@@ -67,7 +61,7 @@ function lbfgs_box(
             αs[i] = dot(s, q) / dot(y, s)
             q .-= αs[i] .* y
         end
-        q .= γ .* (q .- u .* (dot(u, q) / (1 / γ + dot(u, u))))   # (σI + uuᵀ)⁻¹ q, σ = 1/γ
+        q .*= γ
         for i in eachindex(S)
             s, y = S[i] .* free, Y[i] .* free
             q .+= (αs[i] - dot(y, q) / dot(y, s)) .* s
@@ -90,9 +84,7 @@ function lbfgs_box(
             push!(S, s)
             push!(Y, y)
             length(S) > memory && (popfirst!(S); popfirst!(Y))
-            dn, an = something(new.stiff, (zeros(n), 0.0))
-            yr = y .- (an * dot(dn, s)) .* dn                     # curvature the stiff term does not explain
-            γ = dot(s, yr) > 0 ? dot(s, yr) / dot(yr, yr) : dot(s, y) / dot(y, y)
+            γ = dot(s, y) / dot(y, y)
         end
         cur = new
     end

@@ -2,19 +2,16 @@
 
 # When to leave a stage. Checked at every evaluation on the ridge, with the best LDOS `v` so far,
 # the factorizations `n` used and whether the design is `resonant` (see `_resonant`):
-# 1. Not before a resonance exists. Until then progress comes in bursts (a plateau, then the
-#    mode forms), and a slow stretch says nothing. Once one stage has found a resonance
-#    (`found`, shared by the stages of a run), this holds for the rest of the run.
+# 1. Not before the stage has seen a resonance. Until then progress comes in bursts (a plateau, then the
+#    mode forms), and a slow stretch says nothing.
 # 2. Then, once progress has slowed: the gain in log L per factorization over the stage's second
 #    half is below half the stage's average, i.e. the second half ran three times slower than
 #    the first. Each half must hold at least two evaluations, so one rejected step cannot end
 #    a stage.
-function _leave_rule(found = Ref(false))
+function _leave_rule()
     hist = Tuple{Float64, Int}[]
     function leave(v, n, resonant)
-        found[] = found[] || resonant
-        (found[] && v > 0) || return false
-        isempty(hist) || n > hist[end][2] || return false
+        (isempty(hist) ? resonant && v > 0 : n > hist[end][2]) || return false
         push!(hist, (v, n))
         v1, n1 = hist[1]
         n - n1 >= 4 || return false
@@ -46,7 +43,7 @@ _sharpness(::NoProjection) = 1.0      # the tanh projection of β = 1 is close t
 #    pass starts from it: a gray stage can move material continuously again where the binary one is stuck. Otherwise the
 #    rest of the budget goes to a binary stage from the best design.
 # A stage leaves once its second half gained log LDOS three times more slowly per pole solve than its first. No stage
-# leaves before the run has found a resonance (a pole that outlives one light transit of the design region, Q > ωnD/2):
+# leaves before it has seen a resonance (a pole that outlives one light transit of the design region, Q > ωnD/2):
 # before that, progress comes in bursts, a plateau and then the mode forms.
 """
     optimize_binary(problem, p0; maxeval=3000, verbose=false) -> CavityResult
@@ -70,7 +67,6 @@ function optimize_binary(c::CavityProblem, p0::AbstractVector; maxeval::Integer 
     binary = _binary(c)
     used = Ref(0)
     hv, hw = Float64[], ComplexF64[]
-    found = Ref(false)           # a resonance has formed: stages may leave from then on
     function stage(prob, p, leave)
         r = _climb_and_ridge(prob, p; maxeval = maxeval - used[], leave, verbose)
         used[] += r.used
@@ -93,17 +89,17 @@ function optimize_binary(c::CavityProblem, p0::AbstractVector; maxeval::Integer 
     # gray → ramp → binary; without a binary stage if the budget ends first
     function pass(p)
         β = _sharpness(c.design.projection)
-        r = stage(c, p, _leave_rule(found))
+        r = stage(c, p, _leave_rule())
         while used[] < maxeval
             β *= 2
-            r = stage(_sharpened(c, β), r.p, _leave_rule(found))
+            r = stage(_sharpened(c, β), r.p, _leave_rule())
             used[] < maxeval || break
             o = PoleObjective(binary; pinned = true)
             q = retract(o, r.p)
             f = _value(o, q, zeros(length(q)))
             used[] += o.factorizations
             if _on_ridge(o.pole, c.ω) && f >= r.f - log(2) && used[] < maxeval
-                before, slowed = used[], _leave_rule(found)
+                before, slowed = used[], _leave_rule()
                 return stage(binary, q, (v, n, resonant) -> slowed(v, n, resonant) && n >= before), true
             end
         end

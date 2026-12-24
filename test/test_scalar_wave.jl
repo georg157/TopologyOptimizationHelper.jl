@@ -60,8 +60,8 @@ end
     gp = zeros(length(p0))
     o(p0, gp)
     @test check_gradient(p -> o(p, zeros(length(p))), gp, p0; rng, h = 1e-6, rtol = 1e-5)
-    o(p0, zeros(length(p0)))       # the stiff direction at p0 (the check above moved o)
-    dδ = copy(o.stiff[1])
+    o(p0, zeros(length(p0)))       # back to p0 (the check above moved o)
+    dδ = detuning_gradient(o)
     @test check_gradient(p -> (o(p, zeros(length(p))); real(o.pole)), dδ, p0; rng, h = 1e-6, rtol = 1e-5)
 end
 

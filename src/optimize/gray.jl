@@ -1,7 +1,7 @@
 # Gray designs: climb to a resonance on target, then follow the ridge.
 
-# 1. Climb with `lbfgs_box` on the pole-matched objective (`PoleObjective`), log LDOS at ω + i|ω̂₀ − ω|, with the detuning
-#    gradient as the known stiff direction, until the pole is a resonance of the structure (narrower than the design
+# 1. Climb with `lbfgs_box` on the pole-matched objective (`PoleObjective`), log LDOS at ω + i|ω̂₀ − ω|,
+#    until the pole is a resonance of the structure (narrower than the design
 #    region's transit half-width) and ω lies within its half-width (|δ| ≤ Γ), or L-BFGS converges.
 # 2. Ridge: then follow the ridge δ = 0 until L-BFGS converges or the budget is spent. Each trial point is pulled back onto
 #    it by Newton's method on δ (`retract`), and the gradient is taken tangent to it. At high Q the ridge is narrower than
@@ -54,7 +54,6 @@ function _climb_and_ridge(c, p0; maxeval, leave, verbose)
             (z, g) -> _value(o, z, g),
             p;
             maxeval = maxeval - used[],
-            stiff = () -> o.stiff,
             leave = leave,
             retract = o.pinned ? (z -> retract(o, z)) : identity,
             cost = () -> o.factorizations,

@@ -145,9 +145,9 @@ end
             gc = zeros(length(p0))
             oc(p0, gc)
             @test check_gradient(p -> oc(p, zeros(length(p))), gc, p0; rng = rngp, h = 1e-6, rtol = 1e-5)
-            if !binary    # ∇δ, the stiff direction handed to lbfgs_box
+            if !binary    # ∇δ, which the ridge and the retraction use
                 o(p0, zeros(length(p0)))
-                dδ = copy(o.stiff[1])
+                dδ = detuning_gradient(o)
                 @test check_gradient(
                     p -> (o(p, zeros(length(p))); real(o.pole) - ω),
                     dδ,
@@ -160,7 +160,6 @@ end
                 gt = zeros(length(p0))
                 on(p0, gt)
                 @test abs(dot(gt, dδ)) <= 1e-10 * norm(gt) * norm(dδ)     # tangent to δ = 0
-                @test on.stiff === nothing
                 # with pixels at the bounds: tangent on the free pixels, held ones point outward
                 pb = clamp.(2 .* rand(rngp, length(p0)) .- 0.5, 0, 1)
                 g0 = randn(rngp, length(p0))
@@ -215,10 +214,8 @@ end
         @test !any(r(grow(min(n, 10)) * (n == 11 ? 1 : grow(max(n - 11, 0))), n, true) for n in 1:30)  # one rejected step
         r = rule()
         @test findfirst(n -> r(grow(min(n, 20)), n, true), 1:60) !== nothing     # stalled: leaves
-        found = Ref(false)
-        rule(found)(1.0, 1, true)                                        # a resonance was found...
-        r = rule(found)
-        @test findfirst(n -> r(grow(min(n, 20)), n, false), 1:60) !== nothing    # ...so later stages may leave
+        r = rule()
+        @test findfirst(n -> r(grow(min(n, 20)), n, n == 1), 1:60) !== nothing   # one resonance is enough
     end
     @testset "optimize_gray leave, optimize_binary" begin
         r = optimize_gray(c, p0; maxeval = 300)

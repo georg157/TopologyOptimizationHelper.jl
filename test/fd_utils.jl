@@ -23,3 +23,9 @@ function check_gradient(f, g, x; directions = 3, h = 1e-6, rtol = 1e-5, atol = 0
     end
     ok
 end
+
+# ∇δ in p, of the detuning δ = Re ω̂₀ − ω, at the last design a `PoleObjective` evaluated
+function detuning_gradient(o)
+    p, (_, gω̂, _) = o.last
+    Uriel.Solve.material_vjp(o.problem.physics, o.problem.design, p, gω̂)
+end

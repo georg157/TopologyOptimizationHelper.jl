@@ -19,19 +19,17 @@ end
     rngq = MersenneTwister(41)
     n = 20
     v = normalize(randn(rngq, n))
-    H = I + 1e6 * v * v'                     # one stiff direction, known in closed form
+    H = I + 1e6 * v * v'                     # one stiff direction
     ctr = 1.4 .* rand(rngq, n) .- 0.2
     f(p, g) = (r = p .- ctr; g .= -(H * r); -0.5dot(r, H * r))
-    for stiff in (() -> nothing, () -> (v, 1e6))
-        p, fp, n_eval, code = lbfgs_box(f, fill(0.5, n); maxeval = 2000, stiff)
-        # KKT on the box: zero gradient on free coordinates, correct signs on active ones
-        g = zeros(n)
-        f(p, g)
-        free = (p .> 1e-9) .& (p .< 1 - 1e-9)
-        @test norm(g[free]) < 1e-4
-        @test all(g[p .<= 1e-9] .<= 1e-6) && all(g[p .>= 1 - 1e-9] .>= -1e-6)
-        @test fp ≈ f(p, zeros(n))
-    end
+    p, fp, n_eval, code = lbfgs_box(f, fill(0.5, n); maxeval = 2000)
+    # KKT on the box: zero gradient on free coordinates, correct signs on active ones
+    g = zeros(n)
+    f(p, g)
+    free = (p .> 1e-9) .& (p .< 1 - 1e-9)
+    @test norm(g[free]) < 1e-4
+    @test all(g[p .<= 1e-9] .<= 1e-6) && all(g[p .>= 1 - 1e-9] .>= -1e-6)
+    @test fp ≈ f(p, zeros(n))
 end
 
 @testset "optimize_gray (1D)" begin
