@@ -18,7 +18,7 @@ a wave type or changing an operator.
 ## Rules
 - K and M must be complex symmetric (`transpose`, not `'`). A new operator that is not breaks every
   gradient silently, so test the symmetry first.
-- A wave type defines the interface in `interface.jl`, plus `_orbits` to get symmetry reduction and
+- A wave type defines the interface in `interface.jl`, plus `_unknowns` to get symmetry reduction and
   `_source_nodes` if its unknowns are not one per node.
 - `ScalarHelmholtz.system_matrix` writes into a copy of `K.nzval` at cached diagonal
   positions, which keeps the sparsity pattern fixed. Keep it that way: every factorization

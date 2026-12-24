@@ -198,49 +198,12 @@ function dipole_source(prob::Maxwell3D, point, axis::Integer)
     b
 end
 
-# --------------------------------------------------------------------------------------
-# Mirror symmetries of vector fields
-
-const _MIRROR_AXIS = (mirror_x = 1, mirror_y = 2, mirror_z = 3)
-
-"""
-    edge_symmetry_map(prob::Maxwell3D, mirrors, parities) -> P (unknowns × orbits, entries ±1)
-
-Orbit map of the E fields that are invariant under the given mirrors (`:mirror_x`,
-`:mirror_y`, `:mirror_z`, about the grid's center), each with a parity `+1` or `-1`: under a
-mirror normal to axis m the field maps as `E(x) ↦ χ R E(Rx)`, where `R` flips the m-th
-coordinate and the m-th component (E is a polar vector) and `χ` is the parity. A z-polarized
-dipole at the center is invariant under `:mirror_x` and `:mirror_y` with parity +1 and under
-`:mirror_z` with parity −1. Unknowns forced to zero by the symmetry (e.g. E_x on an x-mirror
-plane with parity +1) belong to no orbit. For `SymmetryReduced`.
-"""
-function edge_symmetry_map(prob::Maxwell3D, mirrors, parities)
-    length(mirrors) == length(parities) || throw(DimensionMismatch("one parity per mirror"))
-    n = prob.grid.n
-    dims = ntuple(c -> ntuple(a -> a == c ? n[a] + 1 : n[a], 3), 3)
-    offsets = cumsum((0, prod(dims[1]), prod(dims[2])))
-    N = system_size(prob)
-    comp = zeros(Int, N)
-    cart = Vector{CartesianIndex{3}}(undef, N)
-    for c in 1:3, (k, I) in enumerate(CartesianIndices(dims[c]))
-        comp[offsets[c] + k] = c
-        cart[offsets[c] + k] = I
-    end
-    lin = ntuple(c -> LinearIndices(dims[c]), 3)
-    maps = map(zip(mirrors, parities)) do (m, χ)
-        haskey(_MIRROR_AXIS, m) ||
-            throw(ArgumentError("Maxwell3D supports the mirrors :mirror_x, :mirror_y, :mirror_z; got :$m"))
-        abs(χ) == 1 || throw(ArgumentError("parities must be ±1"))
-        a = _MIRROR_AXIS[m]
-        function (i)
-            c, I = comp[i], cart[i]
-            J = CartesianIndex(ntuple(d -> d == a ? dims[c][a] + 1 - I[d] : I[d], 3))
-            offsets[c] + lin[c][J], χ * (c == a ? -1 : 1)     # E is a polar vector
-        end
-    end
-    signed_orbit_map(N, maps)
+# E along axis c sits on the links along c, halfway between two nodes
+function _unknowns(physics::Maxwell3D)
+    g = physics.grid
+    along(a, c) = ((1:(g.n[a] + (a == c))) .- (a == c) / 2 .- (g.n[a] + 1) / 2) .* g.h[a]
+    points = [vec(collect(Iterators.product(ntuple(a -> along(a, c), 3)...))) for c in 1:3]
+    reduce(vcat, points), reduce(vcat, fill.(1:3, length.(points)))
 end
 
 _source_nodes(physics::Maxwell3D, b) = transpose(physics.average) * abs.(b)
-
-_orbits(physics::Maxwell3D, sym, χ) = edge_symmetry_map(physics, sym, χ)

@@ -82,23 +82,46 @@ function _check_outside_pml(physics, design, b, ω)
     nothing
 end
 
-# The physics restricted to the symmetric fields when the design's symmetries leave the
-# background invariant and the source has a parity (±1) under each of them.
+# The physics restricted to the fields with the symmetry of the source. Of all products of the design's symmetries, those that move the
+# grid and the background onto themselves and the source onto ± itself are the symmetries of the field.
 function _symmetry_reduced(physics::AbstractResonanceProblem, design, b)
-    sym = design.symmetry
-    (isempty(sym) || physics isa SymmetryReduced) && return physics
+    (isempty(design.symmetry) || physics isa SymmetryReduced) && return physics
     mass_matrix_is_diagonal(physics) || physics isa Maxwell3D || return physics
-    hasmethod(_orbits, Tuple{typeof(physics), Any, Any}) || return physics
-    invariant(P, x) = norm(P * ((transpose(P) * x) ./ vec(sum(abs2, P; dims = 1))) - x) <= 1e-12 * norm(x)
-    g = design.grid
-    invariant(symmetry_map(g, trues(size(g)), sym), ComplexF64.(vec(design.ε_background))) || return physics
-    parity(s) = something(findfirst(χ -> invariant(_orbits(physics, (s,), (χ,)), b), (1, -1)), 0)
-    k = map(parity, sym)
-    if any(iszero, k)
-        @info "Solving on the full grid: the source has no parity under $(sym)."
+    unknowns = _unknowns(physics)
+    unknowns !== nothing && length(b) == length(unknowns[1]) || return physics
+    g, ε = design.grid, design.ε_background
+    node_images, images = _images(_points(g), zeros(Int, length(g))), _images(unknowns...)
+    D = length(unknowns[1][1])
+    given = [_symmetry_matrix(s, D) for s in design.symmetry]
+    kept, maps = empty(given), Function[]
+    for Q in [given; _products(given, D)]
+        _contains(_products(kept, D), Q) && continue
+        image = images(Q)
+        parity = _parity(b, image)
+        parity == 0 && continue
+        moved, nodes = image.(1:length(b)), first.(node_images(Q).(1:length(g)))
+        (any(==(0), nodes) || any(==(0), first.(moved))) && continue
+        norm(ε[nodes] - ε) <= 1e-12 * norm(ε) || continue
+        push!(kept, Q)
+        push!(maps, i -> (moved[i][1], parity * moved[i][2]))
+    end
+    if isempty(kept)
+        @info "Solving on the full grid: the source or the background shares none of the design's symmetries."
         return physics
     end
-    SymmetryReduced(physics, _orbits(physics, sym, map(i -> (1, -1)[i], k)))
+    SymmetryReduced(physics, signed_orbit_map(length(b), maps))
+end
+
+# ±1 if the image of the source is ± the source, 0 otherwise
+function _parity(b, image)
+    tolerance = 1e-12 * norm(b)
+    sources = findall(!iszero, b)
+    is(χ) =
+        all(sources) do i
+            j, sign = image(i)
+            j != 0 && abs(b[j] - χ * sign * b[i]) <= tolerance
+        end
+    is(1) ? 1 : is(-1) ? -1 : 0
 end
 
 # ScalarHelmholtz with the PML evaluated at ω

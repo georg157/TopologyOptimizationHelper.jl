@@ -61,20 +61,23 @@ function _radius_axis(R, resolution, dpml, Rpml)
 end
 
 """
-    PolarGrid(R; resolution=20, dpml=0.5, Rpml=1e-8)
+    PolarGrid(R; resolution=20, dpml=0.5, Rpml=1e-8, rotations=1)
 
 Polar grid of the disc `r < R` in 2D, surrounded by a PML. Its axes are `(r, φ)`: points are given as `(r, φ)`, and the
 [`center`](@ref) is the origin.
 
 - `resolution`: nodes per unit length along `r`, and along the circle `r = R`. The nodes get closer toward the center.
 - `dpml`, `Rpml`: as in [`Grid`](@ref).
+- `rotations`: N, for a design with the symmetry `:cN`. It makes the number of angles a multiple of N; it always is one of 4.
 
 Works with [`ScalarHelmholtz`](@ref), [`TEHelmholtz`](@ref) and [`AcousticHelmholtz`](@ref). Solutions hold `√r u` instead of the field `u`,
 which keeps the matrices symmetric. The wave speed is not corrected on this grid, so check results at a higher `resolution`.
 """
-function PolarGrid(R::Real; resolution::Real = 20, dpml::Real = 0.5, Rpml::Real = 1e-8)
+function PolarGrid(R::Real; resolution::Real = 20, dpml::Real = 0.5, Rpml::Real = 1e-8, rotations::Integer = 1)
+    rotations >= 1 || throw(ArgumentError("rotations must be ≥ 1"))
     n, h = _radius_axis(R, resolution, dpml, Rpml)
-    nφ = 4 * ceil(Int, 2π * R * resolution / 4)        # a multiple of 4 has every mirror and quarter turn
+    wedges = lcm(4, rotations)                          # with 4 there is every mirror and quarter turn
+    nφ = wedges * ceil(Int, 2π * R * resolution / wedges)
     Grid{2}(
         (Float64(R), 2π),
         Float64(dpml),

@@ -6,7 +6,7 @@
 A problem restricted to fields that are invariant under a symmetry group of the grid, the
 material and the source. `P` (unknowns × orbits) copies one value per orbit to all its
 unknowns: 0/1 for the scalar physics (`symmetry_map` over the whole grid), ±1 for
-vector fields, whose components change sign under a mirror (`Maxwell3D`). The
+vector fields, whose components change sign or places (`Maxwell3D`). The
 reduced operator `PᵀKP − ω² diag(|P|ᵀm(ε))` is again complex symmetric with a diagonal mass
 matrix, and it is the exact restriction of the full one to the invariant fields, because the
 full operator commutes with the symmetries:
@@ -15,11 +15,10 @@ full operator commutes with the symmetries:
 - resonances: exactly the modes of the full problem that an invariant source can excite;
 - `uᵀMu` and all gradients with respect to the (full-grid) `ε` carry over unchanged.
 
-Mirror symmetries in x and y make the systems 4× smaller (C4: 8×; three mirrors in 3D: 8×),
+Mirror symmetries in x and y make the systems 4× smaller (with `:c4` 8×; N-fold rotation and a mirror 2N×; three mirrors in 3D 8×),
 so factorizations are roughly an order of magnitude cheaper, and modes of the other symmetry
 classes, which an invariant source cannot excite anyway, can no longer cross the tracked mode.
-`CavityProblem` uses it automatically when the design region, the background and the source
-are symmetric. `prob` needs a design-independent stiffness and a diagonal mass
+`CavityProblem` uses it automatically, with those of the design's symmetries that the background and the source share. `prob` needs a design-independent stiffness and a diagonal mass
 (`ScalarHelmholtz`, `Maxwell3D`). `ε` keeps its full-grid length; fields are reduced
 vectors, expanded by [`expand_field`](@ref).
 """

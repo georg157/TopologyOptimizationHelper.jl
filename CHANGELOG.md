@@ -6,6 +6,9 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a new min
 
 - `PolarGrid` and `RadialGrid`: polar coordinates for `ScalarHelmholtz`, `TEHelmholtz` and `AcousticHelmholtz`. `RadialGrid` optimizes
   circularly symmetric designs as a 1D problem. A [proof](proofs/README.md) in Lean covers why the matrices stay symmetric.
+- Symmetries: rotations `:cN` for every N on a `PolarGrid(R; rotations = N)`, and any orthogonal matrix. `Maxwell3D` can use `:c4`. If the
+  source shares only some of the design's symmetries, the field is now solved with those instead of on the full grid.
+- Fixed: `ldos_bound(…; symmetric = true)` was too low, and thus no bound, for a source that changes sign under a mirror.
 
 ## 0.3.0
 

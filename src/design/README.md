@@ -37,7 +37,7 @@ design = DesignRegion(
     ε_max = 6 + 1e-4im,                       # the imaginary part is loss
     filter_radius = 0.1,
     projection = TanhProjection(8.0),
-    symmetry = (:mirror_x, :mirror_y),        # also :mirror_z, :c2, :c4
+    symmetry = (:mirror_x, :mirror_y),        # also :mirror_z, :c2, :c3, …
     fixed_void = ball_mask(grid, 0.2),        # keep a hole around the source
 )
 p = fill(0.5, length(design))                 # one variable per orbit, not per pixel

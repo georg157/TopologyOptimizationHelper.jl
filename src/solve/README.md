@@ -67,7 +67,7 @@ and 6 s against 12 s in 3D (resolution 16). To run several optimizations at once
 
 ## Symmetry reduction
 
-When the design region, the background and the source are symmetric (mirror x/y/z, C2, C4),
+When the design region, the background and the source are symmetric (mirrors, rotations),
 `CavityProblem` solves on the symmetric fields only: `PᵀKP − ω² diag(Pᵀε)`, with `P` the
 orbit-copy matrix (signed for vector fields; for TE, acoustics and elasticity, K(ε) is
 reduced the same way). This is exact for the LDOS of the source and for every mode the source can

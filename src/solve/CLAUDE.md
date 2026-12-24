@@ -54,8 +54,8 @@ this before touching a factorization, a gradient formula or `Condensed`.
   expanded back to the full grid. `SymmetryReduced(prob, P)` works for any physics with a
   diagonal mass, and for `Maxwell3D`. With `fixed_stiffness(prob) == false` (TE, acoustics, elasticity) K(ε) is
   reduced as PᵀK(ε)P into a fixed pattern on every call. Vector fields use a signed P
-  (`signed_orbit_map`); `_orbits` gives each physics' orbits, and `_symmetry_reduced` picks
-  the parity off the source, or solves on the full grid when the source has none.
+  (`signed_orbit_map`). `_symmetry_reduced` (src/optimize/problem.jl) keeps the products of the design's symmetries that the
+  source shares, up to a sign, so the field can have fewer symmetries than the design.
 
 ## Tests that guard this
 `test/test_gradients.jl` (LDOS, pole, `_solve_in_span`, condensed against full),

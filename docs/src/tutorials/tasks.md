@@ -40,9 +40,17 @@ symmetric = DesignRegion(grid, region; ε_max = 6, filter_radius = 0.1, symmetry
 length(symmetric), count(region)
 ```
 
-The options are `:mirror_x`, `:mirror_y`, `:mirror_z`, `:c2` and `:c4`. If the source has a definite parity under them, the
-[reduced problem](../algorithms.md#Symmetry-reduction) is solved and each evaluation is several times faster. Otherwise a message says
-that the full grid is used.
+The options are the mirrors `:mirror_x`, `:mirror_y`, `:mirror_z`, the rotations `:c2`, `:c3`, …, and orthogonal matrices such as
+`[0 1; 1 0]` for the mirror in the diagonal. The [reduced problem](../algorithms.md#Symmetry-reduction) uses those that the source
+shares, and each evaluation is several times faster. If it shares none, a message says that the full grid is used.
+
+A square grid has only the rotations `:c2` and `:c4`. For a disc with N equal wedges use a polar grid:
+
+```@example howto
+disc = PolarGrid(1.5; resolution = 20, rotations = 5)
+wedges = DesignRegion(disc, ball_mask(disc, 1.0); ε_max = 6, filter_radius = 0.1, symmetry = (:c5, :mirror_y))
+length(wedges)
+```
 
 For some problems the best cavity breaks the symmetry; see the [Gearbox cavities](../citing.md#Related-work) paper.
 

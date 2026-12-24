@@ -5,7 +5,7 @@ Finding the best design: the problem, the one number to maximize with its gradie
 module Optimize
 
 using LinearAlgebra, SparseArrays
-using ..Grids: Grid, pml_distance, symmetry_map, _extent
+using ..Grids: Grid, pml_distance, signed_orbit_map, _contains, _extent, _images, _points, _products, _symmetry_matrix
 using ..Waves:
     AbstractResonanceProblem,
     Maxwell3D,
@@ -15,7 +15,7 @@ using ..Waves:
     system_matrix,
     system_size,
     parameter_length,
-    _orbits,
+    _unknowns,
     _source_nodes
 using ..Design: AbstractProjection, DesignRegion, NoProjection, permittivity, with_projection
 using ..Design.SSP: SubpixelProjection

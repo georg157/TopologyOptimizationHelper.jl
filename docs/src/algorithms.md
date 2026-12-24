@@ -165,11 +165,14 @@ everywhere else and keeps a useful gradient. See the paper for the method.
 
 ### Symmetry reduction
 
-If the design region, the background and the source are symmetric under mirrors, ``C_2`` or ``C_4``, the problem is restricted to fields of the source's symmetry:
+A symmetry is an orthogonal matrix ``Q`` about the center: a mirror, a rotation or any other that moves the grid onto itself. Of all
+products of the design's symmetries, those that keep the background and send the source to ``±`` itself also hold for the field, and
+the problem is restricted to such fields:
 ``T^T K T - ω^2 T^T M T``, with ``T`` the signed map from orbits to unknowns.
 
 - **Exact** for the LDOS of the source and for every mode it can excite. Modes of other symmetry classes are removed.
-- **Assumes** that the source has a definite parity under each symmetry. Otherwise the full grid is solved and a message says so.
+- **Fewer symmetries than the design** are fine: a dipole in the plane of a design with ``C_4`` and a mirror keeps two mirrors. With none
+  left, the full grid is solved and a message says so.
 - **Measured**: 5625 → 1444 unknowns and 40 → 11 ms per evaluation (2D, two mirrors, 75 × 75 nodes). Three mirrors in 3D reduce
   140 608 unknowns to 17 576 (resolution 20).
 - **Caution**: an imposed symmetry can exclude the best design [9].

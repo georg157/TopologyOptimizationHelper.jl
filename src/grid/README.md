@@ -14,6 +14,8 @@ material.
 - **PML.** A perfectly matched layer of thickness `dpml` surrounds the domain. It is added outside the size
   given to `Grid`.
 - **Mask.** A Boolean array of `size(grid)` that selects nodes. Masks combine with `.&` and `.|`.
+- **Symmetry.** A mirror (`:mirror_x`, …), a rotation by 1/N of a turn (`:c2`, `:c3`, …) or any orthogonal matrix, about the center. The
+  grid must map onto itself: a square one does under `:c2` and `:c4`, `PolarGrid(R; rotations = N)` under `:cN`.
 - **Orbit.** The set of nodes that a mirror or rotation maps onto each other. A symmetric design has one
   variable per orbit.
 

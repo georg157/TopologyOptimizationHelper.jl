@@ -96,10 +96,11 @@ class PolarGrid(Grid):
     """Polar grid of the disc r < R in 2D, surrounded by a PML. Points are (r, phi).
 
     The keyword arguments are those of Grid; resolution counts nodes along r and along the circle r = R.
+    rotations: N, for a design with the symmetry "cN".
     """
 
-    def __init__(self, R, *, resolution=20, dpml=0.5, Rpml=1e-8):
-        self._wrap(_U.PolarGrid(R, resolution=resolution, dpml=dpml, Rpml=Rpml))
+    def __init__(self, R, *, resolution=20, dpml=0.5, Rpml=1e-8, rotations=1):
+        self._wrap(_U.PolarGrid(R, resolution=resolution, dpml=dpml, Rpml=Rpml, rotations=rotations))
 
 
 class RadialGrid(Grid):
@@ -235,7 +236,7 @@ class DesignRegion(_Wrapper):
     eps_min, eps_max: the two materials. A positive imaginary part is loss.
     filter_radius: radius of the conic filter; 0 turns it off.
     projection: a TanhProjection, or None.
-    symmetry: any of "mirror_x", "mirror_y", "mirror_z", "c2", "c4" ("mirror" in 1D), or a tuple of them.
+    symmetry: "mirror_x", "mirror_y", "mirror_z" ("mirror" in 1D), a rotation "c2", "c3", ..., or a tuple of them.
     fixed_solid, fixed_void: masks of nodes held at eps_max or eps_min.
     """
 

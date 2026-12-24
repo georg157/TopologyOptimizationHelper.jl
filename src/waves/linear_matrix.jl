@@ -46,7 +46,8 @@ function _mass_coefficients_vjp end          # (prob, ε, ∂/∂θ) -> ∂/∂�
 
 # K with explicit zeros where only `pattern` has entries
 function _on_pattern(K, pattern)
-    L = LinearMatrix(size(K, 1), findnz(K)[1:2]..., ones(Int, nnz(K)), nonzeros(K), 1; also = pattern)
+    rows, cols, vals = findnz(K)
+    L = LinearMatrix(size(K, 1), rows, cols, ones(Int, length(vals)), vals, 1; also = pattern)
     _assemble(L, [1.0])
 end
 

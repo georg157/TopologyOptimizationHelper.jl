@@ -218,3 +218,6 @@ def test_polar_grids():
     for grid in (polar, radial):
         assert uriel.ball_mask(grid, 0.5).shape == grid.shape
         assert uriel.point_source(grid, uriel.center(grid)).size == np.prod(grid.shape)
+    disc = uriel.PolarGrid(0.9, resolution=12, rotations=5)
+    wedges = uriel.DesignRegion(disc, uriel.ball_mask(disc, 0.5), eps_max=6, symmetry="c5")
+    assert len(wedges) == uriel.ball_mask(disc, 0.5).sum() / 5

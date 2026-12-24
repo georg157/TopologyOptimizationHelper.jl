@@ -4,7 +4,6 @@ using Uriel.Grids: coordinates, nearest_index, pml_distance, symmetry_map
 using Uriel.Waves:
     AbstractResonanceProblem,
     ScalarWave,
-    edge_symmetry_map,
     expand_field,
     laplacian,
     mass,

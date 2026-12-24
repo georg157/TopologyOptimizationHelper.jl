@@ -16,12 +16,9 @@ polar, radial = PolarGrid(0.9; resolution = 12), RadialGrid(0.9; resolution = 12
     @test_throws ArgumentError point_source(polar, (2.0, 0.0))
     @test_throws ArgumentError symmetry_map(radial, ball_mask(radial, 0.6), (:mirror_x,))
     @test_throws ArgumentError Elasticity2D(polar; ω_pml = ω, modulus = (1, 2), density = (1, 2))
-    # the symmetries move points as on a square
-    x = Uriel.Grids._positions(polar)
-    for (s, move) in
-        ((:mirror_x, p -> (-p[1], p[2])), (:mirror_y, p -> (p[1], -p[2])), (:c2, p -> .-p), (:c4, p -> (-p[2], p[1])))
-        @test all(hypot((x[Uriel.Grids._image(s, I, polar)] .- move(x[I]))...) < 1e-12 for I in CartesianIndices(x))
-    end
+    # the number of angles fits the rotation asked for
+    @test size(PolarGrid(0.9; resolution = 12, rotations = 5)) == (17, 80)
+    @test_throws ArgumentError DesignRegion(polar, ball_mask(polar, 0.6); symmetry = :c5)
 end
 
 @testset "symmetric matrices, vacuum LDOS" begin

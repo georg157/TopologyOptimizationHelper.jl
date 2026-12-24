@@ -53,8 +53,8 @@ formula relies on it. Loss and PML make them complex and not Hermitian.
 
    [`helmholtz.jl`](helmholtz.jl) is the shortest complete example.
 2. If `M` is diagonal, define `mass_matrix_is_diagonal` and `mass_diagonal`. Symmetry reduction needs them.
-3. If the unknowns are not one per node, define `system_size` and `_source_nodes`, and `_orbits` to
-   say how components change sign under a mirror.
+3. If the unknowns are not one per node, define `system_size` and `_source_nodes`. For symmetry
+   reduction define `_unknowns`: where each unknown is, and along which axis it points if it is a vector component.
 4. Include the file in [`Waves.jl`](Waves.jl) and export the type there and in
    [`Uriel.jl`](../Uriel.jl).
 5. Test that `K` and `M` are symmetric and that the gradient matches finite differences;

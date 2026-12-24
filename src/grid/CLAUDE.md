@@ -17,8 +17,9 @@ coordinates, sizes or anything indexed by node.
 
 ## Rules
 - A node on the edge of a mask is outside, with a margin for round-off (`_margin`): otherwise a mask can lose its symmetry.
-- Symmetry maps live here because a design (`symmetry_map`) and a vector field (`signed_orbit_map`)
-  both need them. How a wave's components change sign is that wave's business (`_orbits` in `waves/`).
+- A symmetry is an orthogonal matrix about the center (`_symmetry_matrix`), and nothing else. Where nodes, links and vector components go,
+  and with which sign, follows from it in `_images`. Do not add rules per grid or per wave: a grid gives its `position`s, a wave its
+  `_unknowns` (`src/waves/`).
 - Nodes match the published code exactly (`n = round((L + 2dpml) * resolution)`): keep it that way.
 - `point_source` shares its amplitude among neighboring nodes and is not divided by the cell volume
   (as in the published code). Changing either changes every raw LDOS value; only enhancements would survive.
@@ -31,5 +32,5 @@ coordinates, sizes or anything indexed by node.
 ## Common changes
 - **New mask:** add it to `masks.jl` with a docstring, export it in `Grids.jl` and the main module, and
   test a node just inside and just outside.
-- **New symmetry:** add the symbol to `SYMMETRIES` and `_image` in `symmetry.jl`, then the sign rules in
-  each wave's `_orbits` (`src/waves/`). Test it in `test/test_symmetry_reduction.jl`.
+- **New name for a symmetry:** give its matrix in `_symmetry_matrix`. Users can also pass the matrix itself. Test it in
+  `test/test_symmetry_reduction.jl`.

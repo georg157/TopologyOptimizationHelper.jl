@@ -57,7 +57,7 @@ end
 @testset "no reduction when the source or background breaks the symmetry" begin
     g = Grid((2.0, 2.0); resolution = 13)   # odd node count: the centre is a node
     d = DesignRegion(g, box_mask(g, (1.4, 1.4)); symmetry = (:mirror_x, :mirror_y))
-    @test CavityProblem(g, d, point_source(g, center(g) .+ (0.3, 0.0)), 2π).physics isa ScalarHelmholtz
+    @test CavityProblem(g, d, point_source(g, center(g) .+ (0.3, 0.2)), 2π).physics isa ScalarHelmholtz
     bg = ones(size(g))
     bg[1, :] .= 2                                                        # asymmetric background
     d2 = DesignRegion(g, box_mask(g, (1.4, 1.4)); ε_background = bg, symmetry = (:mirror_x,))
@@ -137,4 +137,93 @@ end
     @test o(p, g1) ≈ of(p, g2) rtol = 1e-8
     @test g1 ≈ g2 rtol = 1e-6
     @test check_gradient(x -> o(x, zeros(length(x))), g1, p; rng, h = 1e-6, rtol = 1e-4)
+end
+
+# A symmetry is a matrix, and the field keeps those products of the design's symmetries that the source shares.
+# `fold`: how many times fewer unknowns, but for the few on an axis
+@testset "symmetry as a matrix" begin
+    wave(make) = g -> make(g; ω_pml = 2π)
+    plate(g) = Elasticity2D(g; ω_pml = 2π, modulus = (e -> e^3, e -> 3e^2), density = (e -> e, e -> one(e)))
+    centered(g, P) = point_source(g, center(g))
+    disc(N) = PolarGrid(0.9; resolution = 10, rotations = N)
+    square, cube = Grid((1.4, 1.4); resolution = 10, dpml = 0.35), Grid((1.0, 1.0, 1.0); resolution = 6, dpml = 0.4)
+    diagonal = [0 1; 1 0]
+    third = [0 0 1; 1 0 0; 0 1 0]                                                  # x → y → z → x
+    dipole(axis) = (g, P) -> dipole_source(P, center(g), axis)
+    for (name, g, make, source, symmetry, fold) in (
+        ("3-fold", disc(3), wave(ScalarHelmholtz), centered, (:c3,), 3),
+        ("5-fold", disc(5), wave(ScalarHelmholtz), centered, (:c5,), 5),
+        ("8-fold and mirror", disc(8), wave(ScalarHelmholtz), centered, (:c8, :mirror_y), 16),
+        ("H_z, 8-fold", disc(8), wave(TEHelmholtz), centered, (:c8,), 8),
+        (
+            "source off center on a mirror",
+            disc(8),
+            wave(ScalarHelmholtz),
+            (g, P) -> point_source(g, (0.3, π / 2)),
+            (:c8, :mirror_y),
+            2,
+        ),
+        ("diagonal mirror", square, wave(ScalarHelmholtz), centered, (diagonal,), 1.8),
+        (
+            "force along y, c4 and mirror",
+            square,
+            plate,
+            (g, P) -> point_force(g, center(g), (0.0, 1.0)),
+            (:c4, :mirror_x),
+            3.5,
+        ),
+        (
+            "force along the diagonal, c4 and mirror",
+            square,
+            plate,
+            (g, P) -> point_force(g, center(g), (1.0, 1.0)),
+            (:c4, :mirror_x),
+            3.5,
+        ),
+        ("Maxwell, dipole along z, c4", cube, wave(Maxwell3D), dipole(3), (:c4, :mirror_z), 7),
+        ("Maxwell, dipole along x, c4", cube, wave(Maxwell3D), dipole(1), (:c4, :mirror_x, :mirror_z), 7),
+        ("Maxwell, dipole along z, cubic", cube, wave(Maxwell3D), dipole(3), (:c4, :mirror_x, third), 14),
+    )
+        @testset "$name" begin
+            P = make(g)
+            b, elastic = source(g, P), P isa Elasticity2D
+            d = DesignRegion(
+                g,
+                ball_mask(g, length(size(g)) == 3 ? 0.42 : 0.6);
+                ε_min = elastic ? 0.1 : 1,
+                ε_max = elastic ? 1 + 0.01im : 6 + 0.01im,
+                filter_radius = 0.2,
+                symmetry,
+            )
+            c, full = CavityProblem(P, d, b, 2π), CavityProblem(P, d, b, 2π; symmetry_reduction = false)
+            @test c.physics isa SymmetryReduced
+            @test system_size(c.physics) <= 1.01 * system_size(full.physics) / fold
+            p = 0.3 .+ 0.4rand(MersenneTwister(8), length(d))
+            ε = material(P, d, p)
+            K = stiffness(c.physics, ε)
+            @test norm(K - transpose(K)) <= 1e-12 * norm(K)
+            @test ldos(c.physics, ε, 2π, c.source) ≈ ldos(P, ε, 2π, full.source) rtol = 1e-8
+            g1, g2 = zeros(length(p)), zeros(length(p))
+            objective = PoleObjective(c)
+            @test objective(p, g1) ≈ PoleObjective(full)(p, g2) rtol = 1e-7
+            @test g1 ≈ g2 rtol = 1e-6
+            @test check_gradient(x -> objective(x, zeros(length(x))), g1, p; rtol = 1e-4)
+        end
+    end
+    # what is not a symmetry of the grid or no symmetry at all
+    for bad in (:c3, :mirror_z, :c0, :turn, [1 0; 1 1], [1 0 0; 0 1 0; 0 0 1])
+        @test_throws ArgumentError DesignRegion(square, ball_mask(square, 0.6); symmetry = bad)
+    end
+end
+
+@testset "bound with fewer symmetries in the field than in the design" begin
+    g = Grid((1.4, 1.4); resolution = 10, dpml = 0.35)
+    d = DesignRegion(g, box_mask(g, 0.8); ε_max = 6 + 0.01im, symmetry = (:c4, :mirror_x))
+    c₀ = center(g)
+    pair = point_source(g, c₀ .+ (0.25, 0)) - point_source(g, c₀ .- (0.25, 0))       # odd in x
+    for b in (point_source(g, c₀ .+ (0.25, 0)), pair)
+        c, full = CavityProblem(g, d, b, 2π), CavityProblem(g, d, b, 2π; symmetry_reduction = false)
+        @test c.physics isa SymmetryReduced
+        @test ldos_bound(c; q_bandwidth = 30, symmetric = true)[1] ≈ ldos_bound(full; q_bandwidth = 30)[1] rtol = 1e-4
+    end
 end

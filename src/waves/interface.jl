@@ -57,9 +57,9 @@ expand_field(::AbstractResonanceProblem, x) = x
 # Weight of the source on each grid node (nothing when the physics has no node map)
 _source_nodes(physics, b) = length(b) == parameter_length(physics) ? abs.(b) : nothing
 
-# Signed orbit maps of the unknowns under grid symmetries with parities χ. A wave type without a
-# method is solved on the full grid.
-function _orbits end
+# Where the unknowns are, seen from the center of the grid, and the axis along which each is the component of a vector (0: a scalar).
+# Symmetries need nothing else (grid/symmetry.jl). A wave type without a method is solved on the full grid.
+_unknowns(::AbstractResonanceProblem) = nothing
 
 """
     system_matrix(prob, ε, ω) = K(ε) - ω² M(ε)

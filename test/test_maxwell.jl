@@ -190,8 +190,7 @@ end
         @test g1 ≈ g2 rtol = 1e-6
         @test o.pole ≈ of.pole rtol = 1e-10
     end
-    # an off-centre source has no parity: the full grid is kept
-    b = dipole_source(P, center(g) .+ (0.1, 0.0, 0.0), 3)
-    @test !(@test_logs (:info, r"no parity") match_mode = :any CavityProblem(P, d, b, ω).physics isa SymmetryReduced)
-    @test_throws ArgumentError edge_symmetry_map(P, (:c4,), (1,))
+    # an off-centre source with no symmetry left: the full grid is kept
+    b = dipole_source(P, center(g) .+ (0.1, 0.1, 0.1), 3)
+    @test !(@test_logs (:info, r"shares none") match_mode = :any CavityProblem(P, d, b, ω).physics isa SymmetryReduced)
 end

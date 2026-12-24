@@ -112,10 +112,4 @@ function AcousticHelmholtz(g::Grid; ω_pml::Real, ρ_solid::Real, κ_solid::Real
     )
 end
 
-# Signed orbit maps of the unknowns of each physics under grid symmetries with parities χ.
-# Scalar node fields: x(image) = χ x.
-function _orbits(physics::Union{ScalarHelmholtz, ScalarWave}, sym, χ)
-    g = physics.grid
-    cart, lin = CartesianIndices(size(g)), LinearIndices(size(g))
-    signed_orbit_map(length(g), [i -> (lin[_image(s, cart[i], g)], c) for (s, c) in zip(sym, χ)])
-end
+_unknowns(physics::Union{ScalarHelmholtz, ScalarWave}) = _points(physics.grid), zeros(Int, length(physics.grid))

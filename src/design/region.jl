@@ -21,8 +21,9 @@ permittivity: symmetry, then filter, then projection, then linear interpolation 
 - `ε_min`, `ε_max`: the two materials. A positive imaginary part is material loss.
 - `filter_radius`: radius of the conic filter, which sets the length scale; 0 turns the filter off.
 - `projection`: for example a [`TanhProjection`](@ref).
-- `symmetry`: any of `:mirror_x`, `:mirror_y`, `:mirror_z`, `:c2` and `:c4`, about the center of the grid (`:mirror`
-  in 1D).
+- `symmetry`: one or several of `:mirror_x`, `:mirror_y`, `:mirror_z` (`:mirror` in 1D), the rotations `:c2`, `:c3`, `:c4`, …, or
+  orthogonal matrices, about the center of the grid. A square grid allows the rotations 2 and 4, a [`PolarGrid`](@ref) every N that
+  divides its number of angles.
 - `fixed_solid`, `fixed_void`: masks of nodes held at `ε_max` or `ε_min`.
 """
 struct DesignRegion{N, P <: AbstractProjection}
@@ -39,7 +40,7 @@ struct DesignRegion{N, P <: AbstractProjection}
     S::SparseMatrixCSC{Float64, Int}
     F::SparseMatrixCSC{Float64, Int}             # the filter on the orbits, `_on_orbits(W, S)`
     G_orbits::Vector{SparseMatrixCSC{Float64, Int}}      # and the gradient
-    symmetry::Tuple{Vararg{Symbol}}
+    symmetry::Tuple
     points::Base.RefValue{Any}                   # `_design_points`, formed on first use
     projected::Base.RefValue{Any}                # `_projected` and `_surface` of the last p
     surface::Base.RefValue{Any}
@@ -79,7 +80,7 @@ function DesignRegion(
     end
     any(mask) || throw(ArgumentError("design mask is empty"))
     idx = findall(vec(mask))
-    symmetry = symmetry isa Symbol ? (symmetry,) : Tuple(Symbol.(symmetry))
+    symmetry = symmetry isa Union{Symbol, AbstractMatrix} ? (symmetry,) : Tuple(symmetry)
     S = symmetry_map(g, mask, symmetry)
     W = filter_radius > 0 ? conic_filter_matrix(g, mask, filter_radius) : sparse(1.0I, length(idx), length(idx))
     G = uses_spatial_gradient(projection) ? collect(gradient_matrices(g, mask)) : SparseMatrixCSC{Float64, Int}[]

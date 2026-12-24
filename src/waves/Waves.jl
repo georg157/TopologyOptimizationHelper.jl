@@ -5,7 +5,7 @@ The wave equations, one file each: given a material `ε` on the grid, the matric
 module Waves
 
 using LinearAlgebra, SparseArrays
-using ..Grids: Grid, nearest_index, signed_orbit_map, _axis_pairs, _cartesian, _image, _last_links, _n_links, _radial
+using ..Grids: Grid, nearest_index, _axis_pairs, _cartesian, _last_links, _n_links, _points, _radial
 
 include("interface.jl")
 include("linear_matrix.jl")

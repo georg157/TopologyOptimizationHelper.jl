@@ -32,7 +32,7 @@ Upper bound on the LDOS of every structure in the design region, gray or binary,
   the single frequency `ω`; for lossless materials that bound is `Inf`.
 - `clusters`: blocks per axis over which power conservation is imposed. More blocks give a tighter bound and take
   longer.
-- `symmetric`: for a symmetry-reduced problem, bound only the designs with that symmetry. This is much cheaper in 3D.
+- `symmetric`: for a symmetry-reduced problem, bound only the designs with the symmetry of its field. This is much cheaper in 3D.
 
 `info` holds the multipliers, the number of iterations, whether they converged, and `info.design`, design variables
 built from the optimal polarization.
@@ -52,7 +52,7 @@ end
 
 # The dual bound from a factorization F of the background system, the map Pd from its
 # unknowns to the design nodes, and the design-node orbit map Q (identity: any design;
-# symmetry orbits: symmetric designs, whose polarizations are p = Q p̂). The reduced QCQP in p̂
+# the field's symmetry orbits: designs with these symmetries, whose polarizations are p = Q p̂). The reduced QCQP in p̂
 # has the same form with U ← QᵀUQ, e ← Qᵀe, w ← Qᵀw and blocks made of whole orbits.
 function _bound(c, F, Pd, Q, ω̃, clusters)
     d, b = c.design, c.source
@@ -66,7 +66,7 @@ function _bound(c, F, Pd, Q, ω̃, clusters)
     f₀ = imag(dot(b, e))
     ed = transpose(Q) * (Pd * e)
     lin = transpose(Q) * (conj(-1im * ω̃^2) .* conj.(w))       # LDOS = f₀ + Re(lin† p̂)
-    mult = vec(sum(Q; dims = 1))                               # orbit sizes, QᵀQ = diag(mult)
+    mult = vec(sum(abs2, Q; dims = 1))                               # orbit sizes, QᵀQ = diag(mult)
     U = (Δ * ω̃^2) .* (transpose(Q) * GQ)
     U[diagind(U)] .-= mult
     # blocks of whole orbits: the clusters tile the orbits' first nodes (a fundamental domain)
@@ -98,7 +98,7 @@ function _bound_design(d::DesignRegion, κ, U, ed, Δ, lin, blocks, Q, mult)
     u = (ed .+ (U * p .+ mult .* p) ./ Δ) ./ mult
     ρ = [iszero(u[i]) ? 0.0 : clamp(real(p[i] / u[i] / Δ), 0, 1) for i in eachindex(p)]
     ε = copy(d.ε_background)
-    ε[d.indices] .= d.ε_min .+ (Q * ρ) .* (d.ε_max - d.ε_min)
+    ε[d.indices] .= d.ε_min .+ (abs.(Q) * ρ) .* (d.ε_max - d.ε_min)
     density_from_permittivity(d, ε)
 end
 
@@ -122,7 +122,8 @@ function ldos_bound(
     ε₀ = copy(d.ε_background)
     ε₀[d.indices] .= d.ε_min
     F = lu(system_matrix(prob, ε₀, ω̃))
-    _bound(c, F, prob.P[d.indices, :], symmetry_map(d.grid, d.mask, d.symmetry), ω̃, clusters)
+    Pd = prob.P[d.indices, :]
+    _bound(c, F, Pd, Pd[:, vec(any(!iszero, Pd; dims = 1))], ω̃, clusters)
 end
 
 # G Q on the design nodes: G = Pd A⁻¹ Pdᵀ, one solve per column of Q, in blocks

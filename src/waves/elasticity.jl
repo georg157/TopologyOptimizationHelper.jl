@@ -137,19 +137,4 @@ end
 
 _source_nodes(physics::Elasticity2D, b) = abs.(b[1:2:end]) .+ abs.(b[2:2:end])
 
-# Displacements (interleaved ux, uy per node) are polar vectors: a mirror flips the normal
-# component, C2 both, and C4 rotates them, (ux, uy) ↦ (−uy, ux) at the image node.
-function _orbits(physics::Elasticity2D, sym, χ)
-    g = physics.grid
-    cart, lin = CartesianIndices(size(g)), LinearIndices(size(g))
-    maps = map(zip(sym, χ)) do (s, c)
-        function (i)
-            node, comp = fld1(i, 2), mod1(i, 2)
-            J = lin[_image(s, cart[node], g)]
-            s === :c4 && return (2J - 2 + (3 - comp), c * (comp == 1 ? 1 : -1))
-            flip = s === :c2 || (comp == 1 && s in (:mirror, :mirror_x)) || (comp == 2 && s === :mirror_y)
-            (2J - 2 + comp, c * (flip ? -1 : 1))
-        end
-    end
-    signed_orbit_map(system_size(physics), maps)
-end
+_unknowns(physics::Elasticity2D) = repeat(_points(physics.grid); inner = 2), repeat(1:2, length(physics.grid))
