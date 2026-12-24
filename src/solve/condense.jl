@@ -51,7 +51,12 @@ function Condensed(prob::AbstractResonanceProblem, design::DesignRegion, ω::Rea
     end
     keep, out = findall(kept), findall(.!kept)
     rim = findall(>(0), diff(A[out, keep].colptr))
-    fit = _interpolate(λ -> _exterior(prob, ε1, sqrt(λ), out, keep[rim]), ω, Γ, tol)
+    old = Ref{Any}(nothing)           # the analysis of the first sample serves all: same pattern
+    fit = try
+        _interpolate(λ -> _exterior(prob, ε1, sqrt(λ), out, keep[rim], old), ω, Γ, tol)
+    finally
+        _discard(old[])
+    end
     if fit === nothing
         @warn "a sharp resonance outside the design sits near ω: solving on the whole grid"
         keep, rim = collect(1:size(A, 1)), Int[]
@@ -80,22 +85,24 @@ function Condensed(prob::AbstractResonanceProblem, design::DesignRegion, ω::Rea
 end
 
 # Σ(ω²) between the unknowns `rim`: its lower triangle, column by column
-function _exterior(prob, ε, ω, out, rim)
+function _exterior(prob, ε, ω, out, rim, old)
     A = system_matrix(prob, ε, ω)
-    Σ = _eliminated(_FACTORIZE[], A[[out; rim], [out; rim]], length(out))
+    Σ, old[] = _eliminated(_FACTORIZE[], A[[out; rim], [out; rim]], length(out), old[])
     ComplexF64[(Σ[i, j] + Σ[j, i]) / 2 for j in eachindex(rim) for i in j:length(rim)]
 end
 
-# A_IE A_EE⁻¹ A_EI, with E the first `n` unknowns of A and I the others
-function _eliminated(backend, A, n; batch = 64)
+# A_IE A_EE⁻¹ A_EI, with E the first `n` unknowns of A and I the others, and what the next call with the same pattern
+# takes as `old` (`_discard` it after the last)
+function _eliminated(backend, A, n, old = nothing; batch = 64)
     E, I = 1:n, (n + 1):size(A, 1)
-    F, B = _factor(A[E, E]), A[E, I]
+    F, B = backend(A[E, E], old), A[E, I]
     Σ = zeros(ComplexF64, length(I), length(I))
     for js in Iterators.partition(eachindex(I), batch)
         Σ[:, js] = transpose(B) * (F \ Matrix(B[:, js]))
     end
-    Σ
+    Σ, F
 end
+_discard(old) = nothing
 
 # Newton interpolation of f(λ), λ = (ω + iΓt)², on t ∈ [0, 1] at Leja points (each new point
 # is the one farthest, in the product sense, from the earlier ones; the first is t = 0).

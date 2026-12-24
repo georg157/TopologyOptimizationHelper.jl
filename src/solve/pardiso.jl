@@ -56,20 +56,25 @@ end
 
 # Pardiso can stop its factorization at the last unknowns and return their Schur complement,
 # −A_IE A_EE⁻¹ A_EI once A_II is set to zero: about twice as fast as solving for every column
-function _eliminated(P::Backend, A, n)
+function _eliminated(P::Backend, A, n, old = nothing)
     N, nr = size(A, 1), size(A, 1) - n
-    (n == 0 || nr == 0) && return zeros(ComplexF64, nr, nr)
+    (n == 0 || nr == 0) && return zeros(ComplexF64, nr, nr), old
     L = SparseMatrixCSC{ComplexF64, Pardiso.MklInt}(tril(A))
     L.nzval[L.colptr[n + 1]:end] .= 0
-    S, ps = zeros(ComplexF64, nr, nr), _solver(P.threads)
-    set_iparm!(ps, 36, 1)
-    set_perm!(ps, [i > n for i in 1:N])
-    set_phase!(ps, Pardiso.ANALYSIS_NUM_FACT)
+    S, ps = zeros(ComplexF64, nr, nr), old
+    if ps === nothing
+        ps = _solver(P.threads)
+        set_iparm!(ps, 36, 1)
+        set_perm!(ps, [i > n for i in 1:N])
+        set_phase!(ps, Pardiso.ANALYSIS_NUM_FACT)
+    else
+        set_phase!(ps, Pardiso.NUM_FACT)
+    end
     # not `pardiso(...)`, which wants S to be N long
     Pardiso.ccall_pardiso(ps, N, L.nzval, L.colptr, L.rowval, 1, zeros(ComplexF64, N), S)
-    _release(ps)
-    -S
+    -S, ps
 end
+_discard(ps::MKLPardisoSolver) = _release(ps)
 
 # one or many right-hand sides (many at once are several times cheaper each)
 function Base.:\(F::PardisoFactorization, b::AbstractVecOrMat)

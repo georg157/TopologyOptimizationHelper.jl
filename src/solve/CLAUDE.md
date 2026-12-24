@@ -37,7 +37,9 @@ this before touching a factorization, a gradient formula or `Condensed`.
   other backend. Callers only use `F \ r`, with one or several right-hand sides, and
   `_eliminated` for the exterior's Schur complement.
 - A backend is a callable `(A, F_old; dense_block) -> F`; the Pardiso one also has its own `_eliminated` (a partial
-  factorization returns the Schur complement), which halves the set-up of `condense` or better.
+  factorization returns the Schur complement), which halves the set-up of `condense` or better: 1.2 s instead of 19 s in 3D at
+  resolution 20. With UMFPACK nine tenths of that time are the solves for the rim's columns. `_eliminated` returns what its next
+  call takes as `old`; `_discard` it after the last one, or Pardiso's memory leaks.
 - Pardiso factors only the lower triangle: it relies on A = Aᵀ (invariant 3). Its internal
   iterative refinement runs only when it had to perturb a pivot.
 - `set_linear_solver!(:pardiso)` sets BLAS to one thread: with MKL's threads on top of

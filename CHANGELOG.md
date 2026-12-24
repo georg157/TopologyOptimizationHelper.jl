@@ -26,6 +26,8 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a new min
   a fifth less time at resolution 30.
 - Faster: `optimize_binary` analyses the matrix pattern once instead of once per stage and no longer factorizes the best design of
   every stage again. Pardiso factorizations allocate no memory after the first.
+- Faster: the set-up of a 3D problem with Pardiso analyses the matrix pattern once instead of once per sample frequency (10 to
+  20 % less time at resolutions 30 and 36).
 
 ## 0.2.0
 

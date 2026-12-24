@@ -315,7 +315,12 @@ Uriel.Waves.mass_vjp(g::GeneralMass, a...) = Uriel.Waves.mass_vjp(g.P, a...)
         A = system_matrix(TM, ones(ComplexF64, length(g)), ω)
         n = size(A, 1) - 20
         E, I = 1:n, (n + 1):size(A, 1)
-        @test Uriel.Solve._eliminated(backend, A, n) ≈ transpose(A[E, I]) * (lu(A[E, E]) \ Matrix(A[E, I])) rtol = 1e-10
+        exact(A) = transpose(A[E, I]) * (lu(A[E, E]) \ Matrix(A[E, I]))
+        Σ, old = Uriel.Solve._eliminated(backend, A, n)
+        @test Σ ≈ exact(A) rtol = 1e-10
+        A2 = system_matrix(TM, ones(ComplexF64, length(g)), ω + 0.3im)     # same pattern: the analysis is reused
+        @test Uriel.Solve._eliminated(backend, A2, n, old)[1] ≈ exact(A2) rtol = 1e-10
+        Uriel.Solve._discard(old)
     end
     @testset "sharp resonance outside the design: every unknown is kept" begin
         g = Grid(8.0; resolution = 30)
