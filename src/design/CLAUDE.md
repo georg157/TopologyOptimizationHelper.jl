@@ -17,6 +17,8 @@ the projection, symmetry of designs or anything that sizes a design vector.
 - `permittivity` and `design_vjp` filter and project one pixel per orbit: `F` and `G_orbits` map orbit values to orbit values
   (`_on_orbits`), and `S` copies the result to all design nodes. `W` and `G` act on all design nodes, for `surface_average`,
   which needs the components of ∇ρ̃.
+- `_projected`, `_surface` and `_surface_elastic` keep their result for the last `p` (`_remembered`), since an evaluation needs it for the
+  material and for each gradient. Never write to what they return.
 - A projection is a type with a `_project` method returning the value and two derivatives per pixel.
 
 ## Rules

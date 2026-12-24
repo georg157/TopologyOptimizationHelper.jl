@@ -41,6 +41,18 @@ struct DesignRegion{N, P <: AbstractProjection}
     G_orbits::Vector{SparseMatrixCSC{Float64, Int}}      # and the gradient
     symmetry::Tuple{Vararg{Symbol}}
     points::Base.RefValue{Any}                   # `_design_points`, formed on first use
+    projected::Base.RefValue{Any}                # `_projected` and `_surface` of the last p
+    surface::Base.RefValue{Any}
+end
+
+# f(), or what it gave at the last call if `p` and `key` have not changed since. One evaluation of an objective needs the
+# same design for its material and for each gradient. Callers must not write to the result.
+function _remembered(f, cell, p, key = nothing)
+    last = cell[]
+    last !== nothing && last[1] == p && last[2] === key && return last[3]
+    result = f()
+    cell[] = (collect(Float64, p), key, result)
+    result
 end
 
 function DesignRegion(
@@ -88,6 +100,8 @@ function DesignRegion(
         _on_orbits.(G, Ref(S)),
         symmetry,
         Ref{Any}(nothing),
+        Ref{Any}(nothing),
+        Ref{Any}(nothing),
     )
 end
 
@@ -124,6 +138,8 @@ function with_projection(d::DesignRegion{N}, P::AbstractProjection) where {N}
         G_orbits,
         d.symmetry,
         d.points,
+        Ref{Any}(nothing),
+        Ref{Any}(nothing),
     )
 end
 
@@ -139,6 +155,11 @@ _gradient_norm2(d::DesignRegion, x̃) =
     uses_spatial_gradient(d.projection) ? sum(abs2.(G * x̃) for G in d.G_orbits) : zero(x̃)
 # (ρ̂, ∂ρ̂/∂ρ̃, ∂ρ̂/∂|∇ρ̃|²) of every orbit, from its filtered density
 _project_all(d::DesignRegion, x̃) = _project.(Ref(d.projection), x̃, _gradient_norm2(d, x̃), d.pixel_radius)
+# ρ̃ and `_project_all` at p
+_projected(d::DesignRegion, p) = _remembered(d.projected, p) do
+    x̃ = d.F * p
+    x̃, _project_all(d, x̃)
+end::Tuple{Vector{Float64}, Vector{NTuple{3, Float64}}}
 
 """
     filtered_density(design, p) -> ρ̃
@@ -146,9 +167,9 @@ _project_all(d::DesignRegion, x̃) = _project.(Ref(d.projection), x̃, _gradient
 
 One value per design node.
 """
-filtered_density(d::DesignRegion, p) = d.S * (d.F * p)
+filtered_density(d::DesignRegion, p) = d.S * first(_projected(d, p))
 
-projected_density(d::DesignRegion, p) = d.S * first.(_project_all(d, d.F * p))
+projected_density(d::DesignRegion, p) = d.S * first.(last(_projected(d, p)))
 
 """
     permittivity(design, p) -> Vector{ComplexF64}
@@ -170,8 +191,7 @@ Pull back a permittivity gradient through the design map. `gε` is the complex v
 """
 function design_vjp(d::DesignRegion, p, gε)
     gρ̂ = d.S' * real.(gε[d.indices] .* (d.ε_max - d.ε_min))
-    x̃ = d.F * p
-    J = _project_all(d, x̃)
+    x̃, J = _projected(d, p)
     gx̃ = getindex.(J, 2) .* gρ̂
     if uses_spatial_gradient(d.projection)
         w = 2 .* getindex.(J, 3) .* gρ̂            # ∂ρ̂/∂|∇ρ̃|² · 2∇ρ̃ per axis

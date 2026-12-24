@@ -42,15 +42,35 @@ _density_gradient(d::DesignRegion{N}, ρ̃) where {N} =
 The coefficient `a(ε)` of a design in its wave equation: `⟨a⟩` and `T_cc` on every link, then each `T_ab` on every node.
 `coefficient` is the pair of functions `(a, da/dε)`. A link that leaves the design takes the mean of its two nodes.
 """
-function surface_average(d::DesignRegion{N}, p, average, coefficient) where {N}
+surface_average(d::DesignRegion, p, average, coefficient) =
+    _surface_average(d, p, average, coefficient, _surface(d, p, average, coefficient)...)
+
+# The links inside the design and their axes; ∇ρ̃ and `_averages` there and on the nodes
+_surface(d::DesignRegion{N}, p, average, coefficient) where {N} =
+    _remembered(d.surface, p, (average, coefficient)) do
+        links, weights = _design_points(d, average)
+        ρ̃ = filtered_density(d, p)
+        ∇ρ̃ = _density_gradient(d, ρ̃)
+        ∇ρ̃_links = [weights * v for v in ∇ρ̃]
+        on_links = _averages(d, weights * ρ̃, ∇ρ̃_links, coefficient)
+        on_nodes = _averages(d, ρ̃, ∇ρ̃, coefficient)
+        links, weights, _link_axis(d.grid, links), ∇ρ̃, ∇ρ̃_links, on_links, on_nodes
+    end
+
+function _surface_average(
+    d::DesignRegion{N},
+    p,
+    average,
+    coefficient,
+    links,
+    _,
+    axis,
+    ∇ρ̃,
+    ∇ρ̃_links,
+    on_links,
+    on_nodes,
+) where {N}
     pairs = _axis_pairs(Val(N))
-    links, weights = _design_points(d, average)
-    axis = _link_axis(d.grid, links)
-    ρ̃ = filtered_density(d, p)
-    ∇ρ̃ = _density_gradient(d, ρ̃)
-    ∇ρ̃_links = [weights * v for v in ∇ρ̃]
-    on_links = _averages(d, weights * ρ̃, ∇ρ̃_links, coefficient)
-    on_nodes = _averages(d, ρ̃, ∇ρ̃, coefficient)
     mean = ComplexF64.(average * coefficient[1].(permittivity(d, p)))
     mean[links] .= (m[1] for (m, _) in on_links)
     diagonal = zeros(ComplexF64, size(average, 1))
@@ -67,14 +87,23 @@ end
 
 Pull back the derivative `g` of f with respect to `surface_average(design, p, average, coefficient)`.
 """
-function surface_average_vjp(d::DesignRegion{N}, p, average, coefficient, g) where {N}
+surface_average_vjp(d::DesignRegion, p, average, coefficient, g) =
+    _surface_average_vjp(d, p, average, coefficient, g, _surface(d, p, average, coefficient)...)
+function _surface_average_vjp(
+    d::DesignRegion{N},
+    p,
+    average,
+    coefficient,
+    g,
+    links,
+    weights,
+    axis,
+    ∇ρ̃,
+    ∇ρ̃_links,
+    on_links,
+    on_nodes,
+) where {N}
     pairs, n_links = _axis_pairs(Val(N)), size(average, 1)
-    links, weights = _design_points(d, average)
-    axis = _link_axis(d.grid, links)
-    ρ̃ = filtered_density(d, p)
-    ∇ρ̃ = _density_gradient(d, ρ̃)
-    ∇ρ̃_links = [weights * v for v in ∇ρ̃]
-    on_links = _averages(d, weights * ρ̃, ∇ρ̃_links, coefficient)
     # links that leave the design: through ε on the nodes
     g_outer = g[1:n_links]
     g_outer[links] .= 0
@@ -89,7 +118,6 @@ function surface_average_vjp(d::DesignRegion{N}, p, average, coefficient, g) whe
         weights' * (2 .* (g_norm .+ own) .* ∇ρ̃_links[c])
     end
     if !isempty(pairs)
-        on_nodes = _averages(d, ρ̃, ∇ρ̃, coefficient)
         g_off = reshape(g[(2n_links + 1):end], :, length(pairs))[d.indices, :]
         g_excess_nodes = sum(g_off[:, k] .* ∇ρ̃[a] .* ∇ρ̃[b] for (k, (a, b)) in enumerate(pairs))
         gρ̃ .+= [real(gt * t[2]) for (gt, (_, t)) in zip(g_excess_nodes, on_nodes)]
@@ -116,13 +144,22 @@ _quartics_y(x, y) = (zero(x), x^3, 2x^2 * y, 3x * y^2, 4y^3)
 The modulus of a design on every cell of `Elasticity2D`: `Eₕ = 1/⟨1/E⟩` and what the
 strain along a surface feels on top of it. A cell that leaves the design takes the mean of its four nodes for `Eₕ`.
 """
-function surface_average_elastic(d::DesignRegion{2}, p, average, modulus)
-    cells, weights = _design_points(d, average)
-    ρ̃ = filtered_density(d, p)
-    ∇ρ̃ = [weights * v for v in _density_gradient(d, ρ̃)]
+surface_average_elastic(d::DesignRegion{2}, p, average, modulus) =
+    _surface_average_elastic(d, p, average, modulus, _surface_elastic(d, p, average, modulus)...)
+
+# The cells inside the design; ∇ρ̃ and `_averages` there
+_surface_elastic(d::DesignRegion{2}, p, average, modulus) =
+    _remembered(d.surface, p, (average, modulus)) do
+        cells, weights = _design_points(d, average)
+        ρ̃ = filtered_density(d, p)
+        ∇ρ̃ = [weights * v for v in _density_gradient(d, ρ̃)]
+        cells, weights, ∇ρ̃, _averages(d, weights * ρ̃, ∇ρ̃, modulus)
+    end
+
+function _surface_average_elastic(d, p, average, modulus, cells, _, ∇ρ̃, on_cells)
     θ = zeros(ComplexF64, size(average, 1), 6)
     θ[:, 1] .= average * modulus[1].(permittivity(d, p))
-    for (c, x, y, ((mean, _, _), (t, _, _))) in zip(cells, ∇ρ̃..., _averages(d, weights * ρ̃, ∇ρ̃, modulus))
+    for (c, x, y, ((mean, _, _), (t, _, _))) in zip(cells, ∇ρ̃..., on_cells)
         h2 = x^2 + y^2
         θ[c, 1] = mean - h2 * t
         iszero(t) || (θ[c, 2:6] .= t / h2 .* _quartics(x, y))
@@ -135,10 +172,9 @@ end
 
 Pull back the derivative `g` of f with respect to `surface_average_elastic(design, p, average, modulus)`.
 """
-function surface_average_elastic_vjp(d::DesignRegion{2}, p, average, modulus, g)
-    cells, weights = _design_points(d, average)
-    ρ̃ = filtered_density(d, p)
-    ∇ρ̃ = [weights * v for v in _density_gradient(d, ρ̃)]
+surface_average_elastic_vjp(d::DesignRegion{2}, p, average, modulus, g) =
+    _surface_average_elastic_vjp(d, p, average, modulus, g, _surface_elastic(d, p, average, modulus)...)
+function _surface_average_elastic_vjp(d, p, average, modulus, g, cells, weights, ∇ρ̃, on_cells)
     gθ = reshape(g, :, 6)
     # cells that leave the design: through ε on the nodes
     g_outer = gθ[:, 1]
@@ -146,8 +182,7 @@ function surface_average_elastic_vjp(d::DesignRegion{2}, p, average, modulus, g)
     gp = design_vjp(d, p, (transpose(average) * g_outer) .* modulus[2].(permittivity(d, p)))
     # ∂f/∂ρ̃ and ∂f/∂∇ρ̃ on the cells
     gρ̃, gx, gy = zeros(length(cells)), zeros(length(cells)), zeros(length(cells))
-    for (i, (c, x, y, ((_, m′, mₕ), (t, t′, tₕ)))) in
-        enumerate(zip(cells, ∇ρ̃..., _averages(d, weights * ρ̃, ∇ρ̃, modulus)))
+    for (i, (c, x, y, ((_, m′, mₕ), (t, t′, tₕ)))) in enumerate(zip(cells, ∇ρ̃..., on_cells))
         h2, g1 = x^2 + y^2, gθ[c, 1]
         gρ̃[i] = real(g1 * (m′ - h2 * t′))
         iszero(t) && continue

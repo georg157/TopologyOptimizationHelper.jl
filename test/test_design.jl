@@ -89,3 +89,22 @@ let g = Grid((1.0, 1.0, 1.0); resolution = 12), P = TanhProjection(8.0)
     @test permittivity(ds, ps) ≈ permittivity(df, ds.S * ps) rtol = 1e-13
     @test design_vjp(ds, ps, gε) ≈ ds.S' * design_vjp(df, ds.S * ps, gε) rtol = 1e-12
 end
+
+# a design remembers its averages for the last p: a p changed in place, and other wave equations, must not get old ones
+let g = Grid((1.0, 1.0); resolution = 12), ω = 2π, moduli = (x -> 0.1 + 0.9x, x -> 0.9 + 0 * x)
+    new() =
+        DesignRegion(g, box_mask(g, (0.6, 0.6)); ε_max = 6, filter_radius = 0.2, projection = SubpixelProjection(8.0))
+    d, p = new(), rand(MersenneTwister(7), length(new()))
+    waves = (
+        TEHelmholtz(g; ω_pml = ω),
+        AcousticHelmholtz(g; ω_pml = ω, ρ_solid = 3, κ_solid = 2),
+        Elasticity2D(g; ω_pml = ω, modulus = moduli, density = moduli),
+        ScalarHelmholtz(g; ω_pml = ω),
+    )
+    for w in (waves..., waves...)
+        p .= 1 .- p
+        ε = Uriel.Solve.material(w, d, p)
+        @test ε == Uriel.Solve.material(w, new(), p)
+        @test Uriel.Solve.material_vjp(w, d, p, ε) == Uriel.Solve.material_vjp(w, new(), p, ε)
+    end
+end
