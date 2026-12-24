@@ -48,8 +48,9 @@ function _solve_in_span(A, b, V, F; tol = sqrt(eps()), most = 8)
     AQ = transpose(A) * Q              # = A Q, and faster for a sparse A
     last = Inf
     while true
-        v = Q * ((transpose(Q) * AQ) \ (transpose(Q) * b))
-        d = F \ (b - transpose(A) * v)
+        a = (transpose(Q) * AQ) \ (transpose(Q) * b)
+        v = Q * a
+        d = F \ (b - AQ * a)
         e = norm(d) / norm(v)
         e <= tol && return v
         k = most - size(Q, 2)
