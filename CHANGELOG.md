@@ -4,10 +4,13 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a new min
 
 ## Unreleased
 
+- `CylindricalGrid(R, H)`: `Maxwell3D` for 3D structures that are circularly symmetric around z, at the cost of a 2D problem. The dipole sits on the
+  axis and points along it (`azimuthal_order = 0`) or across it (`azimuthal_order = 1`). Scalar waves and sound work too. New mask: `cylinder_mask`.
 - `Grid(L; fine_box, coarsening = 2)`: full resolution around the design only, and coarser cells in the air and the PML. Two 3D Maxwell runs were 2.4 and 5.4
   times as fast.
 - Less memory: only the part of the filter that a symmetric design needs is stored. With three mirrors in 3D a design takes a seventh of the memory
   and a third of the set-up time; on a `PolarGrid` with 8-fold teeth, about a ninth and a fourteenth. Results are the same.
+- Fixed: an optimization that got stuck far from any resonance could end with `SingularException` instead of a result.
 
 ## 0.4.0
 

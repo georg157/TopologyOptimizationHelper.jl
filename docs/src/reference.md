@@ -12,6 +12,7 @@ Every exported function and type, in the order of a typical script. For complete
 | [`box_mask`](@ref) | nodes inside a box |
 | [`ball_mask`](@ref) | nodes inside a ball, disk or interval |
 | [`annulus_mask`](@ref) | nodes inside a ring or shell |
+| [`cylinder_mask`](@ref) | nodes inside a cylinder along z |
 | [`point_source`](@ref) | point source for the scalar equations |
 | [`dipole_source`](@ref) | electric dipole for `Maxwell3D` |
 | [`point_force`](@ref) | point force for `Elasticity2D` |

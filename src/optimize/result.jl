@@ -51,6 +51,8 @@ end
 function _report(c, p, history, code, used, pole = nothing)
     ε = material(c.physics, c.design, p)
     (pole === nothing || !isfinite(pole)) && ((pole,) = source_pole(c.condensed, ε, c.ω, c.source[c.condensed.keep]))
+    # the fit of a poor design can lie far off, and the search from there ends at the static fields, ω = 0
+    abs(pole - c.ω) < c.ω / 2 || (pole = c.ω)
     r = resonance(c.physics, ε, pole; x0 = c.source)
     L = ldos(c.physics, ε, real(r.ω), c.source) / c.ldos_scale
     r = Resonance(r.ω, expand_field(c.physics, r.u), r.converged)   # on the full grid

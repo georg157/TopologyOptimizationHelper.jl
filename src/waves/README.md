@@ -70,5 +70,6 @@ formula relies on it. Loss and PML make them complex and not Hermitian.
 | [`scalar_wave.jl`](scalar_wave.jl) | `TEHelmholtz` (H_z) and `AcousticHelmholtz`, through the general `ScalarWave` |
 | [`elasticity.jl`](elasticity.jl) | `Elasticity2D`: plane-stress mechanical resonators, `point_force` |
 | [`maxwell.jl`](maxwell.jl) | `Maxwell3D`: full-vector light on a Yee grid, `dipole_source` |
+| [`maxwell_cylindrical.jl`](maxwell_cylindrical.jl) | `Maxwell3D` on a `CylindricalGrid`: the same equations around an axis, on (r, z) |
 | [`pml.jl`](pml.jl) | the Laplacian with an absorbing boundary |
 | [`linear_matrix.jl`](linear_matrix.jl) | fast assembly when the design changes `K` |

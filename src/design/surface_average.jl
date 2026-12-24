@@ -51,6 +51,8 @@ _surface(d::DesignRegion{N}, p, average, coefficient) where {N} =
         ρ̃ = filtered_density(d, p)
         ∇ρ̃ = _density_gradient(d, ρ̃)
         ∇ρ̃_links = [weights * v for v in ∇ρ̃]
+        # the field around the axis of a cylindrical grid comes after those along its links: no surface crosses it
+        push!(∇ρ̃_links, zeros(length(links)))
         on_links = _averages(d, weights * ρ̃, ∇ρ̃_links, coefficient, weights * d.pixel_radius)
         on_nodes = _averages(d, ρ̃, ∇ρ̃, coefficient, d.pixel_radius)
         links, weights, _link_axis(d.grid, links), ∇ρ̃, ∇ρ̃_links, on_links, on_nodes

@@ -34,7 +34,7 @@ function material_vjp(p::Maxwell3D, d::DesignRegion, x, g)
     surface_average_vjp(d, x, p.average, _PERMITTIVITY, [slope .* ge; -ge; g[(length(ge) + 1):end]])
 end
 _vacuum(p::Maxwell3D) =
-    [fill(ComplexF64(_compensated(1, p.wave_speed_constant)), system_size(p)); zeros(3length(p.grid))]
+    [fill(ComplexF64(_compensated(1, p.wave_speed_constant)), system_size(p)); zeros(_n_tensor_entries(p))]
 _design_entries(p::Maxwell3D, d::DesignRegion) = _coefficient_entries(p, d)
 
 # [a + c m − T_cc on the links; T_ab on the nodes; m on the nodes]

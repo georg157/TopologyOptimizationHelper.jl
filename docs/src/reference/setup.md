@@ -18,6 +18,11 @@ PolarGrid
 RadialGrid
 ```
 
+## `CylindricalGrid`
+```@docs
+CylindricalGrid
+```
+
 ## `center`
 ```@docs
 center
@@ -36,6 +41,11 @@ ball_mask
 ## `annulus_mask`
 ```@docs
 annulus_mask
+```
+
+## `cylinder_mask`
+```@docs
+cylinder_mask
 ```
 
 ## `point_source`

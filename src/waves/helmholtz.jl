@@ -24,10 +24,11 @@ struct ScalarHelmholtz{N} <: AbstractResonanceProblem
     wave_speed_constant::Float64       # c of the wave-speed correction M = ε(1 − cε)
 end
 
-# ⟨nₐ⁴⟩ over directions is 1, 3/8 and 1/5 in 1D, 2D and 3D. On a radial grid all waves go along r, as in 1D. On a polar grid the
-# cells change with r and a mode's waves have a preferred direction there: the average made the modes of a disc 2–7× worse, so none.
+# ⟨nₐ⁴⟩ over directions is 1, 3/8 and 1/5 in 1D, 2D and 3D. On a radial grid all waves go along r, as in 1D, and on a
+# cylindrical grid along r and z, as in 2D. On a polar grid the cells change with r and a mode's waves have a preferred direction
+# there: the average made the modes of a disc 2–7× worse, so none.
 _wave_speed_constant(g::Grid{N}, ω) where {N} =
-    _cartesian(g) || _radial(g) ? ω^2 / 12 * sum(abs2, g.h) * (1.0, 3 / 8, 1 / 5)[N] : 0.0
+    g.edges[end] !== :periodic ? ω^2 / 12 * sum(abs2, g.h) * (1.0, 3 / 8, 1 / 5)[N] : 0.0
 _wave_speed_constant(p::ScalarHelmholtz) = p.wave_speed_constant
 
 function ScalarHelmholtz(g::Grid; ω_pml::Real, correct_wave_speed::Bool = true)

@@ -84,6 +84,18 @@ nothing # hide
 (with [`point_force`](@ref)) work the same way. A point source in `TEHelmholtz` is a magnetic dipole, and in `AcousticHelmholtz` a
 monopole.
 
+A 3D structure that is circularly symmetric around the z axis, such as a disc or a stack of rings, is only a 2D problem on a
+[`CylindricalGrid`](@ref). The dipole sits on the axis and points along it (`azimuthal_order = 0`) or across it (`azimuthal_order = 1`):
+
+```@example howto
+cylinder = CylindricalGrid(1.0, 1.2; resolution = 20)     # r < 1.0, 0 < z < 1.2
+light = Maxwell3D(cylinder; ω_pml = ω, azimuthal_order = 0)
+rings = DesignRegion(cylinder, cylinder_mask(cylinder, 0.9, 0.8); ε_max = 6, filter_radius = 0.1, symmetry = :mirror_z)
+dipole = dipole_source(light, center(cylinder), 3)        # 3: along z
+best = optimize_binary(CavityProblem(light, rings, dipole, ω), fill(0.5, length(rings)); maxeval = 60)
+best.value                                                # times the LDOS of free space
+```
+
 ## Upper bounds
 
 [`ldos_bound`](@ref) computes a value that no structure in the region can exceed. At a single frequency it is finite only for a

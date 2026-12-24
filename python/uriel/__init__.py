@@ -18,7 +18,8 @@ _to_symbols = jl.seval("x -> Tuple(Symbol(s) for s in x)")
 _callback = jl.seval("(f, T) -> (x...) -> PythonCall.pyconvert(T, f(x...))")
 
 __all__ = [
-    "Grid", "PolarGrid", "RadialGrid", "center", "box_mask", "ball_mask", "annulus_mask",
+    "Grid", "PolarGrid", "RadialGrid", "CylindricalGrid", "center", "box_mask", "ball_mask", "annulus_mask",
+    "cylinder_mask",
     "point_source", "dipole_source", "point_force",
     "ScalarHelmholtz", "TEHelmholtz", "Maxwell3D", "AcousticHelmholtz", "Elasticity2D",
     "DesignRegion", "TanhProjection", "permittivity",
@@ -114,6 +115,13 @@ class RadialGrid(Grid):
         self._wrap(_U.RadialGrid(R, resolution=resolution, dpml=dpml, Rpml=Rpml))
 
 
+class CylindricalGrid(Grid):
+    """Grid of the cylinder r < R, 0 < z < H for 3D structures that are circularly symmetric around z. Points are (r, z)."""
+
+    def __init__(self, R, H, *, resolution=20, dpml=0.5, Rpml=1e-8):
+        self._wrap(_U.CylindricalGrid(R, H, resolution=resolution, dpml=dpml, Rpml=Rpml))
+
+
 def center(grid):
     """Coordinates of the center of the grid."""
     return tuple(float(x) for x in _U.center(grid._jl))
@@ -136,6 +144,11 @@ def ball_mask(grid, radius, *, center=None):
 def annulus_mask(grid, r_inner, r_outer, *, center=None):
     """Marks the nodes at a distance r_inner <= r < r_outer from center."""
     return _array(_U.annulus_mask(grid._jl, r_inner, r_outer, **_center(center)))
+
+
+def cylinder_mask(grid, radius, height, *, center=None):
+    """Marks the nodes strictly inside a cylinder along z, on a 3D Grid or a CylindricalGrid."""
+    return _array(_U.cylinder_mask(grid._jl, radius, height, **_center(center)))
 
 
 def point_source(grid, point, *, amplitude=1.0):
@@ -185,10 +198,14 @@ class TEHelmholtz(_Physics):
 
 
 class Maxwell3D(_Physics):
-    """Full-vector Maxwell equations in 3D. Sources: dipole_source. Arguments as in ScalarHelmholtz."""
+    """Full-vector Maxwell equations in 3D. Sources: dipole_source. Arguments as in ScalarHelmholtz.
 
-    def __init__(self, grid, *, omega_pml, correct_wave_speed=True):
+    azimuthal_order: on a CylindricalGrid only, 0 for a dipole along the axis "z" and 1 for one along "x".
+    """
+
+    def __init__(self, grid, *, omega_pml, correct_wave_speed=True, azimuthal_order=None):
         kwargs = {"ω_pml": omega_pml, "correct_wave_speed": correct_wave_speed}
+        kwargs.update(_given(azimuthal_order=azimuthal_order))
         super().__init__(grid, _U.Maxwell3D, **kwargs)
 
 

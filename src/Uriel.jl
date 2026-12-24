@@ -23,7 +23,18 @@ using .Grids, .Waves, .Design, .Solve, .Optimize, .Bounds
 # Exported: what a script needs. Everything else (the physics interface, filters, gradients and
 # optimizer steps) is documented and reachable through its layer, e.g. `Solve.source_pole`.
 # geometry and sources
-export Grid, PolarGrid, RadialGrid, center, box_mask, ball_mask, annulus_mask, point_source, dipole_source, point_force
+export Grid,
+    PolarGrid,
+    RadialGrid,
+    CylindricalGrid,
+    center,
+    box_mask,
+    ball_mask,
+    annulus_mask,
+    cylinder_mask,
+    point_source,
+    dipole_source,
+    point_force
 # physics
 export ScalarHelmholtz, TEHelmholtz, AcousticHelmholtz, Elasticity2D, Maxwell3D
 # designs

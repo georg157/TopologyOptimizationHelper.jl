@@ -26,6 +26,7 @@ import ..Waves:
     _coefficients_vjp,
     _compensated,
     _compensated_slope,
+    _n_tensor_entries,
     _wave_speed_constant,
     _linear_mass,
     _linear_stiffness,

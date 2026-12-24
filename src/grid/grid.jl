@@ -39,11 +39,12 @@ struct Grid{N}
     h::NTuple{N, Float64}         # spacing per axis
     edges::NTuple{N, Symbol}      # of each axis: :pml (both ends), :radius (from the origin out to a PML) or :periodic
     scales::Function              # coordinates ↦ length of a unit step along each axis, those without nodes last
-    position::Function            # coordinates ↦ point in the plane
+    position::Function            # coordinates ↦ point in the line, the plane or space
     uneven::NTuple{N, Vector{Float64}}    # wall, nodes, wall of an axis with uneven spacing, from the first wall; empty if even
 end
 _cartesian(g::Grid) = all(==(:pml), g.edges)
 _radial(g::Grid) = g.edges == (:radius,)
+_cylindrical(g::Grid) = g.edges == (:radius, :pml)
 _even(g::Grid) = all(isempty, g.uneven)
 
 function Grid(
@@ -175,6 +176,33 @@ function RadialGrid(R::Real; resolution::Real = 20, dpml::Real = 0.5, Rpml::Real
     )
 end
 
+"""
+    CylindricalGrid(R, H; resolution=20, dpml=0.5, Rpml=1e-8)
+
+Grid of the cylinder `r < R`, `0 < z < H` in 3D, surrounded by a PML, for structures that are circularly symmetric around the z axis. They
+depend on `(r, z)` alone, so a 3D problem has the size of a 2D one: every node stands for a ring. Points are given as `(r, z)`.
+
+Works with [`Maxwell3D`](@ref), for dipoles on the axis, and with [`ScalarHelmholtz`](@ref), [`TEHelmholtz`](@ref) and
+[`AcousticHelmholtz`](@ref), for circularly symmetric waves. The symmetry of a design can be `:mirror_z`. The keywords are those of
+[`Grid`](@ref).
+"""
+function CylindricalGrid(R::Real, H::Real; resolution::Real = 20, dpml::Real = 0.5, Rpml::Real = 1e-8)
+    nr, hr = _radius_axis(R, resolution, dpml, Rpml)
+    z = Grid(H; resolution, dpml, Rpml)
+    Grid{2}(
+        (Float64(R), Float64(H)),
+        Float64(dpml),
+        Float64(Rpml),
+        Float64(resolution),
+        (nr, z.n[1]),
+        (hr, z.h[1]),
+        (:radius, :pml),
+        q -> (one(q[1]), one(q[1]), q[1]),
+        q -> (q[1], zero(q[1]), q[2]),
+        (Float64[], Float64[]),
+    )
+end
+
 Base.ndims(::Grid{N}) where {N} = N
 Base.size(g::Grid) = g.n
 Base.length(g::Grid) = prod(g.n)
@@ -202,7 +230,7 @@ function _neighbor(g::Grid{N}, I::CartesianIndex{N}, axis, step) where {N}
     at(a, i) = CartesianIndex(ntuple(d -> d == a ? i : I[d], N))
     g.edges[axis] === :periodic && return at(axis, mod1(i, g.n[axis]))
     if g.edges[axis] === :radius && i == 0
-        return _radial(g) ? I : at(2, mod1(I[2] + g.n[2] ÷ 2, g.n[2]))
+        return g.edges[end] !== :periodic ? I : at(2, mod1(I[2] + g.n[2] ÷ 2, g.n[2]))
     end
     1 <= i <= g.n[axis] ? at(axis, i) : nothing
 end
@@ -220,7 +248,9 @@ function _extent(g::Grid{N}, nodes) where {N}
     end
     x = _positions(g)[cart]
     _radial(g) && return 2maximum(first, x) + g.h[1]
-    maximum(maximum(p[a] for p in x) - minimum(p[a] for p in x) for a in 1:2) + g.h[1]
+    extent(a) = maximum(p[a] for p in x) - minimum(p[a] for p in x)
+    _cylindrical(g) && return max(2maximum(first, x), extent(3)) + g.h[1]
+    max(extent(1), extent(2)) + g.h[1]
 end
 
 """

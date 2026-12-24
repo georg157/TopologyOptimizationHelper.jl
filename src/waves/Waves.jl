@@ -11,12 +11,15 @@ using ..Grids:
     _axis_pairs,
     _cartesian,
     _cell_width,
+    _check_in_box,
+    _cylindrical,
     _even,
     _from_wall,
     _last_links,
     _link_length,
     _n_links,
     _node_number,
+    _point,
     _points,
     _radial
 
@@ -27,6 +30,7 @@ include("helmholtz.jl")     # E_z; scalar waves
 include("scalar_wave.jl")   # H_z (TE) and acoustics
 include("elasticity.jl")    # mechanical resonators
 include("maxwell.jl")       # full-vector 3D
+include("maxwell_cylindrical.jl")   # the same around an axis, on (r, z)
 
 export ScalarHelmholtz, TEHelmholtz, AcousticHelmholtz, Elasticity2D, Maxwell3D
 export dipole_source, point_force

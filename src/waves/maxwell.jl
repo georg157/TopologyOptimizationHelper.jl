@@ -21,6 +21,8 @@
 
 # The curl-curl operator has a large null space (static gradient fields at ω = 0), far from any optical ω, so it does not affect driven solves or
 # resonances near ω.
+const _MaxwellMatrices = Union{Nothing, Tuple{SparseMatrixCSC{ComplexF64, Int}, LinearMatrix}}
+
 """
     Maxwell3D(grid; ω_pml, correct_wave_speed=true)
 
@@ -33,8 +35,8 @@ Full-vector Maxwell equations in 3D, `∇×∇×E − ω²ε(x)E = b`, on a Yee 
 A design's surfaces use the average of `ε` that fits the direction of the field: `⟨ε⟩` along a surface and `1/⟨1/ε⟩`
 across it. An array `ε` given directly has no surfaces: each edge takes the mean of its two nodes.
 """
-struct Maxwell3D <: AbstractResonanceProblem
-    grid::Grid{3}
+struct Maxwell3D{N} <: AbstractResonanceProblem
+    grid::Grid{N}                             # N = 3, or 2 for a CylindricalGrid (maxwell_cylindrical.jl)
     ω_pml::Float64
     curl::SparseMatrixCSC{Float64, Int}       # curl: H faces × E edges
     μinv::Vector{ComplexF64}                  # UPML 1/Λ on the H faces
@@ -43,7 +45,7 @@ struct Maxwell3D <: AbstractResonanceProblem
     wave_speed_constant::Float64              # c of the wave-speed correction ε(1 − cε); 0: uncorrected
     # K = Cᵀdiag(μinv)C and the map of M, formed on first use: a symmetry-reduced
     # problem never keeps them on the full grid (they are several times larger than C)
-    cache::Base.RefValue{Union{Nothing, Tuple{SparseMatrixCSC{ComplexF64, Int}, LinearMatrix}}}
+    cache::Base.RefValue{_MaxwellMatrices}
 end
 
 # 1D pieces along one axis: difference nodes → half nodes ((n+1) × n, Dirichlet walls), the
@@ -52,11 +54,8 @@ function _yee_axis(g::Grid, axis::Integer, ω_pml::Real)
     n = g.n[axis]
     Ltot = g.L[axis] + 2g.dpml
     D = _difference(g, axis)
-    av = spdiagm(n + 1, n, -1 => fill(0.5, n), 0 => fill(0.5, n))
-    av[1, 1] = 1.0
-    av[n + 1, n] = 1.0
     s(ξ) = 1 + im * _pml_sigma(ξ, Ltot, g) / ω_pml
-    (D = D, av = av, node = s.(_from_wall(g, axis, 1:n)), half = s.(_from_wall(g, axis, (0:n) .+ 0.5)))
+    (D = D, av = _link_average(n), node = s.(_from_wall(g, axis, 1:n)), half = s.(_from_wall(g, axis, (0:n) .+ 0.5)))
 end
 
 # kron with x fastest: factors given as (x, y, z)
@@ -99,8 +98,7 @@ function Maxwell3D(g::Grid{3}; ω_pml::Real, correct_wave_speed::Bool = true)
         _kron3(Id[1], sparse(ax[2].av), Id[3])
         _kron3(Id[1], Id[2], sparse(ax[3].av))
     ]
-    cache = Ref{Union{Nothing, Tuple{SparseMatrixCSC{ComplexF64, Int}, LinearMatrix}}}(nothing)
-    Maxwell3D(
+    Maxwell3D{3}(
         g,
         Float64(ω_pml),
         sparse(C),
@@ -108,14 +106,15 @@ function Maxwell3D(g::Grid{3}; ω_pml::Real, correct_wave_speed::Bool = true)
         average,
         Λe,
         correct_wave_speed ? _wave_speed_constant(g, ω_pml) : 0.0,
-        cache,
+        Ref{_MaxwellMatrices}(nothing),
     )
 end
 
 _stiffness_uncached(p::Maxwell3D, ε) =
     SparseMatrixCSC{ComplexF64, Int}(transpose(p.curl) * spdiagm(0 => p.μinv) * p.curl)
-# (K, M's map) on their common pattern. θ = [ε_edges; T_yz; T_xz; T_xy]
-function _matrices_uncached(p::Maxwell3D)
+# (K, M's map) on their common pattern. θ = [ε_edges; T_yz; T_xz; T_xy], or [ε_edges; T_rz] on a cylindrical grid
+_n_tensor_entries(p::Maxwell3D{N}) where {N} = length(_axis_pairs(Val(N))) * length(p.grid)
+function _matrices_uncached(p::Maxwell3D{D}) where {D}
     n, N = system_size(p), length(p.grid)
     rows, cols, coef, vals = collect(1:n), collect(1:n), collect(1:n), copy(p.Λ)
     q = sqrt.(p.Λ)
@@ -126,7 +125,7 @@ function _matrices_uncached(p::Maxwell3D)
         I, c = rowvals(nodes)[k], searchsortedfirst(last_edge, e)
         edges[edges[1, c, I] == 0 ? 1 : 2, c, I] = e
     end
-    for (k, (a, b)) in enumerate(_axis_pairs(Val(3))), I in 1:N
+    for (k, (a, b)) in enumerate(_axis_pairs(Val(D))), I in 1:N
         for (c, c′) in ((a, b), (b, a)), i in view(edges, :, c, I), j in view(edges, :, c′, I)
             push!(rows, i)
             push!(cols, j)
@@ -135,7 +134,7 @@ function _matrices_uncached(p::Maxwell3D)
         end
     end
     K = _stiffness_uncached(p, nothing)
-    M = LinearMatrix(n, rows, cols, coef, vals, n + 3N; also = K)
+    M = LinearMatrix(n, rows, cols, coef, vals, n + _n_tensor_entries(p); also = K)
     _on_pattern(K, M.pattern), M
 end
 function _matrices(p::Maxwell3D)
@@ -152,7 +151,7 @@ stiffness(p::Maxwell3D, ε) = _matrices(p)[1]
 stiffness_vjp(p::Maxwell3D, ε, a, c) = zeros(ComplexF64, length(ε))
 _linear_mass(p::Maxwell3D) = _matrices(p)[2]
 _mass_coefficients(p::Maxwell3D, ε) =
-    _on_nodes(p, ε) ? [_compensated.(p.average * vec(ε), p.wave_speed_constant); zeros(3length(p.grid))] : ε
+    _on_nodes(p, ε) ? [_compensated.(p.average * vec(ε), p.wave_speed_constant); zeros(_n_tensor_entries(p))] : ε
 function _mass_coefficients_vjp(p::Maxwell3D, ε, g)
     _on_nodes(p, ε) || return g
     slope = _compensated_slope.(p.average * vec(ε), p.wave_speed_constant)
@@ -162,6 +161,15 @@ mass(p::Maxwell3D, ε) = _assemble(_linear_mass(p), _mass_coefficients(p, ε))
 mass_vjp(p::Maxwell3D, ε, a, c) =
     (L = _linear_mass(p); _mass_coefficients_vjp(p, ε, transpose(L.Φ) * (a[L.I] .* c[L.J])))
 
+# The two of n points next to the position t, counted in points, and the part of a source each gets
+function _shares(t, n)
+    u = clamp(t, 1, n)
+    i0 = min(floor(Int, u), n - 1)
+    f = u - i0
+    f = abs(f) < 1e-9 ? 0.0 : abs(f - 1) < 1e-9 ? 1.0 : abs(f - 0.5) < 1e-9 ? 0.5 : f
+    ((i0, 1 - f), (i0 + 1, f))
+end
+
 # Spread multilinearly over the nearest edges of that component: the weights sum to 1, and a source at the center of a
 # symmetric grid stays symmetric.
 """
@@ -170,7 +178,7 @@ mass_vjp(p::Maxwell3D, ε, a, c) =
 Unit electric point dipole at `point`, polarized along `axis` (1, 2 or 3 for x, y or z). Its LDOS is the
 electric LDOS of that polarization.
 """
-function dipole_source(prob::Maxwell3D, point, axis::Integer)
+function dipole_source(prob::Maxwell3D{3}, point, axis::Integer)
     1 <= axis <= 3 || throw(ArgumentError("axis must be 1, 2 or 3"))
     g = prob.grid
     n = g.n
@@ -181,11 +189,7 @@ function dipole_source(prob::Maxwell3D, point, axis::Integer)
     t = ntuple(a -> _node_number(g, a, x[a]; links = a == axis), 3)
     w = zeros(dims)
     corners = ntuple(3) do a
-        u = clamp(t[a], 1, dims[a])
-        i0 = min(floor(Int, u), dims[a] - 1)
-        f = u - i0
-        f = abs(f) < 1e-9 ? 0.0 : abs(f - 1) < 1e-9 ? 1.0 : abs(f - 0.5) < 1e-9 ? 0.5 : f
-        ((i0, 1 - f), (i0 + 1, f))
+        _shares(t[a], dims[a])
     end
     for c in Iterators.product(corners...)
         v = prod(last, c)
@@ -202,7 +206,7 @@ function dipole_source(prob::Maxwell3D, point, axis::Integer)
 end
 
 # E along axis c sits on the links along c, halfway between two nodes
-function _unknowns(physics::Maxwell3D)
+function _unknowns(physics::Maxwell3D{3})
     g = physics.grid
     along(a, c) = _from_wall(g, a, (1:(g.n[a] + (a == c))) .- (a == c) / 2) .- _from_wall(g, a, (g.n[a] + 1) / 2)
     points = [vec(collect(Iterators.product(ntuple(a -> along(a, c), 3)...))) for c in 1:3]

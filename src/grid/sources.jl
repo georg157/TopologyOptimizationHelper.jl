@@ -33,7 +33,7 @@ function point_source(g::Grid{N}, p; amplitude = 1.0) where {N}
         w = prod(last, corner)
         w == 0 || (b[CartesianIndex(first.(corner))] += amplitude * w)
     end
-    if N == 2 && g.edges[1] === :radius && p[1] < g.h[1] / 2       # inside the first ring: its mean is the value at the origin
+    if g.edges == (:radius, :periodic) && p[1] < g.h[1] / 2       # inside the first ring: its mean is the value at the origin
         near = 2p[1] / g.h[1]
         b .*= near
         b[1, :] .+= amplitude * (1 - near) / g.n[2]

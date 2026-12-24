@@ -3,7 +3,7 @@
 
 Row-normalized conic ("hat") filter `w(r) = max(0, 1 − r/radius)` coupling design nodes
 within `radius` of each other. Rows are normalized over in-mask neighbors only, so the
-filter neither wraps around nor leaks into fixed regions. On a polar grid each node weighs with the area of its cell.
+filter neither wraps around nor leaks into fixed regions. On a grid with a radius each node weighs with the volume of its cell.
 `nodes` selects the design nodes whose filtered values are wanted, one row each.
 """
 function conic_filter_matrix(g::Grid{N}, mask::AbstractArray{Bool}, radius::Real, nodes = 1:count(mask)) where {N}
@@ -36,32 +36,39 @@ function conic_filter_matrix(g::Grid{N}, mask::AbstractArray{Bool}, radius::Real
     Diagonal(1 ./ s) * W
 end
 
-# The same filter from the positions of the nodes. The node of a radial grid stands for a ring, spread out here as points, so a
-# radial design is filtered like the same design on a polar grid.
+# The same filter from the positions of the nodes. The node of a radial or cylindrical grid stands for a ring, so its weight is the mean
+# over points around that ring: its design is filtered like the same design on a grid with every angle.
 function _conic_filter_by_position(g::Grid, mask, radius, nodes)
     idx = findall(vec(mask))
     x, volume = _positions(g)[idx], _volume_factor(g)[idx]
-    ring(r) = (m = ceil(Int, 8π * r / g.h[1]);
-    [(r * cos(φ), r * sin(φ)) for φ in range(0, 2π, m + 1)[1:m]])
     bin(p) = floor.(Int, p ./ radius)              # a node sees only its own bin and those around it
-    points = Dict{NTuple{2, Int}, Vector{Tuple{NTuple{2, Float64}, Int, Float64}}}()
-    for j in eachindex(idx)
-        spread = _radial(g) ? ring(x[j][1]) : [x[j]]
-        for p in spread
-            push!(get!(points, bin(p), []), (p, j, volume[j] / length(spread)))
-        end
-    end
+    bins = Dict{eltype(map(bin, x)), Vector{Int}}()
+    foreach(j -> push!(get!(bins, bin(x[j]), Int[]), j), eachindex(x))
+    weight =
+        g.edges[end] === :periodic ? _cone : (p, q, radius) -> _mean_cone(p, q, radius, ceil(Int, 8π * q[1] / g.h[1]))
     rows, cols, vals = Int[], Int[], Float64[]
     for (i, node) in enumerate(nodes),
-        o in Iterators.product(-1:1, -1:1),
-        (p, j, v) in get(points, bin(x[node]) .+ o, ())
+        o in CartesianIndices(map(_ -> -1:1, g.position(center(g)))),
+        j in get(bins, bin(x[node]) .+ Tuple(o), Int[])
 
-        w = 1 - hypot((x[node] .- p)...) / radius
+        w = weight(x[node], x[j], radius)
         w > 0 || continue
         push!(rows, i)
         push!(cols, j)
-        push!(vals, w * v)
+        push!(vals, w * volume[j])
     end
     W = sparse(rows, cols, vals, length(nodes), length(idx))
     Diagonal(1 ./ vec(sum(W; dims = 2))) * W
+end
+_cone(p, q, radius) = max(0.0, 1 - hypot((p .- q)...) / radius)
+# the mean of the cone at p over m points of the ring through q
+function _mean_cone(p, q, radius, m)
+    total = _cone(p, q, radius)
+    for k in 1:(m ÷ 2)
+        sine, cosine = sincospi(2k / m)
+        w = _cone(p, (q[1] * cosine, q[1] * sine, q[3:end]...), radius)
+        w > 0 || break                             # farther around the ring is farther away
+        total += 2k == m ? w : 2w
+    end
+    total / m
 end

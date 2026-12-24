@@ -227,3 +227,15 @@ def test_polar_grids():
     disc = uriel.PolarGrid(0.9, resolution=12, rotations=5)
     wedges = uriel.DesignRegion(disc, uriel.ball_mask(disc, 0.5), eps_max=6, symmetry="c5")
     assert len(wedges) == uriel.ball_mask(disc, 0.5).sum() / 5
+
+
+def test_cylindrical_grid():
+    grid = uriel.CylindricalGrid(0.6, 1.0, resolution=8)
+    mask = uriel.cylinder_mask(grid, 0.45, 0.6)
+    assert mask.shape == grid.shape
+    for order, axis in ((0, "z"), (1, "x")):
+        physics = uriel.Maxwell3D(grid, omega_pml=2 * np.pi, azimuthal_order=order)
+        design = uriel.DesignRegion(grid, mask, eps_max=6, filter_radius=0.2)
+        dipole = uriel.dipole_source(physics, uriel.center(grid), axis)
+        problem = uriel.CavityProblem(physics, design, dipole, 2 * np.pi)
+        assert uriel.optimize_binary(problem, np.full(len(design), 0.5), maxeval=20).value > 0

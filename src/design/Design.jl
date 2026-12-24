@@ -7,6 +7,7 @@ module Design
 
 using LinearAlgebra, SparseArrays
 using ..Grids:
+    center,
     Grid,
     coordinates,
     symmetry_map,
@@ -17,7 +18,6 @@ using ..Grids:
     _last_links,
     _neighbor,
     _positions,
-    _radial,
     _volume_factor
 
 include("projection.jl")

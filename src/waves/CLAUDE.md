@@ -38,10 +38,12 @@ a wave type or changing an operator.
 - `Maxwell3D` has a mass that is not diagonal: M = Σθ_f M_f is a `LinearMatrix` (`_linear_mass`) on the pattern of K.
 - `Maxwell3D` (maxwell.jl): the PML is UPML material tensors around an unstretched curl, so
   K = Cᵀdiag(μ̃⁻¹)C is symmetric by construction. Stretching the curl instead breaks symmetry.
+- `Maxwell3D{2}` (maxwell_cylindrical.jl) differs in the constructor, `dipole_source` and `_unknowns` only. Nothing on the axis may enter its curl:
+  with a cell for E_r there, the first cells no longer fit together and the LDOS of a dipole across the axis came out 30 % low on every grid.
 
 ## Tests that guard this
 `test/test_physics.jl` (scalar), `test/test_scalar_wave.jl` (TE, sound), `test/test_elasticity.jl`,
-`test/test_maxwell.jl`, `test/test_meep.jl` (frequency and Q against another code),
+`test/test_maxwell.jl`, `test/test_cylindrical.jl`, `test/test_meep.jl` (frequency and Q against another code),
 `test/test_gradients.jl` (finite differences).
 
 ## Common changes

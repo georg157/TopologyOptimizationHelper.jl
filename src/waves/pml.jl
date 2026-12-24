@@ -90,10 +90,15 @@ function _first_difference(g::Grid, axis::Integer, ω_pml::Real)
     D = _difference(g, axis)
     s(i) = inv(_stretched(g, axis, i, ω_pml)[2])
     G = spdiagm(sqrt.(s.((0:n) .+ 0.5))) * D * spdiagm(sqrt.(s.(1:n)))
-    av = spdiagm(n + 1, n, -1 => fill(0.5, n), 0 => fill(0.5, n))
-    av[1, 1] = 1.0
-    av[n + 1, n] = 1.0
-    G, av
+    G, _link_average(n)
+end
+
+# Mean over the two nodes of a link. The first and the last link have one node.
+function _link_average(n::Integer)
+    average = spdiagm(n + 1, n, -1 => fill(0.5, n), 0 => fill(0.5, n))
+    average[1, 1] = 1.0
+    average[n + 1, n] = 1.0
+    average
 end
 
 # The gradient on the links of every axis (x fastest in every block), so that GᵀG = −∇², and the link ← node average
