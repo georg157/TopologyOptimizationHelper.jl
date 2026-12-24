@@ -14,6 +14,9 @@ the projection, symmetry of designs or anything that sizes a design vector.
   ⟨a⟩ − (⟨a⟩ − 1/⟨1/a⟩) n nᵀ of the wave equation's coefficient a(ε), in 1D, 2D and 3D (`Maxwell3D`, `TEHelmholtz`,
   `AcousticHelmholtz`), and the elastic version for `Elasticity2D`. For E_z the second term vanishes and `permittivity` is all there is. Keep the two in step: a change to
   the fill, radius, β or η in `_project` needs the same change in `_mean_and_excess`.
+- `permittivity` and `design_vjp` filter and project one pixel per orbit: `F` and `G_orbits` map orbit values to orbit values
+  (`_on_orbits`), and `S` copies the result to all design nodes. `W` and `G` act on all design nodes, for `surface_average`,
+  which needs the components of ∇ρ̃.
 - A projection is a type with a `_project` method returning the value and two derivatives per pixel.
 
 ## Rules

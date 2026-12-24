@@ -80,3 +80,12 @@ df = DesignRegion(gs, ms; ε_max = 9, fixed_solid = core, fixed_void = gap, symm
 @test count(df.mask) == nd - count(core) - count(gap)
 εf = permittivity(df, rand(MersenneTwister(6), length(df)))
 @test all(εf[vec(core)] .== 9) && all(εf[vec(gap)] .== 1)
+
+# one pixel per orbit gives the same as the filter on every pixel
+let g = Grid((1.0, 1.0, 1.0); resolution = 12), P = TanhProjection(8.0)
+    ds = DesignRegion(g, box_mask(g, (0.8, 0.8, 0.8)); filter_radius = 0.2, projection = P, symmetry = (:c4, :mirror_z))
+    df = DesignRegion(g, box_mask(g, (0.8, 0.8, 0.8)); filter_radius = 0.2, projection = P)
+    ps, gε = rand(MersenneTwister(5), length(ds)), randn(MersenneTwister(6), ComplexF64, length(g))
+    @test permittivity(ds, ps) ≈ permittivity(df, ds.S * ps) rtol = 1e-13
+    @test design_vjp(ds, ps, gε) ≈ ds.S' * design_vjp(df, ds.S * ps, gε) rtol = 1e-12
+end

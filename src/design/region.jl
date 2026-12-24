@@ -34,9 +34,11 @@ struct DesignRegion{N, P <: AbstractProjection}
     ε_max::ComplexF64
     W::SparseMatrixCSC{Float64, Int}
     projection::P
-    G::Vector{SparseMatrixCSC{Float64, Int}}     # spatial-gradient operators, one per axis (subpixel only)
+    G::Vector{SparseMatrixCSC{Float64, Int}}     # spatial gradient, one per axis (subpixel only)
     pixel_radius::Float64
     S::SparseMatrixCSC{Float64, Int}
+    F::SparseMatrixCSC{Float64, Int}             # the filter on the orbits, `_on_orbits(W, S)`
+    G_orbits::Vector{SparseMatrixCSC{Float64, Int}}      # and the gradient
     symmetry::Tuple{Vararg{Symbol}}
     points::Base.RefValue{Any}                   # `_design_points`, formed on first use
 end
@@ -82,6 +84,8 @@ function DesignRegion(
         G,
         R,
         S,
+        _on_orbits(W, S),
+        _on_orbits.(G, Ref(S)),
         symmetry,
         Ref{Any}(nothing),
     )
@@ -102,6 +106,7 @@ Copy of `design` with a different projection (e.g. for β-continuation). The fil
 """
 function with_projection(d::DesignRegion{N}, P::AbstractProjection) where {N}
     G = uses_spatial_gradient(P) && isempty(d.G) ? collect(gradient_matrices(d.grid, d.mask)) : d.G
+    G_orbits = length(G) == length(d.G_orbits) ? d.G_orbits : _on_orbits.(G, Ref(d.S))
     R = P isa SubpixelProjection ? P.radius_factor * minimum(d.grid.h) : 0.0
     DesignRegion{N, typeof(P)}(
         d.grid,
@@ -115,6 +120,8 @@ function with_projection(d::DesignRegion{N}, P::AbstractProjection) where {N}
         G,
         R,
         d.S,
+        d.F,
+        G_orbits,
         d.symmetry,
         d.points,
     )
@@ -123,17 +130,25 @@ end
 # --------------------------------------------------------------------------------------
 # forward / backward
 
-_gradient_norm2(d::DesignRegion, x̃) = uses_spatial_gradient(d.projection) ? sum(abs2.(G * x̃) for G in d.G) : zero(x̃)
-# (ρ̂, ∂ρ̂/∂ρ̃, ∂ρ̂/∂|∇ρ̃|²) of every pixel
+# Pixels of one symmetry orbit share one density, so the filter and the projection work on one pixel per orbit (an eighth
+# of them with three mirrors) and `S` copies the result to the others. For an operator `A` on the design nodes that
+# commutes with the symmetry, this is `A` from orbit values to orbit values.
+_on_orbits(A, S) = A[rowvals(S)[S.colptr[1:(end - 1)]], :] * S
+# The gradient's components are not symmetric, but |∇ρ̃|² is, and nothing else of them is used here.
+_gradient_norm2(d::DesignRegion, x̃) =
+    uses_spatial_gradient(d.projection) ? sum(abs2.(G * x̃) for G in d.G_orbits) : zero(x̃)
+# (ρ̂, ∂ρ̂/∂ρ̃, ∂ρ̂/∂|∇ρ̃|²) of every orbit, from its filtered density
 _project_all(d::DesignRegion, x̃) = _project.(Ref(d.projection), x̃, _gradient_norm2(d, x̃), d.pixel_radius)
 
 """
     filtered_density(design, p) -> ρ̃
     projected_density(design, p) -> ρ̂
-"""
-filtered_density(d::DesignRegion, p) = d.W * (d.S * p)
 
-projected_density(d::DesignRegion, p) = first.(_project_all(d, filtered_density(d, p)))
+One value per design node.
+"""
+filtered_density(d::DesignRegion, p) = d.S * (d.F * p)
+
+projected_density(d::DesignRegion, p) = d.S * first.(_project_all(d, d.F * p))
 
 """
     permittivity(design, p) -> Vector{ComplexF64}
@@ -154,15 +169,15 @@ Pull back a permittivity gradient through the design map. `gε` is the complex v
 `δf = Re(Σ gε .* δε)` (see the objective functions); returns `∂f/∂p`.
 """
 function design_vjp(d::DesignRegion, p, gε)
-    gρ̂ = real.(gε[d.indices] .* (d.ε_max - d.ε_min))
-    x̃ = filtered_density(d, p)
+    gρ̂ = d.S' * real.(gε[d.indices] .* (d.ε_max - d.ε_min))
+    x̃ = d.F * p
     J = _project_all(d, x̃)
     gx̃ = getindex.(J, 2) .* gρ̂
     if uses_spatial_gradient(d.projection)
         w = 2 .* getindex.(J, 3) .* gρ̂            # ∂ρ̂/∂|∇ρ̃|² · 2∇ρ̃ per axis
-        gx̃ = gx̃ .+ sum(G' * (w .* (G * x̃)) for G in d.G)
+        gx̃ = gx̃ .+ sum(G' * (w .* (G * x̃)) for G in d.G_orbits)
     end
-    d.S' * (d.W' * gx̃)
+    d.F' * gx̃
 end
 
 """
