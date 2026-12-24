@@ -9,6 +9,8 @@ material.
 
 - **Grid.** Evenly spaced nodes. `Grid((Lx, Ly); resolution)` puts `resolution` nodes per unit length;
   with ω = 2π, one unit is one vacuum wavelength. Field arrays have `size(grid)`, x running fastest.
+- **Polar coordinates.** `PolarGrid(R)` is a disc with axes `(r, φ)`; `RadialGrid(R)` keeps `r` only, for circularly symmetric designs.
+  Masks, sources and symmetries work as on a square, with points given as `(r, φ)`.
 - **PML.** A perfectly matched layer of thickness `dpml` surrounds the domain. It is added outside the size
   given to `Grid`.
 - **Mask.** A Boolean array of `size(grid)` that selects nodes. Masks combine with `.&` and `.|`.
@@ -36,7 +38,7 @@ whether the number of nodes is even or odd.
 | file | contents |
 |---|---|
 | [`Grids.jl`](Grids.jl) | the module and its exports |
-| [`grid.jl`](grid.jl) | `Grid` in 1D, 2D or 3D, coordinates, distance to the PML |
+| [`grid.jl`](grid.jl) | `Grid` in 1D, 2D or 3D, `PolarGrid`, `RadialGrid`, coordinates, neighbors, distance to the PML |
 | [`masks.jl`](masks.jl) | boxes, balls and rings as sets of nodes |
 | [`sources.jl`](sources.jl) | `point_source` |
 | [`symmetry.jl`](symmetry.jl) | where a node goes under a mirror or rotation; maps that copy one value to a whole orbit |

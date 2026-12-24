@@ -18,7 +18,7 @@ _to_symbols = jl.seval("x -> Tuple(Symbol(s) for s in x)")
 _callback = jl.seval("(f, T) -> (x...) -> PythonCall.pyconvert(T, f(x...))")
 
 __all__ = [
-    "Grid", "center", "box_mask", "ball_mask", "annulus_mask",
+    "Grid", "PolarGrid", "RadialGrid", "center", "box_mask", "ball_mask", "annulus_mask",
     "point_source", "dipole_source", "point_force",
     "ScalarHelmholtz", "TEHelmholtz", "Maxwell3D", "AcousticHelmholtz", "Elasticity2D",
     "DesignRegion", "TanhProjection", "permittivity",
@@ -78,15 +78,35 @@ class Grid(_Wrapper):
     """
 
     def __init__(self, size, *, resolution=20, dpml=0.5, Rpml=1e-8):
-        super().__init__(_U.Grid(_point(size), resolution=resolution, dpml=dpml, Rpml=Rpml))
+        self._wrap(_U.Grid(_point(size), resolution=resolution, dpml=dpml, Rpml=Rpml))
+
+    def _wrap(self, julia_object):
+        super().__init__(julia_object)
         self.shape = tuple(int(n) for n in self._jl.n)
 
     def __repr__(self):
-        return f"<uriel.Grid {' x '.join(map(str, self.shape))}>"
+        return f"<uriel.{type(self).__name__} {' x '.join(map(str, self.shape))}>"
 
     def coordinates(self):
         """The node coordinates along each axis; the PML starts at 0 and at the domain's length."""
         return tuple(_array(x) for x in _U.Grids.coordinates(self._jl))
+
+
+class PolarGrid(Grid):
+    """Polar grid of the disc r < R in 2D, surrounded by a PML. Points are (r, phi).
+
+    The keyword arguments are those of Grid; resolution counts nodes along r and along the circle r = R.
+    """
+
+    def __init__(self, R, *, resolution=20, dpml=0.5, Rpml=1e-8):
+        self._wrap(_U.PolarGrid(R, resolution=resolution, dpml=dpml, Rpml=Rpml))
+
+
+class RadialGrid(Grid):
+    """The PolarGrid for structures and fields that depend on r alone: a 1D grid of rings."""
+
+    def __init__(self, R, *, resolution=20, dpml=0.5, Rpml=1e-8):
+        self._wrap(_U.RadialGrid(R, resolution=resolution, dpml=dpml, Rpml=Rpml))
 
 
 def center(grid):

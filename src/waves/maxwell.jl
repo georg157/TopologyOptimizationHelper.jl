@@ -122,7 +122,7 @@ function _matrices_uncached(p::Maxwell3D)
     q = sqrt.(p.Λ)
     nodes = sparse(transpose(p.average))
     edges = zeros(Int, 2, 3, N)                              # the two edges of each component at a node
-    last_edge = cumsum([(p.grid.n[c] + 1) * N ÷ p.grid.n[c] for c in 1:3])
+    last_edge = _last_links(p.grid)
     for e in 1:n, k in nzrange(nodes, e)
         I, c = rowvals(nodes)[k], searchsortedfirst(last_edge, e)
         edges[edges[1, c, I] == 0 ? 1 : 2, c, I] = e

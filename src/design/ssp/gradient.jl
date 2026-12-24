@@ -11,15 +11,14 @@ function gradient_matrices(g::Grid{N}, mask::AbstractArray{Bool}) where {N}
     pos = zeros(Int, length(g))
     idx = findall(vec(mask))
     pos[idx] .= 1:length(idx)
-    n = length(idx)
+    n, xs = length(idx), coordinates(g)
+    design_node(I) = I === nothing ? 0 : pos[lin[I]]
     function build(axis)
         rows, cols, vals = Int[], Int[], Float64[]
-        e = CartesianIndex(ntuple(d -> d == axis ? 1 : 0, N))
-        h = g.h[axis]
         for (i, gi) in enumerate(idx)
             I = cart[gi]
-            jp = checkbounds(Bool, cart, I + e) ? pos[lin[I + e]] : 0
-            jm = checkbounds(Bool, cart, I - e) ? pos[lin[I - e]] : 0
+            h = g.h[axis] * g.scales(ntuple(d -> xs[d][I[d]], N))[axis]
+            jp, jm = design_node(_neighbor(g, I, axis, 1)), design_node(_neighbor(g, I, axis, -1))
             if jp > 0 && jm > 0
                 append!(rows, (i, i))
                 append!(cols, (jp, jm))

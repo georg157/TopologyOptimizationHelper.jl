@@ -10,6 +10,9 @@ coordinates, sizes or anything indexed by node.
 - `Grid.L` is the size *without* the PML; `size(grid)` counts nodes *with* it. Coordinates are shifted
   by `-dpml`, so the physical region is about `[0, L]`.
 - Nodes are interior points: `h = (L + 2dpml) / (n + 1)`, walls at both ends hold the field at zero.
+- `edges` says what bounds each axis, `scales` gives the lengths of a unit step along the axes at a point (the metric), `position` the point
+  in the plane. Radial `r` starts half a spacing from 0, so no node sits at the singular point. Ask `_neighbor`, `_last_links` and
+  `_positions` instead of computing with `n` and `h`: the angle wraps around and links are not `n + 1` there.
 - Arrays run x fastest; `vec` gives the ordering all matrices use.
 
 ## Rules
@@ -21,7 +24,8 @@ coordinates, sizes or anything indexed by node.
   (as in the published code). Changing either changes every raw LDOS value; only enhancements would survive.
 
 ## Tests that guard this
-`test/test_grid.jl` (sizes, coordinates, masks, sources), `test/test_design.jl` (symmetry orbits),
+`test/test_grid.jl` (sizes, coordinates, masks, sources), `test/test_polar.jl`
+(polar and radial grids), `test/test_design.jl` (symmetry orbits),
 `test/test_physics.jl` (operators equal the published code, which pins the node layout).
 
 ## Common changes

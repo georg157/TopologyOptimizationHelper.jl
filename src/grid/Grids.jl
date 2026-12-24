@@ -11,6 +11,6 @@ include("masks.jl")
 include("sources.jl")
 include("symmetry.jl")
 
-export Grid, center, box_mask, ball_mask, annulus_mask, point_source
+export Grid, PolarGrid, RadialGrid, center, box_mask, ball_mask, annulus_mask, point_source
 
 end

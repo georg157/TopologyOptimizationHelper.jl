@@ -6,7 +6,17 @@ projection that makes exactly binary designs differentiable.
 module Design
 
 using LinearAlgebra, SparseArrays
-using ..Grids: Grid, symmetry_map, _axis_pairs
+using ..Grids:
+    Grid,
+    coordinates,
+    symmetry_map,
+    _axis_pairs,
+    _cartesian,
+    _last_links,
+    _neighbor,
+    _positions,
+    _radial,
+    _volume_factor
 
 include("projection.jl")
 include("ssp/SSP.jl")

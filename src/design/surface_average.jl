@@ -24,14 +24,13 @@ function _design_points(d::DesignRegion, average)
     inside, weights
 end
 # the axis of each link, those of axis 1 first
-_link_axis(g::Grid{N}, links) where {N} =
-    searchsortedfirst.(Ref(cumsum([(g.n[c] + 1) * length(g) ÷ g.n[c] for c in 1:N])), links)
+_link_axis(g::Grid, links) = searchsortedfirst.(Ref(_last_links(g)), links)
 
 # (⟨a⟩, T/|∇ρ̃|²) with their derivatives in ρ̃ and |∇ρ̃|², where a = value(ε), da/dε = slope(ε)
-function _averages(d::DesignRegion, ρ̃, ∇ρ̃, (value, slope))
+function _averages(d::DesignRegion, ρ̃, ∇ρ̃, (value, slope), pixel_radius)
     ε(ρ) = d.ε_min + (d.ε_max - d.ε_min) * ρ
     a, a′ = ρ -> value(ε(ρ)), ρ -> slope(ε(ρ)) * (d.ε_max - d.ε_min)
-    _mean_and_excess.(Ref(d.projection), ρ̃, sum(abs2.(v) for v in ∇ρ̃), d.pixel_radius, a, a′)
+    _mean_and_excess.(Ref(d.projection), ρ̃, sum(abs2.(v) for v in ∇ρ̃), pixel_radius, a, a′)
 end
 _density_gradient(d::DesignRegion{N}, ρ̃) where {N} =
     uses_spatial_gradient(d.projection) ? [G * ρ̃ for G in d.G] : [zero(ρ̃) for _ in 1:N]
@@ -52,8 +51,8 @@ _surface(d::DesignRegion{N}, p, average, coefficient) where {N} =
         ρ̃ = filtered_density(d, p)
         ∇ρ̃ = _density_gradient(d, ρ̃)
         ∇ρ̃_links = [weights * v for v in ∇ρ̃]
-        on_links = _averages(d, weights * ρ̃, ∇ρ̃_links, coefficient)
-        on_nodes = _averages(d, ρ̃, ∇ρ̃, coefficient)
+        on_links = _averages(d, weights * ρ̃, ∇ρ̃_links, coefficient, weights * d.pixel_radius)
+        on_nodes = _averages(d, ρ̃, ∇ρ̃, coefficient, d.pixel_radius)
         links, weights, _link_axis(d.grid, links), ∇ρ̃, ∇ρ̃_links, on_links, on_nodes
     end
 
@@ -153,7 +152,7 @@ _surface_elastic(d::DesignRegion{2}, p, average, modulus) =
         cells, weights = _design_points(d, average)
         ρ̃ = filtered_density(d, p)
         ∇ρ̃ = [weights * v for v in _density_gradient(d, ρ̃)]
-        cells, weights, ∇ρ̃, _averages(d, weights * ρ̃, ∇ρ̃, modulus)
+        cells, weights, ∇ρ̃, _averages(d, weights * ρ̃, ∇ρ̃, modulus, weights * d.pixel_radius)
     end
 
 function _surface_average_elastic(d, p, average, modulus, cells, _, ∇ρ̃, on_cells)

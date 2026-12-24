@@ -14,7 +14,7 @@ in 1D, scalar waves in 3D.
 
 - `ω_pml`: frequency at which the PML and the wave speed are evaluated, normally the target frequency.
 - `correct_wave_speed`: waves on the grid are too slow, by about (ω√ε h)²/24. `true` compensates by using
-  `ε(1 − cε)`, `c ∝ (ωh)²`, in place of `ε`. `false` gives the plain equations of the published code.
+  `ε(1 − cε)`, `c ∝ (ωh)²`, in place of `ε`. `false` gives the plain equations of the published code. No effect on a [`PolarGrid`](@ref).
 """
 struct ScalarHelmholtz{N} <: AbstractResonanceProblem
     grid::Grid{N}
@@ -24,8 +24,10 @@ struct ScalarHelmholtz{N} <: AbstractResonanceProblem
     wave_speed_constant::Float64       # c of the wave-speed correction M = ε(1 − cε)
 end
 
-# ⟨nₐ⁴⟩ over directions is 1, 3/8 and 1/5 in 1D, 2D and 3D
-_wave_speed_constant(g::Grid{N}, ω) where {N} = ω^2 / 12 * sum(abs2, g.h) * (1.0, 3 / 8, 1 / 5)[N]
+# ⟨nₐ⁴⟩ over directions is 1, 3/8 and 1/5 in 1D, 2D and 3D. On a radial grid all waves go along r, as in 1D. On a polar grid the
+# cells change with r and a mode's waves have a preferred direction there: the average made the modes of a disc 2–7× worse, so none.
+_wave_speed_constant(g::Grid{N}, ω) where {N} =
+    _cartesian(g) || _radial(g) ? ω^2 / 12 * sum(abs2, g.h) * (1.0, 3 / 8, 1 / 5)[N] : 0.0
 _wave_speed_constant(p::ScalarHelmholtz) = p.wave_speed_constant
 
 function ScalarHelmholtz(g::Grid; ω_pml::Real, correct_wave_speed::Bool = true)

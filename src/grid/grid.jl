@@ -1,6 +1,6 @@
-# Cartesian finite-difference grids with a PML on every side.
+# Finite-difference grids: Cartesian with a PML on every side, polar and radial.
 #
-# Layout: the computational box [0, L + 2dpml] along each axis has homogeneous
+# Cartesian layout: the computational box [0, L + 2dpml] along each axis has homogeneous
 # Dirichlet walls at both ends and `n` interior nodes, n = round((L + 2dpml) * resolution),
 # spacing h = (L + 2dpml) / (n + 1). Coordinates are reported shifted by -dpml, so the
 # physical (non-PML) region is roughly [0, L]. This matches the discretization of the
@@ -32,7 +32,12 @@ struct Grid{N}
     resolution::Float64
     n::NTuple{N, Int}             # interior nodes per axis
     h::NTuple{N, Float64}         # spacing per axis
+    edges::NTuple{N, Symbol}      # of each axis: :pml (both ends), :radius (from the origin out to a PML) or :periodic
+    scales::Function              # coordinates ↦ length of a unit step along each axis, those without nodes last
+    position::Function            # coordinates ↦ point in the plane
 end
+_cartesian(g::Grid) = all(==(:pml), g.edges)
+_radial(g::Grid) = g.edges == (:radius,)
 
 function Grid(L::NTuple{N, Real}; resolution::Real = 20, dpml::Real = 0.5, Rpml::Real = 1e-8) where {N}
     resolution > 0 || throw(ArgumentError("resolution must be positive"))
@@ -41,9 +46,68 @@ function Grid(L::NTuple{N, Real}; resolution::Real = 20, dpml::Real = 0.5, Rpml:
     all(>(0), L) || throw(ArgumentError("lengths must be positive"))
     n = ntuple(i -> round(Int, (L[i] + 2dpml) * resolution), N)
     h = ntuple(i -> (L[i] + 2dpml) / (n[i] + 1), N)
-    Grid{N}(Float64.(L), Float64(dpml), Float64(Rpml), Float64(resolution), n, h)
+    unit(q) = map(one, q)
+    Grid{N}(Float64.(L), Float64(dpml), Float64(Rpml), Float64(resolution), n, h, ntuple(_ -> :pml, N), unit, identity)
 end
 Grid(L::Real; kw...) = Grid((L,); kw...)
+
+# Node i of the radius is at r = (i − ½)h: none at r = 0, where the equation is singular, and the face there has no length, so it needs
+# no boundary condition (M.-C. Lai, "A note on finite difference discretizations for Poisson equation on a disk"). The field is zero at
+# R + dpml.
+function _radius_axis(R, resolution, dpml, Rpml)
+    Grid(R; resolution, dpml, Rpml)            # checks the numbers
+    n = round(Int, (R + dpml) * resolution)
+    n, (R + dpml) / (n + 0.5)
+end
+
+"""
+    PolarGrid(R; resolution=20, dpml=0.5, Rpml=1e-8)
+
+Polar grid of the disc `r < R` in 2D, surrounded by a PML. Its axes are `(r, φ)`: points are given as `(r, φ)`, and the
+[`center`](@ref) is the origin.
+
+- `resolution`: nodes per unit length along `r`, and along the circle `r = R`. The nodes get closer toward the center.
+- `dpml`, `Rpml`: as in [`Grid`](@ref).
+
+Works with [`ScalarHelmholtz`](@ref), [`TEHelmholtz`](@ref) and [`AcousticHelmholtz`](@ref). Solutions hold `√r u` instead of the field `u`,
+which keeps the matrices symmetric. The wave speed is not corrected on this grid, so check results at a higher `resolution`.
+"""
+function PolarGrid(R::Real; resolution::Real = 20, dpml::Real = 0.5, Rpml::Real = 1e-8)
+    n, h = _radius_axis(R, resolution, dpml, Rpml)
+    nφ = 4 * ceil(Int, 2π * R * resolution / 4)        # a multiple of 4 has every mirror and quarter turn
+    Grid{2}(
+        (Float64(R), 2π),
+        Float64(dpml),
+        Float64(Rpml),
+        Float64(resolution),
+        (n, nφ),
+        (h, 2π / nφ),
+        (:radius, :periodic),
+        q -> (one(q[1]), q[1]),
+        q -> (q[1] * cos(q[2]), q[1] * sin(q[2])),
+    )
+end
+
+"""
+    RadialGrid(R; resolution=20, dpml=0.5, Rpml=1e-8)
+
+The [`PolarGrid`](@ref) for structures and fields that depend on `r` alone: a 1D grid of rings, for circularly symmetric designs around
+a source at the origin. A source at `r > 0` is a ring. With `correct_wave_speed = false` it gives the results of the polar grid.
+"""
+function RadialGrid(R::Real; resolution::Real = 20, dpml::Real = 0.5, Rpml::Real = 1e-8)
+    n, h = _radius_axis(R, resolution, dpml, Rpml)
+    Grid{1}(
+        (Float64(R),),
+        Float64(dpml),
+        Float64(Rpml),
+        Float64(resolution),
+        (n,),
+        (h,),
+        (:radius,),
+        q -> (one(q[1]), q[1]),
+        q -> (q[1], zero(q[1])),
+    )
+end
 
 Base.ndims(::Grid{N}) where {N} = N
 Base.size(g::Grid) = g.n
@@ -52,27 +116,61 @@ Base.length(g::Grid) = prod(g.n)
 """
     coordinates(grid) -> NTuple of coordinate vectors
 
-Node coordinates along each axis, shifted so that the PML/physical interface sits near 0.
+Node coordinates along each axis, shifted so that the PML/physical interface sits near 0. On a polar grid, `r` and `φ`.
 """
-coordinates(g::Grid{N}) where {N} = ntuple(i -> (1:g.n[i]) .* g.h[i] .- g.dpml, N)
+coordinates(g::Grid{N}) where {N} =
+    ntuple(i -> g.edges[i] === :pml ? (1:g.n[i]) .* g.h[i] .- g.dpml : ((1:g.n[i]) .- 0.5) .* g.h[i], N)
+
+# Arrays of size(grid): the points of the nodes in the plane, and the product of the scales, so that a cell has the volume
+# `_volume_factor` × prod(h)
+_positions(g::Grid) = [g.position(q) for q in Iterators.product(coordinates(g)...)]
+_volume_factor(g::Grid) = [prod(g.scales(q)) for q in Iterators.product(coordinates(g)...)]
+
+# The node next to I along an axis (step ±1), or `nothing` past the last one. Inward from the first ring lies the ring's far side.
+function _neighbor(g::Grid{N}, I::CartesianIndex{N}, axis, step) where {N}
+    i = I[axis] + step
+    at(a, i) = CartesianIndex(ntuple(d -> d == a ? i : I[d], N))
+    g.edges[axis] === :periodic && return at(axis, mod1(i, g.n[axis]))
+    if g.edges[axis] === :radius && i == 0
+        return _radial(g) ? I : at(2, mod1(I[2] + g.n[2] ÷ 2, g.n[2]))
+    end
+    1 <= i <= g.n[axis] ? at(axis, i) : nothing
+end
+
+# Links between neighboring nodes along each axis, those to the walls included
+_n_links(g::Grid, axis) = g.edges[axis] === :periodic ? g.n[axis] : g.n[axis] + 1
+# The last link of each axis, with the links of axis 1 first
+_last_links(g::Grid{N}) where {N} = cumsum(_n_links(g, c) * length(g) ÷ g.n[c] for c in 1:N)
+
+# The largest extent of a set of nodes in the plane
+function _extent(g::Grid{N}, nodes) where {N}
+    cart = CartesianIndices(size(g))[nodes]
+    if _cartesian(g)
+        return maximum((maximum(I[a] for I in cart) - minimum(I[a] for I in cart) + 1) * g.h[a] for a in 1:N)
+    end
+    x = _positions(g)[cart]
+    _radial(g) && return 2maximum(first, x) + g.h[1]
+    maximum(maximum(p[a] for p in x) - minimum(p[a] for p in x) for a in 1:2) + g.h[1]
+end
 
 """
     pml_distance(grid) -> Array
 
 Distance from each node to the PML: the physical region is `[0, L]` along each axis in
-[`coordinates`](@ref), so a node inside the PML has a negative distance.
+[`coordinates`](@ref), so a node inside the PML has a negative distance. On a polar grid it is `r < R`.
 """
 function pml_distance(g::Grid{N}) where {N}
     xs = coordinates(g)
-    [minimum(min(xs[a][I[a]], g.L[a] - xs[a][I[a]]) for a in 1:N) for I in CartesianIndices(size(g))]
+    distance(a, x) = g.edges[a] === :pml ? min(x, g.L[a] - x) : g.edges[a] === :radius ? g.L[a] - x : Inf
+    [minimum(distance(a, xs[a][I[a]]) for a in 1:N) for I in CartesianIndices(size(g))]
 end
 
 """
     center(grid) -> NTuple
 
-Coordinates of the center of the grid.
+Coordinates of the center of the grid: the origin of a polar one.
 """
-center(g::Grid{N}) where {N} = ntuple(i -> (g.n[i] + 1) * g.h[i] / 2 - g.dpml, N)
+center(g::Grid{N}) where {N} = ntuple(i -> g.edges[i] === :pml ? (g.n[i] + 1) * g.h[i] / 2 - g.dpml : 0.0, N)
 
 """
     nearest_index(grid, point) -> CartesianIndex
@@ -82,8 +180,13 @@ Index of the node closest to `point` (a number in 1D or a tuple). The point must
 function nearest_index(g::Grid{N}, p) where {N}
     p = _point(g, p)
     _check_in_box(g, p)
-    CartesianIndex(ntuple(i -> clamp(round(Int, (p[i] + g.dpml) / g.h[i]), 1, g.n[i]), N))
+    CartesianIndex(ntuple(N) do i
+        k = round(Int, _node_number(g, i, p[i]))
+        g.edges[i] === :periodic ? mod1(k, g.n[i]) : clamp(k, 1, g.n[i])
+    end)
 end
+# A coordinate counted in nodes
+_node_number(g::Grid, i, x) = g.edges[i] === :pml ? (x + g.dpml) / g.h[i] : x / g.h[i] + 0.5
 
 # `p` as a tuple with one coordinate per axis
 function _point(::Grid{N}, p) where {N}
@@ -92,8 +195,10 @@ function _point(::Grid{N}, p) where {N}
     p
 end
 
-_check_in_box(g::Grid, p) =
-    all(@. -g.dpml <= p <= g.L + g.dpml) || throw(ArgumentError("the point $p is outside the simulation box"))
+function _check_in_box(g::Grid{N}, p) where {N}
+    inside(i) = g.edges[i] === :periodic || (g.edges[i] === :pml ? -g.dpml : 0) <= p[i] <= g.L[i] + g.dpml
+    all(inside, 1:N) || throw(ArgumentError("the point $p is outside the simulation box"))
+end
 
 # The pairs of different axes: the off-diagonal entries of a symmetric tensor
 _axis_pairs(::Val{1}) = ()

@@ -2,6 +2,11 @@
 
 Versions follow [semantic versioning](https://semver.org): before 1.0, a new minor version can break scripts.
 
+## Unreleased
+
+- `PolarGrid` and `RadialGrid`: polar coordinates for `ScalarHelmholtz`, `TEHelmholtz` and `AcousticHelmholtz`. `RadialGrid` optimizes
+  circularly symmetric designs as a 1D problem. A [proof](proofs/README.md) in Lean covers why the matrices stay symmetric.
+
 ## 0.3.0
 
 - The first optimization in a new session starts in a few seconds instead of about 40: the package is now compiled when it is installed, which takes

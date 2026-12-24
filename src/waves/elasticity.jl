@@ -40,6 +40,7 @@ struct Elasticity2D{E, R} <: AbstractResonanceProblem
 end
 
 function Elasticity2D(g::Grid{2}; ω_pml::Real, modulus, density, ν::Real = 0.3)
+    _cartesian(g) || throw(ArgumentError("Elasticity2D needs a Cartesian `Grid`"))
     nx, ny = g.n
     hx, hy = g.h
     Lx, Ly = g.L .+ 2g.dpml
@@ -144,7 +145,7 @@ function _orbits(physics::Elasticity2D, sym, χ)
     maps = map(zip(sym, χ)) do (s, c)
         function (i)
             node, comp = fld1(i, 2), mod1(i, 2)
-            J = lin[_image(s, cart[node], size(g))]
+            J = lin[_image(s, cart[node], g)]
             s === :c4 && return (2J - 2 + (3 - comp), c * (comp == 1 ? 1 : -1))
             flip = s === :c2 || (comp == 1 && s in (:mirror, :mirror_x)) || (comp == 2 && s === :mirror_y)
             (2J - 2 + comp, c * (flip ? -1 : 1))

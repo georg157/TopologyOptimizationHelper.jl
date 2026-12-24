@@ -10,9 +10,10 @@ _margin(g::Grid) = 1e-9 * minimum(g.h)
 Marks the nodes strictly inside a box. `size` is a number, or a tuple with one length per axis.
 """
 function box_mask(g::Grid{N}, sz; center = center(g)) where {N}
+    _radial(g) && throw(ArgumentError("a box is not circularly symmetric: use ball_mask or annulus_mask"))
     sz = sz isa Number ? ntuple(_ -> sz, N) : _point(g, sz)
-    c, xs, e = _point(g, center), coordinates(g), _margin(g)
-    BitArray([all(abs(xs[d][I[d]] - c[d]) < sz[d] / 2 - e for d in 1:N) for I in CartesianIndices(g.n)])
+    c, e = g.position(_point(g, center)), _margin(g)
+    BitArray([all(abs(x[d] - c[d]) < sz[d] / 2 - e for d in 1:N) for x in _positions(g)])
 end
 
 """
@@ -21,8 +22,8 @@ end
 Marks the nodes strictly inside a ball (a disk in 2D, an interval in 1D).
 """
 function ball_mask(g::Grid{N}, radius; center = center(g)) where {N}
-    c, xs, e = _point(g, center), coordinates(g), _margin(g)
-    BitArray([sqrt(sum(abs2(xs[d][I[d]] - c[d]) for d in 1:N)) < radius - e for I in CartesianIndices(g.n)])
+    c, e = g.position(_point(g, center)), _margin(g)
+    BitArray([sqrt(sum(abs2(x[d] - c[d]) for d in eachindex(c))) < radius - e for x in _positions(g)])
 end
 
 """

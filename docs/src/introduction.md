@@ -95,7 +95,7 @@ frequency. This package replaces the eigenproblem and the constraint by the
 
 ## Discretization and boundaries
 
-- **Grid.** [`Grid`](@ref) is uniform and Cartesian, with ``N = \mathrm{round}((L + 2d)\,\mathtt{resolution})`` interior nodes per axis,
+- **Grid.** [`PolarGrid`](@ref) and [`RadialGrid`](@ref) use polar coordinates. [`Grid`](@ref) is uniform and Cartesian, with ``N = \mathrm{round}((L + 2d)\,\mathtt{resolution})`` interior nodes per axis,
   spacing ``h = (L + 2d)/(N+1)`` and Dirichlet walls behind the absorbing layers of thickness ``d``.
 - **Operators.** Scalar equations use second-order finite differences. `Maxwell3D` uses a Yee grid [4] with the components of
   ``\mathbf{E}`` on the edges. `Elasticity2D` uses bilinear finite elements with a lumped mass matrix.

@@ -8,6 +8,16 @@ them with `.&`, `.|` and `.!`.
 Grid
 ```
 
+## `PolarGrid`
+```@docs
+PolarGrid
+```
+
+## `RadialGrid`
+```@docs
+RadialGrid
+```
+
 ## `center`
 ```@docs
 center

@@ -111,9 +111,5 @@ CavityProblem(g::Grid, design::DesignRegion, b, ω::Real; kw...) =
 # background's response to the source (or, with no dominant mode, an artifact of the one-pole
 # fit, which can then even land in the upper half plane).
 function _transit_width(d::DesignRegion)
-    cart = CartesianIndices(size(d.grid))[d.indices]
-    D = maximum(
-        (maximum(I[a] for I in cart) - minimum(I[a] for I in cart) + 1) * d.grid.h[a] for a in eachindex(d.grid.h)
-    )
-    1 / (sqrt(real(d.ε_max)) * D)
+    1 / (sqrt(real(d.ε_max)) * _extent(d.grid, d.indices))
 end

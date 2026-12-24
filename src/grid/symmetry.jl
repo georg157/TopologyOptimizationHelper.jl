@@ -5,7 +5,13 @@ const SYMMETRIES = (:mirror, :mirror_x, :mirror_y, :mirror_z, :c2, :c4)
 
 # Image of a Cartesian index under a symmetry generator. Mirrors act about the grid
 # center (node i ↔ n+1−i), which is where `center(grid)` places masks by default.
-function _image(sym::Symbol, I::CartesianIndex{N}, n::NTuple{N, Int}) where {N}
+function _image(sym::Symbol, I::CartesianIndex{N}, g::Grid{N}) where {N}
+    n = g.n
+    if g.edges[1] === :radius          # φ ↦ π − φ, −φ, φ + π, φ + π/2
+        j, m = I[2], n[2]
+        j = sym === :mirror_x ? m ÷ 2 + 1 - j : sym === :mirror_y ? m + 1 - j : sym === :c2 ? j + m ÷ 2 : j + m ÷ 4
+        return CartesianIndex(I[1], mod1(j, m))
+    end
     if sym === :mirror || sym === :mirror_x
         return CartesianIndex(ntuple(d -> d == 1 ? n[1] + 1 - I[1] : I[d], N))
     elseif sym === :mirror_y
@@ -38,11 +44,12 @@ function symmetry_map(g::Grid{N}, mask::AbstractArray{Bool}, symmetries) where {
     idx = findall(vec(mask))
     nd = length(idx)
     isempty(symmetries) && return sparse(1.0I, nd, nd)
+    _radial(g) && throw(ArgumentError("a radial grid has every symmetry already"))
     for s in symmetries
         s in SYMMETRIES || throw(ArgumentError("unknown symmetry :$s; expected one of $SYMMETRIES"))
         N == 1 && s ∉ (:mirror, :mirror_x, :c2) && throw(ArgumentError("symmetry :$s needs a 2D grid"))
         N < 3 && s === :mirror_z && throw(ArgumentError("symmetry :mirror_z needs a 3D grid"))
-        if s === :c4 && (g.n[1] != g.n[2] || !isapprox(g.h[1], g.h[2]))
+        if s === :c4 && _cartesian(g) && (g.n[1] != g.n[2] || !isapprox(g.h[1], g.h[2]))
             throw(ArgumentError(":c4 symmetry needs a square grid with equal spacings"))
         end
     end
@@ -53,7 +60,7 @@ function symmetry_map(g::Grid{N}, mask::AbstractArray{Bool}, symmetries) where {
     maps = map(symmetries) do s
         function (i)
             I = cart[idx[i]]
-            J = _image(s, I, size(g))
+            J = _image(s, I, g)
             j = pos[lin[J]]
             j == 0 &&
                 throw(ArgumentError("design mask is not invariant under :$s (node $(Tuple(I)) ↦ $(Tuple(J)))"))

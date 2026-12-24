@@ -1,34 +1,4 @@
-# --------------------------------------------------------------------------------------
 # Design in the stiffness: TE (H_z) polarization  −∇·(ε⁻¹∇)u − ω² u = b
-
-# Symmetrized PML first difference along one axis: G = S′^{1/2} D S^{1/2} ((n+1) × n), so
-# that −∂ₓ(c ∂ₓ) with link coefficients c is Gᵀ diag(c) G (complex symmetric). Also returns
-# the link ← node averaging matrix (a link to the wall sees only its one node).
-function _first_difference(g::Grid, axis::Integer, ω_pml::Real)
-    n, h = g.n[axis], g.h[axis]
-    Ltot = g.L[axis] + 2g.dpml
-    o = fill(1 / h, n)
-    D = spdiagm(n + 1, n, -1 => -o, 0 => o)
-    s(ξ) = inv(1 + im * _pml_sigma(ξ, Ltot, g) / ω_pml)
-    x = (1:n) .* h
-    x′ = ((0:n) .+ 0.5) .* h
-    G = spdiagm(sqrt.(s.(x′))) * D * spdiagm(sqrt.(s.(x)))
-    av = spdiagm(n + 1, n, -1 => fill(0.5, n), 0 => fill(0.5, n))
-    av[1, 1] = 1.0
-    av[n + 1, n] = 1.0
-    G, av
-end
-
-function _gradient_and_average(g::Grid{N}, ω_pml) where {N}
-    # stack the per-axis differences (links of each axis) with x fastest in every block
-    blocks = map(1:N) do axis
-        G1, a1 = _first_difference(g, axis, ω_pml)
-        Is = [sparse(1.0I, n, n) for n in g.n]
-        reduce(kron, [a == axis ? G1 : Is[a] for a in N:-1:1]),
-        reduce(kron, [a == axis ? sparse(a1) : Is[a] for a in N:-1:1])
-    end
-    reduce(vcat, first.(blocks)), reduce(vcat, last.(blocks))
-end
 
 """
     ScalarWave(grid; ω_pml, coefficient, mass, correct_wave_speed=true)
@@ -69,7 +39,7 @@ function ScalarWave(g::Grid{N}; ω_pml::Real, coefficient, mass, correct_wave_sp
         add!(Gt, Gt, link, link, 1)
     end
     # ∂u along each axis at a node: the mean over the two links that meet there
-    ends = [0; cumsum([(g.n[c] + 1) * n ÷ g.n[c] for c in 1:N])]
+    ends = [0; _last_links(g)]
     at_nodes = map(1:N) do c
         links = (ends[c] + 1):ends[c + 1]
         touches = map(x -> x > 0 ? 0.5 : 0.0, average[links, :])
@@ -147,5 +117,5 @@ end
 function _orbits(physics::Union{ScalarHelmholtz, ScalarWave}, sym, χ)
     g = physics.grid
     cart, lin = CartesianIndices(size(g)), LinearIndices(size(g))
-    signed_orbit_map(length(g), [i -> (lin[_image(s, cart[i], size(g))], c) for (s, c) in zip(sym, χ)])
+    signed_orbit_map(length(g), [i -> (lin[_image(s, cart[i], g)], c) for (s, c) in zip(sym, χ)])
 end

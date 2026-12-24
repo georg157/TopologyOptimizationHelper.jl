@@ -210,3 +210,11 @@ def test_julia_errors_reach_python(grid):
         uriel.DesignRegion(grid, np.zeros(grid.shape, bool))
     with pytest.raises(Exception, match="unknown linear solver"):
         uriel.set_linear_solver("nonsense")
+
+
+def test_polar_grids():
+    polar, radial = uriel.PolarGrid(0.9, resolution=12), uriel.RadialGrid(0.9, resolution=12)
+    assert polar.shape == (17, 68) and radial.shape == (17,)
+    for grid in (polar, radial):
+        assert uriel.ball_mask(grid, 0.5).shape == grid.shape
+        assert uriel.point_source(grid, uriel.center(grid)).size == np.prod(grid.shape)
