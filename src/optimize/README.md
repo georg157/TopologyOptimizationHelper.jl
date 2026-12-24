@@ -168,6 +168,10 @@ These variants were measured and dropped. Factors are LDOS ratios to the method 
   gain back. 3D scalar with Pardiso on 4 cores: equal time at resolution 30, 11 % less at 36 (3 starts), 24 % less at 40
   (2 starts). Smaller 3D grids, 2D and Maxwell at resolution 12–16 get no faster or slower. At an error of 10⁻⁴ the
   optimizer ends at other designs.
+- The pole estimate of a retraction for `TEHelmholtz`, `AcousticHelmholtz` and `Elasticity2D`, where the stiffness changes with the
+  design too. It is as accurate as for the other equations and saves 10–33 % of the factorizations, but for the same time the designs
+  are no better: H_z 1.12× (95 % interval 0.96–1.31, 24 starts) at resolution 20 and 1.19× (1.03–1.38, 24 starts) in 16 % more time
+  at 40, sound 1.00× (0.97–1.04, 24 starts) in 2D and 0.97× (0.91–1.05, 12 starts) in 3D, elasticity 0.73× (0.13–4.2, 36 starts).
 - No Newton step where the estimate already puts a trial point within 0.1 half-width: the line search gets stuck on steps of about
   10⁻¹³ in 19 of 24 starts, against 1 of 24 (scalar 3D, ε = 6, resolution 14, 300 solves). Without the estimate, retraction had the
   same flaw: over 12 starts with 1000 solves, 35 % of the evaluations left the design unchanged, now 1 %.
