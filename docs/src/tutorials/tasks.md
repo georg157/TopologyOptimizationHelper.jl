@@ -52,7 +52,8 @@ wedges = DesignRegion(disc, ball_mask(disc, 1.0); ε_max = 6, filter_radius = 0.
 length(wedges)
 ```
 
-For some problems the best cavity breaks the symmetry; see the [Gearbox cavities](../citing.md#Related-work) paper.
+For some problems the best cavity breaks the symmetry; see the [Gearbox cavities](../citing.md#Related-work) paper and
+the example [`gearbox_2d.jl`](https://github.com/georg157/Uriel.jl/blob/main/examples/gearbox_2d.jl).
 
 ## Other wave equations
 
