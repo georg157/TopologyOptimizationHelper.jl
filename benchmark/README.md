@@ -80,7 +80,7 @@ The other columns used the earlier code.
 
 The 2D problem's 3D analogue (`examples/cavity_3d.jl`): 1.6λ cube with 0.5λ PML, 1.4λ
 design region, scalar Helmholtz, source at the center, three mirror symmetries (1/8 of the
-grid), `optimize_binary`, 1000 factorizations, MKL Pardiso. Current code (version 0.2.0), Julia 1.13.4,
+grid), `optimize_binary`, 1000 factorizations, MKL Pardiso. Version 0.2.0, Julia 1.13.4,
 4 cores of an Intel Xeon at 2.1 GHz, one run at a time, times including compilation:
 
 | resolution | unknowns (full grid) | start (seed) | LDOS | Q | time |

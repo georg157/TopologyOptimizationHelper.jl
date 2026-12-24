@@ -4,7 +4,7 @@
         "Uriel": {
             "uuid": "c96a590e-125c-4ccc-bb78-3a997376dcbf",
             "url": "https://github.com/georg157/Uriel.jl",
-            "rev": "a418b14b26152192636dc8a9467305996e09d8da"
+            "rev": "v0.3.0"
         }
     }
 }

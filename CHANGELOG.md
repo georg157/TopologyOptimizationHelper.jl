@@ -2,9 +2,9 @@
 
 Versions follow [semantic versioning](https://semver.org): before 1.0, a new minor version can break scripts.
 
-## Unreleased
+## 0.3.0
 
-- The first optimization in a new session starts in about 2 s instead of 40: the package is now compiled when it is installed, which takes
+- The first optimization in a new session starts in a few seconds instead of about 40: the package is now compiled when it is installed, which takes
   about a minute longer.
 - A [Python interface](python/README.md), with the same names and NumPy arrays.
 - Fixed: an optimization could stop with `SingularException` when every pixel that moves the resonance was at 0 or 1.
