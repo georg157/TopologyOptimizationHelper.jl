@@ -39,5 +39,14 @@ the LDOS enhancement of the same design rebuilt on finer grids, at its own peak:
 The paper reports Q = 16 000 for its 8-fold disc of this size. At resolution 60 one design lost 40 % of its LDOS on a
 finer grid and another kept 97 %, so rebuild a design on a finer grid before you rely on its LDOS.
 
+With `R_out = 3` the same script finds 8-fold teeth with a much stronger resonance:
+
+| disc of radius 3 | LDOS enhancement | Q | at resolution 160 | at 320 |
+|---|---|---|---|---|
+| best rings (from three starts) | 3170 | 7700 | 3170 | not run |
+| 8-fold teeth | 1 060 000 | 3 000 000 | 983 000 | 857 000 |
+
+At resolution 320 the teeth have Q = 2 400 000; the paper reports 4 500 000. This run takes 4 to 5 minutes and 1.7 GB.
+
 The cavity examples follow the setups of Optics Express 34(5), 7629, except `gearbox_2d.jl`. The scripts that reproduce the paper's
 figures with the paper's algorithm are at tag `paper-v1`.
