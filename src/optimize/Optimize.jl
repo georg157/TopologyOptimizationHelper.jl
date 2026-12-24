@@ -35,6 +35,7 @@ using ..Solve:
     _nearby,
     _reduce_symmetric,
     _solve_in_span,
+    Nearby,
     _vacuum
 
 include("problem.jl")

@@ -28,7 +28,7 @@ function optimize_gray(
     verbose::Bool = false,
 )
     c = condense(c)
-    r = _climb_and_ridge(c, p0; maxeval, leave, verbose)
+    r = _climb_and_ridge(c, p0, leave; maxeval, verbose)
     _report(c, r.p, r.history, r.code, r.used, r.pole)
 end
 
@@ -46,11 +46,18 @@ _value(o, p, g) =
     end
 
 # One stage: (best p, its objective f = log L and pole ω̂₀, history, code, pole solves used, last factorization)
-function _climb_and_ridge(c, p0; maxeval, leave, verbose, factorization = nothing)
+function _climb_and_ridge(
+    @nospecialize(c::CavityProblem),
+    p0,
+    @nospecialize(leave);
+    maxeval,
+    verbose,
+    factorization = nothing,
+)
     up, on = PoleObjective(c; factorization), PoleObjective(c; pinned = true)
     used = Ref(0)
     function run(o, p, leave)
-        pb, fb, n, code = lbfgs_box(
+        pb, fb, n, why = lbfgs_box(
             (z, g) -> _value(o, z, g),
             p;
             maxeval = maxeval - used[],
@@ -64,14 +71,14 @@ function _climb_and_ridge(c, p0; maxeval, leave, verbose, factorization = nothin
             ": ",
             n,
             " factorizations, ",
-            code,
+            why,
             ", L = ",
             exp(fb),
             ", ω̂ = ",
             o.pole,
         )
         k = argmax([o.history.value; -Inf])      # `best` is the first evaluation with this value
-        (p = pb, f = fb, pole = isfinite(fb) ? o.history.ω₀[k] : complex(NaN, NaN), code = code)
+        (p = pb, f = fb, pole = isfinite(fb) ? o.history.ω₀[k] : complex(NaN, NaN), code = why)
     end
     # the ridge exists once the target lies within the pole's half-width, |δ| ≤ Γ
     x = run(up, p0, (v, n) -> _resonant(up) && _on_ridge(up.pole, c.ω))

@@ -18,7 +18,8 @@ lists what the layer imports and exports. A module can only use modules loaded b
 between layers does not load.
 
 [`Uriel.jl`](Uriel.jl) loads the layers in this order and
-exports the names a script needs.
+exports the names a script needs. [`precompile.jl`](precompile.jl) then runs small problems, so that the package is compiled when it
+is installed and not at the first call.
 
 ## Data flow
 

@@ -17,12 +17,12 @@ source sees; when no single mode dominates (a gray start) it is an effective, br
 Three solves in all, on one factorization `F` of `A(ε, ω)`; the three fields and A times each are returned too.
 """
 function source_pole(prob::AbstractResonanceProblem, ε, ω, b; F = _factor(system_matrix(prob, ε, ω)))
-    v = F \ b
+    v = (F \ b)::Vector{ComplexF64}
     Mv = _mass_times(prob, ε, v)
-    y = F \ Mv
+    y = (F \ Mv)::Vector{ComplexF64}
     h = _curvature_times(prob, v)      # 0 when A is linear in ω²
     r = _mass_times(prob, ε, y) .+ h
-    w = F \ r
+    w = (F \ r)::Vector{ComplexF64}
     (_pole_gradient(prob, ε, ω, v, y, w, Mv, h)..., hcat(v, y, w), hcat(b, Mv, r))
 end
 
@@ -58,7 +58,7 @@ function _solve_in_span(A, b, V, F; tol = sqrt(eps()), most = 8)
     while true
         a = (transpose(Q) * AQ) \ (transpose(Q) * b)
         v = Q * a
-        d = F \ (b - AQ * a)
+        d = (F \ (b - AQ * a))::Vector{ComplexF64}
         e = norm(d) / norm(v)
         e <= tol && return v
         k = most - size(Q, 2)

@@ -58,7 +58,12 @@ cut by an interface.
 
 The design needs a filter (`filter_radius > 0`).
 """
-function optimize_binary(c::CavityProblem, p0::AbstractVector; maxeval::Integer = 3000, verbose::Bool = false)
+function optimize_binary(
+    @nospecialize(c::CavityProblem),
+    p0::AbstractVector;
+    maxeval::Integer = 3000,
+    verbose::Bool = false,
+)
     c.design.W == I && throw(
         ArgumentError(
             "optimize_binary needs a filtered design (filter_radius > 0): the binary map of unfiltered pixels has no gradient",
@@ -70,7 +75,7 @@ function optimize_binary(c::CavityProblem, p0::AbstractVector; maxeval::Integer 
     F = nothing                  # the last factorization: every stage has the same matrix pattern
     hv, hw = Float64[], ComplexF64[]
     function stage(prob, p, leave)
-        r = _climb_and_ridge(prob, p; maxeval = maxeval - used[], leave, verbose, factorization = F)
+        r = _climb_and_ridge(prob, p, leave; maxeval = maxeval - used[], verbose, factorization = F)
         F = r.factorization
         used[] += r.used
         append!(hv, r.history.value)

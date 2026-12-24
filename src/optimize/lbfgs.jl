@@ -1,5 +1,11 @@
 # Optimization algorithm: bound-constrained L-BFGS.
 
+# A function with a declared result. The optimizer sees one type instead of a new one per closure, so it compiles once.
+struct _Returns{T}
+    f::Any
+end
+(r::_Returns{T})(args...) where {T} = r.f(args...)::T
+
 """
     lbfgs_box(f, p0; maxeval, memory=10, leave=(v, n) -> false)
         -> (p, f(p), evaluations, code)
@@ -30,8 +36,20 @@ function lbfgs_box(
     retract = identity,
     cost = nothing,
 )
+    _lbfgs(
+        _Returns{Float64}(f),
+        clamp.(collect(Float64, p0), 0.0, 1.0),
+        Int(maxeval),
+        Int(memory),
+        _Returns{Bool}(leave),
+        _Returns{Vector{Float64}}(retract),
+        cost === nothing ? nothing : _Returns{Int}(cost),
+    )
+end
+
+function _lbfgs(f, p0, maxeval, memory, leave, retract, cost)
     n = length(p0)
-    nev, best, stop = Ref(0), Ref((-Inf, clamp.(collect(Float64, p0), 0.0, 1.0))), Ref(false)
+    nev, best, stop = Ref(0), Ref((-Inf, p0)), Ref(false)
     more() = nev[] < maxeval && !stop[]
     # minimize φ = −f
     c0 = cost === nothing ? 0 : cost()
@@ -96,7 +114,7 @@ end
 # (Nocedal & Wright, Alg. 3.5 with the zoom of Alg. 3.6, cubic interpolation safeguarded to
 # the middle 80% of the bracket). Sufficient decrease is measured on the actual displacement;
 # the slope at t counts only the coordinates still moving.
-function _wolfe(trial, x0, d, more; c1 = 1e-4, c2 = 0.9)
+function _wolfe(trial::T, x0, d, more::M; c1 = 1e-4, c2 = 0.9) where {T, M}      # T, M: compiled for these functions
     x = x0.z
     s0 = dot(x0.g, d)
     reach = [d[i] > 0 ? (1 - x[i]) / d[i] : d[i] < 0 ? -x[i] / d[i] : Inf for i in eachindex(d)]

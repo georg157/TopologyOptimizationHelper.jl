@@ -23,10 +23,11 @@ function retract(o::PoleObjective, p::AbstractVector; tol = 0.1)
     design, ω = c.design, c.ω
     q = collect(Float64, p)
     δprev = Inf
-    cheap = o.near !== nothing && (o.last === nothing || o.last[1] != q)
+    near, last = o.near, o.last
+    cheap = near !== nothing && (last === nothing || last[1] != q)
     for k in 1:20
         ε = material(c.physics, design, q)
-        pole = cheap ? _estimate_pole(o.near, c.condensed, ε, c.source[c.condensed.keep]) : nothing
+        pole = cheap && near !== nothing ? _estimate_pole(near, c.condensed, ε, c.source[c.condensed.keep]) : nothing
         estimated = pole !== nothing
         estimated || (pole = _pole!(o, q, ε))
         δ, Γ = real(pole[1]) - ω, -imag(pole[1])
@@ -39,7 +40,7 @@ function retract(o::PoleObjective, p::AbstractVector; tol = 0.1)
         estimated || (δprev = δ)
         # minimum-norm Newton step on the free pixels; a pixel the step would push past a
         # bound is held there and the step recomputed without it (exact Newton on the rest)
-        d = material_vjp(c.physics, design, q, pole[2])
+        d = material_vjp(c.physics, design, q, pole[2])::Vector{Float64}
         # d = 0 is not free: with only such pixels left the step would be 0/0
         free = (d .!= 0) .& (q .> 0 .|| δ .* d .> 0) .& (q .< 1 .|| δ .* d .< 0)
         any(free) || break

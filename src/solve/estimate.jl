@@ -45,7 +45,7 @@ function _estimate_pole(N::Nearby, q, ε, b; most = 6, tol = 0.3)
         abs(ω̂ - last) <= tol * abs(imag(ω̂)) && return _pole_gradient(q, ε, ω, U[:, 1], U[:, 2], U[:, 3], Mv, h)
         last = ω̂
         round == most && break
-        D = N.F \ E
+        D = (N.F \ E)::Matrix{ComplexF64}
         AD = E .+ ΔA * D
         s = sqrt.(sum(abs2, D; dims = 1))
         D ./= s

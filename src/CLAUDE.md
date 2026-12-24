@@ -28,6 +28,10 @@ If code seems to need a layer below it, it is in the wrong layer: move the share
   adding an export, update the export block and add a docstring. Aqua checks for
   undefined exports, and JET checks inference (avoid captured variables that are reassigned:
   they become `Core.Box`).
+- [`precompile.jl`](precompile.jl) runs small problems when the package is installed, so that the first optimization of a session
+  starts in 2 s instead of 40. It must never throw. The compiled code is discarded if it compares or adds values whose type Julia
+  could not infer, as soon as another package (PythonCall, for one) defines `>` or `+` for its own types. So give the results of
+  `F \ b` and of functions stored in fields a declared type.
 - Any new differentiable map needs a test in `test/test_gradients.jl`.
 - Loading the package sets BLAS to 1 thread (`__init__`): the BLAS work is level-1 Krylov
   orthogonalization, where threads only cost (measured up to 30× on a loaded machine).

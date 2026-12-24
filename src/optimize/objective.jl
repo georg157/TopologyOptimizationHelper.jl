@@ -19,6 +19,9 @@ Base.showerror(io::IO, e::PrecisionLimitError) = print(
     "(Im ω₀ is at round-off level); add material loss (complex ε_max) to cap Q",
 )
 
+# What `source_pole` returns: the pole, its gradient, the three fields and A times each
+const _Pole = Tuple{ComplexF64, Vector{ComplexF64}, Matrix{ComplexF64}, Matrix{ComplexF64}}
+
 """
     PoleObjective(problem; pinned=false, factorization=nothing)
 
@@ -41,16 +44,16 @@ ridge δ = 0 (see [`retract`](@ref)).
 After each call `o.pole` holds ω̂₀, and `o.history` the per-call `L` and ω̂₀. `factorization` is one of another objective
 of the same problem that is no longer needed: its symbolic analysis is reused, at any projection.
 """
-mutable struct PoleObjective{C <: CavityProblem{<:Any, <:Any, <:Condensed}}
-    problem::C
+mutable struct PoleObjective
+    problem::CavityProblem{<:Any, <:Any, <:Condensed}      # abstract: the optimizer compiles once for all problems
     factorization::Any
     pole::ComplexF64
     pinned::Bool          # on the ridge δ = 0: gradient projected along it (see `retract`)
     factorizations::Int
     history::NamedTuple{(:value, :ω₀), Tuple{Vector{Float64}, Vector{ComplexF64}}}
-    last::Any             # (p, pole) of the last pole solve; reused at the same p only
+    last::Union{Nothing, Tuple{Vector{Float64}, _Pole}}      # (p, pole) of the last pole solve; reused at the same p only
     window::Any           # the last factorization at a window frequency, on the ridge
-    near::Any             # what `_estimate_pole` needs of the last factorized design
+    near::Union{Nothing, Nearby}      # what `_estimate_pole` needs of the last factorized design
     Γt::Float64           # widest window: the transit half-width of the design region (`_transit_width`)
 end
 PoleObjective(c::CavityProblem; pinned = false, factorization = nothing) = PoleObjective(
@@ -69,42 +72,43 @@ PoleObjective(c::CavityProblem; pinned = false, factorization = nothing) = PoleO
 # The source pole at p, reusing the last one if it was solved at the same p
 function _pole!(o::PoleObjective, p, ε)
     c = o.problem
-    if o.last === nothing || o.last[1] != p
-        o.last = o.near = nothing
-        q = c.condensed
-        o.factorization = _factor(q, system_matrix(q, ε, c.ω), o.factorization)
-        o.factorizations += 1
-        o.last = (collect(Float64, p), source_pole(q, ε, c.ω, c.source[q.keep]; F = o.factorization))
-        o.pinned && (o.near = _nearby(q, ε, o.factorization, o.last[2]))
-    end
-    o.last[2]
+    last = o.last
+    last !== nothing && last[1] == p && return last[2]
+    o.last = o.near = nothing
+    q = c.condensed
+    o.factorization = _factor(q, system_matrix(q, ε, c.ω), o.factorization)
+    o.factorizations += 1
+    pole = source_pole(q, ε, c.ω, c.source[q.keep]; F = o.factorization)
+    o.last = (collect(Float64, p), pole)
+    o.pinned && (o.near = _nearby(q, ε, o.factorization, pole))
+    pole
 end
 
 function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
     c = o.problem
     prob, design, ω = c.condensed, c.design, c.ω
     ε = material(c.physics, design, p)
-    ω̂, gω̂, V = _pole!(o, p, ε)
+    ω̂, gω̂, V = _pole!(o, p, ε)::_Pole
     e = ω̂ - ω
     W = min(abs(e), o.Γt)    # never wider than the broadest mode the region can hold
     ωc = ω + im * W
     A, b = system_matrix(prob, ε, ωc), c.source[prob.keep]
     F = o.factorization
-    v = isreal(b) ? _solve_in_span(A, b, V, F) : nothing
+    v = isreal(b) ? _solve_in_span(A, b, V, F)::Union{Nothing, Vector{ComplexF64}} : nothing
     if v === nothing
         if o.near === nothing
             F = o.factorization = _factor(prob, A, F)
         else                        # the next retraction needs the one at ω
             F = o.window = _factor(prob, A, o.window)
         end
-        v = F \ b
+        v = (F \ b)::Vector{ComplexF64}
     end
-    L, gε, _, dW = ldos_gradient(prob, ε, ωc, b; F, v)
+    L, gε, _, dW = ldos_gradient(prob, ε, ωc, b; F, v)::Tuple{Float64, Vector{ComplexF64}, Float64, Float64}
     abs(e) < o.Γt && (gε = gε .+ dW .* ((conj(e) / W) .* gω̂))   # δW = Re(conj(e)/W ⋅ δω̂₀)
     L /= c.ldos_scale
     (isfinite(L) && L > 0) || throw(PrecisionLimitError(L, NaN))
-    g .= material_vjp(c.physics, design, p, gε ./ (c.ldos_scale * L))
-    o.pinned && _tangent!(g, material_vjp(c.physics, design, p, gω̂), p)      # tangent to δ = 0
+    g .= material_vjp(c.physics, design, p, gε ./ (c.ldos_scale * L))::Vector{Float64}
+    o.pinned && _tangent!(g, material_vjp(c.physics, design, p, gω̂)::Vector{Float64}, p)      # tangent to δ = 0
     o.pole = ω̂
     push!(o.history.value, L)
     push!(o.history.ω₀, ω̂)

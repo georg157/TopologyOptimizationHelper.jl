@@ -38,4 +38,6 @@ export ldos, resonance, quality_factor, ldos_bound, set_linear_solver!
 # after loading the package to override.
 __init__() = BLAS.set_num_threads(1)
 
+include("precompile.jl")
+
 end # module
