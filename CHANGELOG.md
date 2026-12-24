@@ -7,6 +7,9 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a new min
 - Fixed: an optimization could stop with `SingularException` when every pixel that moves the resonance was at 0 or 1.
 - Fixed: `set_linear_solver!(:pardiso; threads = 1)` still used every core for small blocks, which made whole optimizations 4 to
   7 times slower. It now runs on one thread and is faster than UMFPACK.
+- Fixed: `box_mask` and `ball_mask` could count a node on their edge as inside on one side only, and the design then failed with
+  "not invariant". A node on the edge is now always outside.
+- Fixed: a point outside the simulation box is an error in `point_source`; it was moved to the nearest node.
 - Changed: `ScalarHelmholtz` corrects the wave speed on the grid, so 1D and 2D (`E_z`) results converge sooner and differ from
   0.2.0 at the same resolution. `ScalarHelmholtz(grid; ω_pml, corrected = false)` gives the previous equations.
 - Changed: cavities with `Maxwell3D` use the same wave-speed correction, and a permittivity tensor in pixels cut by a surface.

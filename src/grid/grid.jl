@@ -68,13 +68,6 @@ function pml_distance(g::Grid{N}) where {N}
 end
 
 """
-    cell_volume(grid)
-
-Volume (length, area) element of one node.
-"""
-cell_volume(g::Grid) = prod(g.h)
-
-"""
     center(grid) -> NTuple
 
 Coordinates of the center of the grid.
@@ -84,10 +77,20 @@ center(g::Grid{N}) where {N} = ntuple(i -> (g.n[i] + 1) * g.h[i] / 2 - g.dpml, N
 """
     nearest_index(grid, point) -> CartesianIndex
 
-Index of the node closest to `point` (a number in 1D or a tuple).
+Index of the node closest to `point` (a number in 1D or a tuple). The point must lie in the box, PML included.
 """
 function nearest_index(g::Grid{N}, p) where {N}
-    p = p isa Number ? (p,) : Tuple(p)
-    length(p) == N || throw(DimensionMismatch("point has $(length(p)) coordinates, grid has $N"))
+    p = _point(g, p)
+    _check_in_box(g, p)
     CartesianIndex(ntuple(i -> clamp(round(Int, (p[i] + g.dpml) / g.h[i]), 1, g.n[i]), N))
 end
+
+# `p` as a tuple with one coordinate per axis
+function _point(::Grid{N}, p) where {N}
+    p = p isa Number ? (p,) : Tuple(p)
+    length(p) == N || throw(DimensionMismatch("got $(length(p)) coordinates, the grid has $N"))
+    p
+end
+
+_check_in_box(g::Grid, p) =
+    all(@. -g.dpml <= p <= g.L + g.dpml) || throw(ArgumentError("the point $p is outside the simulation box"))

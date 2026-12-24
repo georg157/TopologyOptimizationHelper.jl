@@ -13,6 +13,7 @@ coordinates, sizes or anything indexed by node.
 - Arrays run x fastest; `vec` gives the ordering all matrices use.
 
 ## Rules
+- A node on the edge of a mask is outside, with a margin for round-off (`_margin`): otherwise a mask can lose its symmetry.
 - Symmetry maps live here because a design (`symmetry_map`) and a vector field (`signed_orbit_map`)
   both need them. How a wave's components change sign is that wave's business (`_orbits` in `waves/`).
 - Nodes match the published code exactly (`n = round((L + 2dpml) * resolution)`): keep it that way.

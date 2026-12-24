@@ -1,6 +1,6 @@
 using Uriel
 # internal names the tests exercise directly
-using Uriel.Grids: cell_volume, coordinates, nearest_index, pml_distance, pml_mask, symmetry_map
+using Uriel.Grids: coordinates, nearest_index, pml_distance, symmetry_map
 using Uriel.Waves:
     AbstractResonanceProblem,
     ScalarWave,

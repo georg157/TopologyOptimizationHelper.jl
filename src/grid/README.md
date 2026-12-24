@@ -37,6 +37,6 @@ whether the number of nodes is even or odd.
 |---|---|
 | [`Grids.jl`](Grids.jl) | the module and its exports |
 | [`grid.jl`](grid.jl) | `Grid` in 1D, 2D or 3D, coordinates, distance to the PML |
-| [`masks.jl`](masks.jl) | boxes, balls, rings and the PML as sets of nodes |
+| [`masks.jl`](masks.jl) | boxes, balls and rings as sets of nodes |
 | [`sources.jl`](sources.jl) | `point_source` |
 | [`symmetry.jl`](symmetry.jl) | where a node goes under a mirror or rotation; maps that copy one value to a whole orbit |

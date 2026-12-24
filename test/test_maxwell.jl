@@ -52,7 +52,7 @@ end
     P = Maxwell3D(g; ω_pml = ω)
     for axis in (1, 3)
         b = dipole_source(P, center(g), axis)
-        L = vacuum_ldos(P, ω, b) / cell_volume(g)
+        L = vacuum_ldos(P, ω, b) / prod(g.h)
         @test L ≈ ω / 6π rtol = 0.05
     end
 end

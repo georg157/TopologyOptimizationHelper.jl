@@ -19,14 +19,6 @@ function _image(sym::Symbol, I::CartesianIndex{N}, n::NTuple{N, Int}) where {N}
     end
 end
 
-function _find_root!(parent, i)
-    while parent[i] != i
-        parent[i] = parent[parent[i]]
-        i = parent[i]
-    end
-    i
-end
-
 """
     symmetry_map(grid, mask, symmetries) -> SparseMatrixCSC
 
@@ -58,24 +50,17 @@ function symmetry_map(g::Grid{N}, mask::AbstractArray{Bool}, symmetries) where {
     lin = LinearIndices(size(g))
     pos = zeros(Int, length(g))
     pos[idx] .= 1:nd
-    parent = collect(1:nd)
-    for (i, gi) in enumerate(idx), s in symmetries
-        J = _image(s, cart[gi], size(g))
-        j = pos[lin[J]]
-        j == 0 && throw(ArgumentError("design mask is not invariant under :$s (node $(Tuple(cart[gi])) ↦ $(Tuple(J)))"))
-        ri, rj = _find_root!(parent, i), _find_root!(parent, j)
-        ri != rj && (parent[max(ri, rj)] = min(ri, rj))
-    end
-    roots = [_find_root!(parent, i) for i in 1:nd]
-    orbit = zeros(Int, nd)
-    norb = 0
-    for i in 1:nd
-        if roots[i] == i
-            norb += 1
-            orbit[i] = norb
+    maps = map(symmetries) do s
+        function (i)
+            I = cart[idx[i]]
+            J = _image(s, I, size(g))
+            j = pos[lin[J]]
+            j == 0 &&
+                throw(ArgumentError("design mask is not invariant under :$s (node $(Tuple(I)) ↦ $(Tuple(J)))"))
+            j, 1
         end
     end
-    sparse(1:nd, [orbit[r] for r in roots], ones(nd), nd, norb)
+    signed_orbit_map(nd, maps)
 end
 
 """
@@ -84,7 +69,7 @@ end
 Orbit map of the vectors `x` (length `n`) invariant under the given linear maps. Each map is a
 function `i -> (j, s)`: it sends unknown `i` to unknown `j` with sign `s` (`x_j = s x_i` for
 an invariant `x`). Unknowns forced to zero (`x_i = −x_i` around an orbit) belong to no orbit.
-Used for `SymmetryReduced` problems with mirror parities and vector fields.
+Used by `symmetry_map`, and for `SymmetryReduced` problems with mirror parities and vector fields.
 """
 function signed_orbit_map(n::Integer, maps)
     parent, sgn, zero_ = collect(1:n), ones(Int, n), falses(n)

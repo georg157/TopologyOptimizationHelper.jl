@@ -7,7 +7,7 @@
     point_source(grid, point; amplitude=1) -> Vector
 
 Point source at `point`, given as coordinates or as a `CartesianIndex`. Between nodes, the amplitude is shared
-among the surrounding nodes by multilinear interpolation.
+among the surrounding nodes by multilinear interpolation. The point must lie in the box.
 """
 function point_source(g::Grid{N}, p; amplitude = 1.0) where {N}
     b = zeros(typeof(float(amplitude)), size(g))
@@ -15,8 +15,8 @@ function point_source(g::Grid{N}, p; amplitude = 1.0) where {N}
         b[p] = amplitude
         return vec(b)
     end
-    p = p isa Number ? (p,) : Tuple(p)
-    length(p) == N || throw(DimensionMismatch("point has $(length(p)) coordinates, grid has $N"))
+    p = _point(g, p)
+    _check_in_box(g, p)
     # per axis: the node below and the fraction toward the next one, snapped to 0 or ½ when
     # within round-off (a point on a node or exactly midway gives exact, symmetric weights)
     axes = ntuple(N) do i
