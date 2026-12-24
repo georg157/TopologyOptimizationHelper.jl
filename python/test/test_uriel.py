@@ -87,6 +87,16 @@ def test_grid_masks_and_sources(grid):
     assert ((b * x).sum() / 2, (b * y).sum() / 2) == pytest.approx((0.6, 0.4))
 
 
+def test_grid_from_a_map():
+    polar = uriel.PolarGrid(0.6, resolution=10)
+    custom = uriel.Grid((0.6, 2 * np.pi), map="(r, t) -> (r * cos(t), r * sin(t))", edges=("center", "periodic"), resolution=10)
+    assert custom.shape == polar.shape
+    np.testing.assert_array_equal(uriel.ball_mask(custom, 0.4), uriel.ball_mask(polar, 0.4))
+    np.testing.assert_allclose(uriel.point_source(custom, (0.2, 1.0)), uriel.point_source(polar, (0.2, 1.0)))
+    with pytest.raises(ValueError):
+        uriel.Grid(1.0, edges=("pml",))
+
+
 def test_permittivity(grid, design, p0):
     eps = uriel.permittivity(design, p0)
     assert eps.shape == grid.shape

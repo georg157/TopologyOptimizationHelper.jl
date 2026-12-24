@@ -161,4 +161,4 @@ axis `a`. Otherwise it couples the axes, and is symmetric if `D` takes all diffe
   materials have `ε ≠ εᵀ` and are excluded.
 - For Maxwell's equations in coordinates that are not orthogonal the mass matrix is symmetric but not diagonal.
 - How fast the discretization converges and how little the PML reflects are not part of the theorem. The tests measure them.
-- The package has Cartesian, polar and radial grids. The theorem says that cylindrical and spherical ones are possible, not that they exist.
+- The package has Cartesian, polar, radial and cylindrical grids, and `Grid(map, L)` for other orthogonal coordinates.

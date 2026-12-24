@@ -7,6 +7,7 @@ module Grids
 using LinearAlgebra, SparseArrays
 
 include("grid.jl")
+include("coordinates.jl")
 include("masks.jl")
 include("sources.jl")
 include("symmetry.jl")

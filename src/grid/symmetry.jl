@@ -75,7 +75,7 @@ function symmetry_map(g::Grid, mask::AbstractArray{Bool}, symmetries)
     idx = findall(vec(mask))
     nd = length(idx)
     isempty(symmetries) && return sparse(1.0I, nd, nd)
-    _radial(g) && throw(ArgumentError("a radial grid has every symmetry already"))
+    _rings(g) && ndims(g) == 1 && throw(ArgumentError("a radial grid has every symmetry already"))
     points = _points(g)[idx]
     images = _images(points, zeros(Int, nd))
     maps = map(symmetries) do s

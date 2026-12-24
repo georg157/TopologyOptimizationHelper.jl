@@ -95,7 +95,8 @@ frequency. This package replaces the eigenproblem and the constraint by the
 
 ## Discretization and boundaries
 
-- **Grid.** [`PolarGrid`](@ref) and [`RadialGrid`](@ref) use polar coordinates, and [`CylindricalGrid`](@ref) uses `(r, z)`. [`Grid`](@ref) is uniform and Cartesian, with ``N = \mathrm{round}((L + 2d)\,\mathtt{resolution})`` interior nodes per axis,
+- **Grid.** [`PolarGrid`](@ref) and [`RadialGrid`](@ref) use polar coordinates, and [`CylindricalGrid`](@ref) uses `(r, z)`. `Grid(map, L)` uses
+  coordinates of your own. [`Grid`](@ref) is uniform and Cartesian, with ``N = \mathrm{round}((L + 2d)\,\mathtt{resolution})`` interior nodes per axis,
   spacing ``h = (L + 2d)/(N+1)`` and Dirichlet walls behind the absorbing layers of thickness ``d``. With `fine_box` this spacing holds
   only around the design and grows outside.
 - **Operators.** Scalar equations use second-order finite differences. `Maxwell3D` uses a Yee grid [4] with the components of

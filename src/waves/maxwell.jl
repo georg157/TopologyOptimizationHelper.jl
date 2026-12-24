@@ -52,10 +52,16 @@ end
 # half-node ← node average, and the PML stretch s = 1 + iσ/ω_pml on nodes and on half nodes.
 function _yee_axis(g::Grid, axis::Integer, ω_pml::Real)
     n = g.n[axis]
-    Ltot = g.L[axis] + 2g.dpml
     D = _difference(g, axis)
-    s(ξ) = 1 + im * _pml_sigma(ξ, Ltot, g) / ω_pml
+    s(ξ) = 1 + im * _pml_sigma(ξ, g, axis) / ω_pml
     (D = D, av = _link_average(n), node = s.(_from_wall(g, axis, 1:n)), half = s.(_from_wall(g, axis, (0:n) .+ 0.5)))
+end
+
+# f(s, c) for each component c of E (`along` = 0.5: on the links along c) or of the curl (0: half a step along the other axes),
+# with the lengths s of a unit step there
+function _on_links(g::Grid{3}, ω_pml, f, along)
+    at(c) = Iterators.product(ntuple(a -> (a == c) == (along == 0.5) ? (0:g.n[a]) .+ 0.5 : (1:g.n[a]) .+ 0.0, 3)...)
+    reduce(vcat, [vec([f(g.scales(ntuple(a -> _stretched(g, a, i[a], ω_pml)[1], 3)), c) for i in at(c)]) for c in 1:3])
 end
 
 # kron with x fastest: factors given as (x, y, z)
@@ -93,6 +99,12 @@ function Maxwell3D(g::Grid{3}; ω_pml::Real, correct_wave_speed::Bool = true)
         _outer3(1 ./ sx.half, sy.node, 1 ./ sz.half)     # 1/Λ_yy at H_y
         _outer3(1 ./ sx.half, 1 ./ sy.half, sz.node)     # 1/Λ_zz at H_z
     ]
+    if !_cartesian(g)            # lengths s of a unit step: V/s_c² for ε and s_c²/V for the curl, V = Πs; unknowns are s_c E_c
+        all(==(:pml), g.edges) || throw(ArgumentError("Maxwell3D needs :pml at every edge in coordinates of your own"))
+        _check_pml(g, ω_pml)
+        Λe .*= _on_links(g, ω_pml, (s, c) -> prod(s) / s[c]^2, 0.5)
+        μinv .*= _on_links(g, ω_pml, (s, c) -> s[c]^2 / prod(s), 0.0)
+    end
     average = [
         _kron3(sparse(ax[1].av), Id[2], Id[3])
         _kron3(Id[1], sparse(ax[2].av), Id[3])
@@ -199,6 +211,12 @@ function dipole_source(prob::Maxwell3D{3}, point, axis::Integer)
         width(a, i) = a == axis ? _link_length(g, a, i - 1) : _cell_width(g, a, i)
         w ./= [sqrt(prod(width(a, I[a]) / g.h[a] for a in 1:3)) for I in CartesianIndices(w)]
     end
+    if !_cartesian(g)            # unknowns are s E, s the length of a step
+        w ./= [
+            real(g.scales(ntuple(a -> _from_wall(g, a, I[a] - (a == axis) / 2) - g.pml[a], 3))[axis]) for
+            I in CartesianIndices(w)
+        ]
+    end
     offsets = (0, (n[1] + 1) * n[2] * n[3], (n[1] + 1) * n[2] * n[3] + n[1] * (n[2] + 1) * n[3])
     b = zeros(ComplexF64, system_size(prob))
     b[(offsets[axis] + 1):(offsets[axis] + length(w))] .= vec(w)
@@ -208,6 +226,7 @@ end
 # E along axis c sits on the links along c, halfway between two nodes
 function _unknowns(physics::Maxwell3D{3})
     g = physics.grid
+    _cartesian(g) || return nothing              # components along curved axes: solved on the whole grid
     along(a, c) = _from_wall(g, a, (1:(g.n[a] + (a == c))) .- (a == c) / 2) .- _from_wall(g, a, (g.n[a] + 1) / 2)
     points = [vec(collect(Iterators.product(ntuple(a -> along(a, c), 3)...))) for c in 1:3]
     reduce(vcat, points), reduce(vcat, fill.(1:3, length.(points)))

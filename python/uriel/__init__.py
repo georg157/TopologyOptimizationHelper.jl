@@ -78,9 +78,24 @@ class Grid(_Wrapper):
     Rpml: round-trip power reflection the PML is designed for, at normal incidence.
     fine_box: size of a box around the center, a number or one length per axis, that keeps this resolution.
         Outside, the spacing grows until it is coarsening times as large. The design must lie inside.
+    map: for coordinates of your own, the formula from them to a point in space, as Julia code in a string, such as
+        "(r, t) -> (r * cos(t), r * sin(t))". size is then the length of each coordinate. fine_box does not apply.
+    edges, center, rotations: only with map. What bounds each axis ("pml", "center" or "periodic"), the coordinates of the
+        center, and N for a design with the symmetry "cN".
     """
 
-    def __init__(self, size, *, resolution=20, dpml=0.5, Rpml=1e-8, fine_box=None, coarsening=2):
+    def __init__(self, size, *, resolution=20, dpml=0.5, Rpml=1e-8, fine_box=None, coarsening=2, map=None, edges=None,
+                 center=None, rotations=1):
+        if map is not None:
+            if fine_box is not None:
+                raise ValueError("fine_box does not work with a map")
+            size = _point(size)
+            edges = ("pml",) * len(size) if edges is None else edges
+            self._wrap(_U.Grid(jl.seval(map), size, edges=_to_symbols(edges), resolution=resolution,
+                               dpml=dpml, Rpml=Rpml, rotations=rotations, **_center(center)))
+            return
+        if edges is not None or center is not None or rotations != 1:
+            raise ValueError("edges, center and rotations need a map")
         fine_box = None if fine_box is None else _point(fine_box)
         self._wrap(_U.Grid(_point(size), resolution=resolution, dpml=dpml, Rpml=Rpml, fine_box=fine_box,
                            coarsening=coarsening))

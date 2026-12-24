@@ -11,7 +11,8 @@ coordinates, sizes or anything indexed by node.
   by `-dpml`, so the physical region is about `[0, L]`.
 - Nodes are interior points: `h = (L + 2dpml) / (n + 1)`, walls at both ends hold the field at zero.
 - `edges` says what bounds each axis, `scales` gives the lengths of a unit step along the axes at a point (the metric), `position` the point
-  in the plane or in space. Radial `r` starts half a spacing from 0, so no node sits at the singular point. Ask `_neighbor`, `_last_links` and
+  in the plane or in space. `coordinates.jl` derives both from a user's map; the presets give them by hand, which is faster and exact. `pml` is the
+  PML's thickness in each coordinate. A `:center` axis such as `r` starts half a spacing from 0, so no node sits at the singular point. Ask `_neighbor`, `_last_links` and
   `_positions` instead of computing with `n` and `h`: the angle wraps around and links are not `n + 1` there.
 - With a `fine_box` the spacing varies and `h` is the one in the box: ask `_from_wall`, `_link_length` and `_cell_width` for the rest. The
   design lies in the box (checked in `DesignRegion`), so everything on design nodes may use `h`. The wave-speed correction uses it everywhere:
@@ -29,10 +30,11 @@ coordinates, sizes or anything indexed by node.
 
 ## Tests that guard this
 `test/test_grid.jl` (sizes, coordinates, masks, sources), `test/test_polar.jl`
-(polar and radial grids), `test/test_cylindrical.jl`, `test/test_fine_box.jl` (uneven spacing), `test/test_design.jl` (symmetry orbits),
+(polar and radial grids), `test/test_cylindrical.jl`, `test/test_coordinates.jl` (maps of the user), `test/test_fine_box.jl` (uneven spacing), `test/test_design.jl` (symmetry orbits),
 `test/test_physics.jl` (operators equal the published code, which pins the node layout).
 
 ## Common changes
+- **New preset grid:** one call of `_grid` in `grid.jl` with the position and the step lengths. Compare it with `Grid(map, L)` in a test.
 - **New mask:** add it to `masks.jl` with a docstring, export it in `Grids.jl` and the main module, and
   test a node just inside and just outside.
 - **New name for a symmetry:** give its matrix in `_symmetry_matrix`. Users can also pass the matrix itself. Test it in

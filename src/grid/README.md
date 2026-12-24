@@ -15,6 +15,7 @@ material.
   Masks, sources and symmetries work as on a square, with points given as `(r, φ)`.
 - **Cylindrical coordinates.** `CylindricalGrid(R, H)` has axes `(r, z)`, for 3D structures that are circularly symmetric around z. `Maxwell3D`
   on it costs as much as a 2D problem.
+- **Coordinates of your own.** `Grid(map, L; edges)` takes a formula from coordinates to points in space. The axes must cross at right angles.
 - **PML.** A perfectly matched layer of thickness `dpml` surrounds the domain. It is added outside the size
   given to `Grid`.
 - **Mask.** A Boolean array of `size(grid)` that selects nodes. Masks combine with `.&` and `.|`.
@@ -45,6 +46,7 @@ whether the number of nodes is even or odd.
 |---|---|
 | [`Grids.jl`](Grids.jl) | the module and its exports |
 | [`grid.jl`](grid.jl) | `Grid` in 1D, 2D or 3D, `PolarGrid`, `RadialGrid`, `CylindricalGrid`, coordinates, neighbors, distance to the PML |
+| [`coordinates.jl`](coordinates.jl) | `Grid(map, L)`: step lengths and checks for coordinates given by a formula |
 | [`masks.jl`](masks.jl) | boxes, balls, rings and cylinders as sets of nodes |
 | [`sources.jl`](sources.jl) | `point_source` |
 | [`symmetry.jl`](symmetry.jl) | where a node goes under a mirror or rotation; maps that copy one value to a whole orbit |

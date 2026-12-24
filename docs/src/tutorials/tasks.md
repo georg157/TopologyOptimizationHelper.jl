@@ -69,6 +69,24 @@ length(wedges)
 For some problems the best cavity breaks the symmetry; see the [Gearbox cavities](../citing.md#Related-work) paper and
 the example [`gearbox_2d.jl`](https://github.com/georg157/Uriel.jl/blob/main/examples/gearbox_2d.jl).
 
+## Your own coordinates
+
+Give the formula that takes the coordinates to a point in space, the length of each coordinate and what bounds it. Elliptic coordinates, for
+example, are a center line between two foci and an angle:
+
+```@example howto
+ellipse = Grid(
+    (u, v) -> (0.5cosh(u) * cos(v), 0.5sinh(u) * sin(v)),
+    (1.4, 2π);
+    edges = (:center, :periodic),
+    center = (0, π / 2),
+)
+disc = DesignRegion(ellipse, ball_mask(ellipse, 0.5); ε_max = 6, filter_radius = 0.1, symmetry = (:mirror_x, :mirror_y))
+length(disc)
+```
+
+The rest works as on the other grids. [`Grid`](@ref) lists what a formula must satisfy.
+
 ## Other wave equations
 
 Construct the wave equation and pass it in place of the grid:

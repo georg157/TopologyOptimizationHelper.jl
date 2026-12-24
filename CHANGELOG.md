@@ -4,6 +4,8 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a new min
 
 ## Unreleased
 
+- `Grid(map, L; edges)`: a grid in coordinates of your own, such as elliptic or graded ones. You give the formula from the coordinates to points in
+  space; the lengths, the PML and the center follow from it. For scalar waves, H_z and sound, and for `Maxwell3D` with a PML on every side.
 - `CylindricalGrid(R, H)`: `Maxwell3D` for 3D structures that are circularly symmetric around z, at the cost of a 2D problem. The dipole sits on the
   axis and points along it (`azimuthal_order = 0`) or across it (`azimuthal_order = 1`). Scalar waves and sound work too. New mask: `cylinder_mask`.
 - `Grid(L; fine_box, coarsening = 2)`: full resolution around the design only, and coarser cells in the air and the PML. Two 3D Maxwell runs were 2.4 and 5.4

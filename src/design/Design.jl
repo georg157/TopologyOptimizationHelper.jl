@@ -18,6 +18,7 @@ using ..Grids:
     _last_links,
     _neighbor,
     _positions,
+    _rings,
     _volume_factor
 
 include("projection.jl")

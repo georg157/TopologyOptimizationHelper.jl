@@ -44,8 +44,7 @@ function _conic_filter_by_position(g::Grid, mask, radius, nodes)
     bin(p) = floor.(Int, p ./ radius)              # a node sees only its own bin and those around it
     bins = Dict{eltype(map(bin, x)), Vector{Int}}()
     foreach(j -> push!(get!(bins, bin(x[j]), Int[]), j), eachindex(x))
-    weight =
-        g.edges[end] === :periodic ? _cone : (p, q, radius) -> _mean_cone(p, q, radius, ceil(Int, 8π * q[1] / g.h[1]))
+    weight = !_rings(g) ? _cone : (p, q, radius) -> _mean_cone(p, q, radius, ceil(Int, 8π * q[1] / g.h[1]))
     rows, cols, vals = Int[], Int[], Float64[]
     for (i, node) in enumerate(nodes),
         o in CartesianIndices(map(_ -> -1:1, g.position(center(g)))),

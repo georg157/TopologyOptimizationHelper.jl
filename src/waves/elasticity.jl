@@ -64,8 +64,8 @@ function Elasticity2D(g::Grid{2}; ω_pml::Real, modulus, density, ν::Real = 0.3
     for j in 1:(ny - 1), i in 1:(nx - 1)
         k += 1
         cells[:, k] .= (node(i, j), node(i + 1, j), node(i + 1, j + 1), node(i, j + 1))
-        sx = 1 + im * _pml_sigma((i + 0.5) * hx, Lx, g) / ω_pml
-        sy = 1 + im * _pml_sigma((j + 0.5) * hy, Ly, g) / ω_pml
+        sx = 1 + im * _pml_sigma((i + 0.5) * hx, g, 1) / ω_pml
+        sy = 1 + im * _pml_sigma((j + 0.5) * hy, g, 2) / ω_pml
         Kes = [zeros(ComplexF64, 8, 8) for _ in Ds]
         for ξ in gauss_points, η in gauss_points
             # Q1 shape-function derivatives on [-1,1]², mapped to stretched physical coordinates

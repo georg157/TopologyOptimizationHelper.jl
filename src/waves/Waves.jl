@@ -21,7 +21,9 @@ using ..Grids:
     _node_number,
     _point,
     _points,
-    _radial
+    _neighbor,
+    _rings,
+    _coordinate_steps
 
 include("interface.jl")
 include("linear_matrix.jl")
