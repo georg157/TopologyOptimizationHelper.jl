@@ -112,6 +112,11 @@ Re ω₀ are then noise, and the LDOS can turn negative (the published code cras
 once its steps no longer resolve the detuning (code `:STALLED`). The remedy is material loss
 (complex `ε_max`).
 
+**Spread between starts.** In 3D at 300 solves, equal but for the random start, the LDOS ranges from 9 to 360 at ε = 6 and from 900
+to 22 000 at ε = 12 (resolution 16, 12 starts each). The low values are mostly unfinished runs: with 1000 solves, nine of
+these starts ended at 235–345 (ε = 6, five starts) and 9000–25 500 (ε = 12, three starts), and one stayed at 48. The three weakest
+went from 9 to 313, 16 to 255 and 918 to 20 800. Give 3D at least 1000 solves.
+
 ## What did not work
 
 These variants were measured and dropped. Factors are LDOS ratios to the method above unless stated otherwise.
@@ -145,6 +150,12 @@ These variants were measured and dropped. Factors are LDOS ratios to the method 
 
 **Retraction and objective**
 
+- Correcting the ridge objective to first order for the detuning the retraction leaves, f − μδ. At low Q that remainder stalls
+  the line search, in up to 60 % of the evaluations of a run, but 3D (resolution 16, 300 solves) has only 7/24 wins, and 1D and
+  2D are unchanged.
+- A smooth cap on the window, |e|/(1 + (|e|/Γ_t)ᵖ)^(1/p) with p = 2 or 4, in place of min(|e|, Γ_t). The minimum has a kink where
+  one 3D run in 24 got stuck, but the smooth window is narrower: 0.55× and 0.69× in 3D at ε = 12, 1.0× and 1.25× at ε = 6, and
+  0.7–1.35× in 2D, mostly within the noise.
 - LU reuse with GMRES in the retraction: 2× slower in 2D.
 - Chord Newton in the retraction: more factorizations per retraction, lower LDOS.
 - The one-pole model G(Δ) = a + c/(Δ₀ − Δ) from the moments bᵀx, xᵀMx, xᵀMy in place of the solve at ω + iW. Its

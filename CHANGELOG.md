@@ -17,6 +17,7 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a new min
   resolution 20 goes from 1.8% to 0.3% in frequency. `E_z` designs always had the right average.
 - Changed: all equations but `Elasticity2D` correct the wave speed on the grid, so results converge sooner and differ from 0.2.0 at
   the same resolution. `correct_wave_speed = false` turns it off, for example `ScalarHelmholtz(grid; ω_pml, correct_wave_speed = false)`.
+- Fixed: `optimize_binary` could return an early, poor design when the budget ended in the middle of a later, better pass.
 - Changed: the optimizers no longer use the gradient of the detuning as a known steep direction, nor remember across stages
   that a resonance formed. In 2D the LDOS after 300 solves is 1.14 times higher on average, in 1D it is unchanged, and in 3D
   the runs vary too much to tell.

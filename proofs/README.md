@@ -58,8 +58,8 @@ equal, which is impossible.
 - (a) The line search accepts a point `z` only if `f(z) ≥ f(x) + c₁ gᵀ(z − x)` (sufficient
   increase) **and** `f(z) > f(x)` (strict increase; the second test matters only where clamping to
   the box makes the predicted change nonpositive). So accepted iterates strictly increase `f`.
-- (b) The cycle continues only when a binary stage scores strictly higher than the best so far.
-  The final stage replaces the best only on a strict increase. The lexicographic order on
+- (b) A pass, finished or cut short by the budget, replaces the best design only when its binary design scores strictly higher.
+  So does the final stage. The lexicographic order on
   `(on target, f)` is a strict order (Lean: `lexLt_trans`, `lexLt_irrefl`).
 
 Lean: `chain`, `no_revisit`, `binary_designs_distinct`. ∎

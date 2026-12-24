@@ -41,7 +41,8 @@ _sharpness(::NoProjection) = 1.0      # the tanh projection of β = 1 is close t
 # 3. Binary stage (β = ∞), given at least as many pole solves as everything before it.
 # 4. If that gave the best binary design so far (one resonant within its half-width of ω beats any that is not), the next
 #    pass starts from it: a gray stage can move material continuously again where the binary one is stuck. Otherwise the
-#    rest of the budget goes to a binary stage from the best design.
+#    rest of the budget goes to a binary stage from the best design. A pass that the budget cuts short counts too, by the
+#    binary version of its last design.
 # A stage leaves once its second half gained log LDOS three times more slowly per pole solve than its first. No stage
 # leaves before it has seen a resonance (a pole that outlives one light transit of the design region, Q > ωnD/2):
 # before that, progress comes in bursts, a plateau and then the mode forms.
@@ -86,7 +87,15 @@ function optimize_binary(c::CavityProblem, p0::AbstractVector; maxeval::Integer 
         r
     end
     never(v, n, resonant) = false
-    # gray → ramp → binary; without a binary stage if the budget ends first
+    # the exactly binary version of p, pulled back onto Re ω̂₀ = ω
+    function binarize(p)
+        o = PoleObjective(binary; pinned = true)
+        q = retract(o, p)
+        f = _value(o, q, zeros(length(q)))
+        used[] += o.factorizations
+        (p = q, f, pole = o.pole)
+    end
+    # gray → ramp → binary, and whether the budget sufficed for the binary stage
     function pass(p)
         β = _sharpness(c.design.projection)
         r = stage(c, p, _leave_rule())
@@ -94,33 +103,25 @@ function optimize_binary(c::CavityProblem, p0::AbstractVector; maxeval::Integer 
             β *= 2
             r = stage(_sharpened(c, β), r.p, _leave_rule())
             used[] < maxeval || break
-            o = PoleObjective(binary; pinned = true)
-            q = retract(o, r.p)
-            f = _value(o, q, zeros(length(q)))
-            used[] += o.factorizations
-            if _on_ridge(o.pole, c.ω) && f >= r.f - log(2) && used[] < maxeval
+            b = binarize(r.p)
+            if _on_ridge(b.pole, c.ω) && b.f >= r.f - log(2) && used[] < maxeval
                 before, slowed = used[], _leave_rule()
-                return stage(binary, q, (v, n, resonant) -> slowed(v, n, resonant) && n >= before), true
+                return stage(binary, b.p, (v, n, resonant) -> slowed(v, n, resonant) && n >= before), true
             end
         end
-        r, false
+        (; r..., binarize(r.p)...), false
     end
     score(r) = (_on_ridge(r.pole, c.ω), r.f)
     if isinf(_sharpness(c.design.projection))      # binary from the start
         best = stage(binary, p0, never)
     else
-        best, binarized = pass(p0)
-        if !binarized        # the budget ended in the ramp: at least put its binary version on target
-            o = PoleObjective(binary; pinned = true)
-            best = (; best..., p = retract(o, best.p))
-            used[] += o.factorizations
-        end
-        while binarized && used[] < maxeval
-            r, binarized = pass(best.p)
-            if binarized && score(r) > score(best)
+        best, finished = pass(p0)
+        while finished && used[] < maxeval
+            r, finished = pass(best.p)
+            if score(r) > score(best)
                 best = r
             elseif used[] < maxeval
-                r, binarized = stage(binary, best.p, never), false
+                r, finished = stage(binary, best.p, never), false
                 score(r) > score(best) && (best = r)
             end
         end
