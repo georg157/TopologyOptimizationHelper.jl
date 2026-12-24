@@ -85,10 +85,10 @@ function surface_average_vjp(d::DesignRegion{N}, p, average, coefficient, g) whe
     if !isempty(pairs)
         on_nodes = _averages(d, ρ̃, ∇ρ̃, coefficient)
         g_off = reshape(g[(2n_links + 1):end], :, length(pairs))[d.indices, :]
-        g_excess = sum(g_off[:, k] .* ∇ρ̃[a] .* ∇ρ̃[b] for (k, (a, b)) in enumerate(pairs))
-        gρ̃ .+= [real(gt * t[2]) for (gt, (_, t)) in zip(g_excess, on_nodes)]
+        g_excess_nodes = sum(g_off[:, k] .* ∇ρ̃[a] .* ∇ρ̃[b] for (k, (a, b)) in enumerate(pairs))
+        gρ̃ .+= [real(gt * t[2]) for (gt, (_, t)) in zip(g_excess_nodes, on_nodes)]
         for c in 1:N
-            g∇ρ̃[c] .+= [2real(gt * t[3]) for (gt, (_, t)) in zip(g_excess, on_nodes)] .* ∇ρ̃[c]
+            g∇ρ̃[c] .+= [2real(gt * t[3]) for (gt, (_, t)) in zip(g_excess_nodes, on_nodes)] .* ∇ρ̃[c]
             for (k, (a, b)) in enumerate(pairs)
                 c in (a, b) || continue
                 g∇ρ̃[c] .+= [real(gt * t[1]) for (gt, (_, t)) in zip(g_off[:, k], on_nodes)] .* ∇ρ̃[a + b - c]
