@@ -41,6 +41,7 @@ test-python: python/.venv/ready ## test the Python interface against this copy o
 
 proofs: ## check the Lean proofs (version in proofs/lean-toolchain; LEAN=path/to/lean)
 	$(LEAN) proofs/Guarantees.lean
+	$(LEAN) proofs/Symmetry.lean
 
 docs: docs/Manifest.toml ## build the website into docs/build
 	$(JL) --project=docs docs/make.jl

@@ -110,7 +110,7 @@ commands to reproduce them are in [`benchmark/`](benchmark/README.md).
 ├── examples/        one script per kind of cavity
 ├── test/            test suite
 ├── benchmark/       measured results, and the comparison with Meep
-└── proofs/          properties of the optimizer, proven in Lean
+└── proofs/          properties of the optimizer and the matrices, proven in Lean
 ```
 
 Every code folder has a `README.md` that documents it and a `CLAUDE.md` with rules for coding agents.

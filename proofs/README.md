@@ -1,4 +1,4 @@
-# `proofs/`: properties of the optimizer
+# `proofs/`: properties of the optimizer and the matrices
 
 ↑ [Repository root](../README.md)
 
@@ -8,6 +8,7 @@ proof in [Guarantees.lean](Guarantees.lean). Lean checks a model of the algorith
 matches the model is argued here in words. The proof uses core Lean only, so it checks in under a second:
 
     lean proofs/Guarantees.lean          # Lean version: see lean-toolchain
+    lean proofs/Symmetry.lean            # Theorem 5, at the end
 
 Summary:
 
@@ -17,7 +18,8 @@ Summary:
 | 2. No accepted iterate repeats within one run of `lbfgs_box`, and no best binary design repeats | proven (Lean) |
 | 3. Only finitely many steps can make a large gain, if the objective is bounded above | proven (Lean) |
 | 3′. Iterates approach a stationary point (gradient → 0) | standard theory, cited, under assumptions |
-| 4. The global maximum is reached | **not claimed** (see the end) |
+| 4. The global maximum is reached | **not claimed** (see below) |
+| 5. The matrices can be made symmetric with a PML in any coordinates, in 1D, 2D and 3D | matrix part proven (Lean); derivation below |
 
 ## Setting
 
@@ -122,3 +124,41 @@ from optimality. For `ScalarHelmholtz`, `ldos_bound` returns `U ≥ max L` at th
 is provably within a factor `U/L` of the global maximum (measurements: [`src/bounds/`](../src/bounds/README.md),
 "Tightness"). An exact global optimum would need branch and bound on these bounds, at exponential
 worst-case cost.
+
+## Theorem 5 (symmetric matrices in any coordinates)
+
+*Take the Helmholtz or Maxwell equations with reciprocal materials (`ε = εᵀ`, `μ = μᵀ`) and a PML, in 1D, 2D or 3D, in any smooth
+coordinates `q` with `det F ≠ 0` inside the domain. They have a discretization with a complex symmetric matrix. For the Helmholtz
+equation a diagonal rescaling keeps the mass matrix `diag(ε)`, the resonances and the LDOS.*
+
+This extends Appendix B of [Optics Express 34(5), 7629](https://doi.org/10.1364/OE.585517), which treats Cartesian coordinates.
+
+**Proof, from the equation to the matrix (in words).** A PML is a complex change of coordinates, so it and the polar, spherical or other
+coordinates are one map `q ↦ x̃(q)`. Let `F = ∂x̃/∂q`, `V = det F` and `g = FᵀF`, with the plain transpose. By the chain rule
+
+    ∇̃²u = V⁻¹ Σₐᵦ ∂ₐ ( V (g⁻¹)ₐᵦ ∂ᵦ u ).
+
+Multiply by `V v` and integrate by parts. This gives `∫ Σₐᵦ ∂ₐv V(g⁻¹)ₐᵦ ∂ᵦu dq`, in which `u` and `v` can trade places because `g⁻¹` is
+symmetric. The boundary terms vanish: the field is zero at a wall, a periodic axis has no ends, and at `r = 0` or at the poles of a
+sphere the face has no area (`V g⁻¹ = 0` there). Differences on the links between nodes, a matrix `D`, turn the integral into `Dᵀ W D`. `W`
+holds the values of `V g⁻¹`. In orthogonal coordinates it is diagonal, with entries `V/sₐ²` where `sₐ` is the length of a unit step along
+axis `a`. Otherwise it couples the axes, and is symmetric if `D` takes all differences around one point together. For Maxwell's equations
+`D` is the curl, and with `J = F⁻¹` the materials become `J ε Jᵀ / det J` and `J μ Jᵀ / det J`, symmetric again.
+
+**Proof, for the matrices (Lean).** The discretized `−∇̃²` is `A = V⁻¹ Dᵀ W D`, not symmetric because of `V⁻¹`.
+- `Dᵀ W D` is symmetric whenever `W` is (`form_symmetric`). Multiplying the equation by `V` is therefore enough; `ε` becomes `V ε`. In
+  Cartesian coordinates this is the paper's UPML operator (`cartesian_weight`).
+- With `S = diag(√V)`, `S A S⁻¹ = S⁻¹ Dᵀ W D S⁻¹` is symmetric too (`rescale_symmetric`), and `S diag(ε) S⁻¹ = diag(ε)`
+  (`rescale_diagonal`). In Cartesian coordinates this is the paper's symmetrized operator (`cartesian_rescaled`).
+- `(A − ω² diag ε) e = b` holds exactly when the rescaled matrix takes `S e` to `S b` (`same_solutions`), and `∫ b e dV` does not change
+  (`same_ldos`). Resonances and LDOS are the same; a mode is stored as `√V e`.
+- `laplacian` computes exactly this matrix, as `GᵀG` (`code_matrix`, `gram_symmetric`).
+- The transformed material `J a Jᵀ / det J` is symmetric for every Jacobian `J` (`transformed_material_symmetric`). ∎
+
+**What it does not say.**
+- Symmetric means `K = Kᵀ`, without conjugation. With a PML the matrix is not Hermitian.
+- A Bloch-periodic cell has `K(k)ᵀ = K(−k)` (`form_transpose`), so it is symmetric only when `k` and `−k` are the same. Magneto-optic
+  materials have `ε ≠ εᵀ` and are excluded.
+- For Maxwell's equations in coordinates that are not orthogonal the mass matrix is symmetric but not diagonal.
+- How fast the discretization converges and how little the PML reflects are not part of the theorem. The tests measure them.
+- The package has Cartesian, polar and radial grids. The theorem says that cylindrical and spherical ones are possible, not that they exist.
