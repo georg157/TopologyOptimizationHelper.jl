@@ -22,7 +22,7 @@ function retract(o::PoleObjective, p::AbstractVector; tol = 0.1)
     q = collect(Float64, p)
     δprev = Inf
     for _ in 1:20
-        pole = _pole!(o, q, permittivity(design, q))
+        pole = _pole!(o, q, material(c.physics, design, q))
         δ, Γ = real(pole[1]) - ω, -imag(pole[1])
         # converged, or at round-off: Newton converges quadratically, so a step that does not
         # halve |δ| means δ is no longer resolved in double precision
@@ -30,7 +30,7 @@ function retract(o::PoleObjective, p::AbstractVector; tol = 0.1)
         δprev = δ
         # minimum-norm Newton step on the free pixels; a pixel the step would push past a
         # bound is held there and the step recomputed without it (exact Newton on the rest)
-        d = design_vjp(design, q, pole[2])
+        d = material_vjp(c.physics, design, q, pole[2])
         # d = 0 is not free: with only such pixels left the step would be 0/0
         free = (d .!= 0) .& (q .> 0 .|| δ .* d .> 0) .& (q .< 1 .|| δ .* d .< 0)
         any(free) || break

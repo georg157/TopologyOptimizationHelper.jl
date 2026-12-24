@@ -251,9 +251,9 @@ Uriel.Waves.mass_vjp(g::GeneralMass, a...) = Uriel.Waves.mass_vjp(g.P, a...)
     # general mass matrix
     ω = 2π
     g = Grid((1.2, 1.2); resolution = 12, dpml = 0.4)
-    g3 = Grid((0.6, 0.6, 0.6); resolution = 8, dpml = 0.25)
-    region(g, side) =
-        DesignRegion(g, box_mask(g, side); ε_max = 6 + 1e-3im, filter_radius = 0.15, projection = TanhProjection(4.0))
+    g3 = Grid((0.7, 0.7, 0.7); resolution = 8, dpml = 0.25)      # no background mode near ω
+    region(g, side; projection = TanhProjection(4.0)) =
+        DesignRegion(g, box_mask(g, side); ε_max = 6 + 1e-3im, filter_radius = 0.15, projection)
     d, m3 = region(g, (0.6, 0.6)), Maxwell3D(g3; ω_pml = ω)
     elastic = Elasticity2D(g; ω_pml = ω, ν = 0.3, modulus = (e -> e, one), density = (e -> e, one))
     TM, b = ScalarHelmholtz(g; ω_pml = ω), point_source(g, center(g))
@@ -263,7 +263,13 @@ Uriel.Waves.mass_vjp(g::GeneralMass, a...) = Uriel.Waves.mass_vjp(g.P, a...)
         "TM, general mass" => CavityProblem(GeneralMass(TM), d, b, ω),
         "TE" => CavityProblem(TEHelmholtz(g; ω_pml = ω), d, b, ω),
         "elastic" => CavityProblem(elastic, d, point_force(g, center(g), (1.0, 0.0)), ω),
-        "Maxwell" => CavityProblem(m3, region(g3, (0.3, 0.3, 0.3)), dipole_source(m3, center(g3), 3), ω),
+        "Maxwell" => CavityProblem(m3, region(g3, (0.4, 0.4, 0.4)), dipole_source(m3, center(g3), 3), ω),
+        "Maxwell, binary" => CavityProblem(
+            m3,
+            region(g3, (0.4, 0.4, 0.4); projection = SubpixelProjection(Inf)),
+            dipole_source(m3, center(g3), 3),
+            ω,
+        ),
     )
     @testset "$name" for (name, c) in cases
         rng = MersenneTwister(5)
@@ -271,14 +277,15 @@ Uriel.Waves.mass_vjp(g::GeneralMass, a...) = Uriel.Waves.mass_vjp(g.P, a...)
         q = condense(c)
         @test condense(q) === q
         @test system_size(q.condensed) < system_size(c.physics)
-        ε = permittivity(c.design, p)
+        ε = material(c.physics, c.design, p)
         R = system_matrix(q.condensed, ε, ω + 0.1im)
         @test norm(R - transpose(R)) <= 1e-12 * norm(R)
         width = PoleObjective(q).Γt
-        pole(p) = source_pole(c.physics, permittivity(c.design, p), ω, c.source)[1]
+        pole(p) = source_pole(c.physics, material(c.physics, c.design, p), ω, c.source)[1]
         for Γt in (width, width / 3)
             reference(p) = log(
-                ldos(c.physics, permittivity(c.design, p), ω + im * min(abs(pole(p) - ω), Γt), c.source) / c.ldos_scale,
+                ldos(c.physics, material(c.physics, c.design, p), ω + im * min(abs(pole(p) - ω), Γt), c.source) /
+                c.ldos_scale,
             )
             o = PoleObjective(q)
             o.Γt = Γt

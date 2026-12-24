@@ -26,6 +26,8 @@ this before touching a factorization, a gradient formula or `Condensed`.
   (`_mass_map`); a new physics of that kind should define `_mass_map` to get it.
 - A factorization of a condensed matrix passes `dense_block = true` (`_factor(::Condensed, ...)`):
   Pardiso then orders by minimum degree, 1.2–2× faster there and 2× slower on full grids.
+- Get the `ε` of a design from `material(physics, design, p)`, never from `permittivity`: in 3D they differ. Gradients
+  come back through `material_vjp`. `CavityResult.ε` is the picture on the nodes, `material` is what was solved.
 - `Condensed` is not linear in ω²: anything that solves on it must take its mass from
   `_mass_times`/`_bilinear_mass` at the frequency of the solve and add `_curvature_times` to the
   third pole solve. It is only valid on the segment from ω to ω + iΓt, so `resonance` and the
@@ -47,7 +49,7 @@ this before touching a factorization, a gradient formula or `Condensed`.
   fields, sources and systems have `system_size`. Use `system_size` for anything that sizes a
   field vector. `CavityProblem` stores the source reduced, and `CavityResult.resonance.u` is
   expanded back to the full grid. `SymmetryReduced(prob, P)` works for any physics with a
-  diagonal mass. With `fixed_stiffness(prob) == false` (TE, acoustics, elasticity) K(ε) is
+  diagonal mass, and for `Maxwell3D`. With `fixed_stiffness(prob) == false` (TE, acoustics, elasticity) K(ε) is
   reduced as PᵀK(ε)P into a fixed pattern on every call. Vector fields use a signed P
   (`signed_orbit_map`); `_orbits` gives each physics' orbits, and `_symmetry_reduced` picks
   the parity off the source, or solves on the full grid when the source has none.

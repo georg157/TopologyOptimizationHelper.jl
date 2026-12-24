@@ -28,6 +28,10 @@ a wave type or changing an operator.
   several bilinear terms go through `_bilinear_vjp` in one pass (diagonal M needs only a.*c).
   A new physics with such a K implements `_linear_stiffness`, `_stiffness_coefficients`,
   `_coefficients_vjp`, and gets symmetry reduction and the fast path for free.
+- Wave-speed correction: `ScalarHelmholtz` uses M = ε(1 − cε), `_dispersion` is c. `Maxwell3D` gets it through
+  `material` (solve/material.jl) together with the interface tensor. Never apply one without the other in 3D: their errors
+  have opposite signs, and the speed alone makes 3D worse. `corrected = false` turns both off.
+- `Maxwell3D` has a mass that is not diagonal: M = Σθ_f M_f is a `LinearStiffness` (`_linear_mass`) on the pattern of K.
 - `Maxwell3D` (maxwell.jl): the PML is UPML material tensors around an unstretched curl, so
   K = Cᵀdiag(μ̃⁻¹)C is symmetric by construction. Stretching the curl instead breaks symmetry.
 

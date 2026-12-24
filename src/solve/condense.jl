@@ -41,8 +41,8 @@ end
 
 function Condensed(prob::AbstractResonanceProblem, design::DesignRegion, ω::Real, Γ::Real, b; tol = 1e-10)
     # the entries of A that move with the design: compare two generic designs
-    ε(s) =
-        (e = copy(design.ε_background); e[design.indices] .+= [1 + mod(s * i, 1) for i in eachindex(design.indices)]; e)
+    ε0, moves = material(prob, design, zeros(length(design))), _design_entries(prob, design)
+    ε(s) = (e = copy(ε0); e[moves] .+= [1 + mod(s * i, 1) for i in eachindex(moves)]; e)
     ε1 = ε(0.618034)
     A, A2 = system_matrix(prob, ε1, ω), system_matrix(prob, ε(0.414214), ω)
     kept = b .!= 0

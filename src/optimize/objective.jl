@@ -81,7 +81,7 @@ end
 function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
     c = o.problem
     prob, design, ω = c.condensed, c.design, c.ω
-    ε = permittivity(design, p)
+    ε = material(c.physics, design, p)
     ω̂, gω̂, V = _pole!(o, p, ε)
     e = ω̂ - ω
     W = min(abs(e), o.Γt)    # never wider than the broadest mode the region can hold
@@ -95,10 +95,10 @@ function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
     L, gε, _, dW = ldos_gradient(prob, ε, ωc, b; F = o.factorization, v)
     abs(e) < o.Γt && (gε = gε .+ dW .* ((conj(e) / W) .* gω̂))   # δW = Re(conj(e)/W ⋅ δω̂₀)
     δ, Γ = real(e), -imag(ω̂)
-    o.stiff = (design_vjp(design, p, gω̂), Γ^2 / (δ^2 + Γ^2)^2)
+    o.stiff = (material_vjp(c.physics, design, p, gω̂), Γ^2 / (δ^2 + Γ^2)^2)
     L /= c.ldos_scale
     (isfinite(L) && L > 0) || throw(PrecisionLimitError(L, NaN))
-    g .= design_vjp(design, p, gε ./ (c.ldos_scale * L))
+    g .= material_vjp(c.physics, design, p, gε ./ (c.ldos_scale * L))
     if o.pinned   # tangent to δ = 0; the stiff direction is then not in the problem
         _tangent!(g, o.stiff[1], p)
         o.stiff = nothing

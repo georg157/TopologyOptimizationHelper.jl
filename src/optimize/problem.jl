@@ -63,7 +63,7 @@ function CavityProblem(
             throw(ArgumentError("the source is not invariant under the symmetry of the reduced problem"))
         b = ComplexF64.(transpose(physics.P) * b)
     end
-    scale = normalize ? vacuum_ldos(physics, ω, b) : 1.0
+    scale = normalize ? ldos(physics, _vacuum(physics), ω, b) : 1.0
     CavityProblem(physics, design, b, Float64(ω), scale)
 end
 
@@ -86,7 +86,8 @@ end
 # background invariant and the source has a parity (±1) under each of them.
 function _symmetry_reduced(physics::AbstractResonanceProblem, design, b)
     sym = design.symmetry
-    (isempty(sym) || physics isa SymmetryReduced || !mass_matrix_is_diagonal(physics)) && return physics
+    (isempty(sym) || physics isa SymmetryReduced) && return physics
+    mass_matrix_is_diagonal(physics) || physics isa Maxwell3D || return physics
     hasmethod(_orbits, Tuple{typeof(physics), Any, Any}) || return physics
     invariant(P, x) = norm(P * ((transpose(P) * x) ./ vec(sum(abs2, P; dims = 1))) - x) <= 1e-12 * norm(x)
     g = design.grid

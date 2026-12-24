@@ -7,7 +7,8 @@ What the optimizers return.
 
 - `value`: LDOS at the resonance frequency, relative to vacuum.
 - `Q`: quality factor.
-- `ε`: permittivity, an array of `size(grid)`.
+- `ε`: permittivity on the nodes, an array of `size(grid)`. In 3D the solver uses more than this: to solve again, pass
+  `Uriel.Solve.material(problem.physics, problem.design, p)`.
 - `p`: design variables; pass them as `p0` to continue a run.
 - `resonance`: the mode, with its complex frequency `resonance.ω` and field `resonance.u`.
 - `constraint`: relative detuning `(Re ω₀ − ω)/ω`.
@@ -47,14 +48,14 @@ end
 
 # The design with its exact resonance on the whole grid: the eigenvalue nearest the pole
 function _report(c, p, history, code, used)
-    ε = permittivity(c.design, p)
+    ε = material(c.physics, c.design, p)
     pole, = source_pole(c.condensed, ε, c.ω, c.source[c.condensed.keep])
     r = resonance(c.physics, ε, pole; x0 = c.source)
     L = ldos(c.physics, ε, real(r.ω), c.source) / c.ldos_scale
     r = Resonance(r.ω, expand_field(c.physics, r.u), r.converged)   # on the full grid
     CavityResult(
         collect(Float64, p),
-        reshape(ε, size(c.design.grid)),
+        reshape(permittivity(c.design, p), size(c.design.grid)),
         L,
         r,
         quality_factor(r),

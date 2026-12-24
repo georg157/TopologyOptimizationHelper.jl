@@ -98,8 +98,14 @@ frequency. This package replaces the eigenproblem and the constraint by the
 - **Grid.** [`Grid`](@ref) is uniform and Cartesian, with ``N = \mathrm{round}((L + 2d)\,\mathtt{resolution})`` interior nodes per axis,
   spacing ``h = (L + 2d)/(N+1)`` and Dirichlet walls behind the absorbing layers of thickness ``d``.
 - **Operators.** Scalar equations use second-order finite differences. `Maxwell3D` uses a Yee grid [4] with the components of
-  ``\mathbf{E}`` on the edges, each edge taking the mean ``ε`` of its two end nodes. `Elasticity2D` uses bilinear finite elements
-  with a lumped mass matrix.
+  ``\mathbf{E}`` on the edges. `Elasticity2D` uses bilinear finite elements with a lumped mass matrix.
+- **Wave speed.** On a grid waves are slightly too slow. `ScalarHelmholtz` and cavities with `Maxwell3D` compensate by using
+  ``ε(1 - cε)`` for ``ε``, with ``c = ω^2h^2/12``, ``ω^2h^2/16`` and ``ω^2h^2/20`` in 1D, 2D and 3D for square pixels.
+- **Pixels cut by a surface.** A field along the surface sees the mean ``\langle ε\rangle``, a field across it
+  ``1/\langle 1/ε\rangle``. In 1D and for ``E_z`` in 2D the field always runs along it. Cavities with `Maxwell3D` use the tensor
+  that has both. `corrected = false` turns this and the wave-speed correction off.
+- **Check the resolution.** With fewer than about 10 pixels per wavelength inside the material (``\mathtt{resolution}/\sqrt{ε}``
+  at ``λ = 1``) an optimizer can exploit the pixels, and the design loses its LDOS on a finer grid. Evaluate the final design on one.
 - **Absorbing layer.** A perfectly matched layer (PML) surrounds the domain: coordinate stretching ``s = 1 + iσ/ω_\mathrm{pml}``
   [5], written as anisotropic material tensors in 3D Maxwell [6]. The profile is quadratic, with ``σ_0 = -3\ln R / 4d^3``. The
   defaults are ``d = 0.5`` and a round-trip power reflection ``R = 10^{-8}``.

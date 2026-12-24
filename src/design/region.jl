@@ -38,6 +38,7 @@ struct DesignRegion{N, P <: AbstractProjection}
     pixel_radius::Float64
     S::SparseMatrixCSC{Float64, Int}
     symmetry::Tuple{Vararg{Symbol}}
+    edges::Base.RefValue{Any}                    # `_inner_edges`, formed on first use (3D vector fields only)
 end
 
 function DesignRegion(
@@ -82,6 +83,7 @@ function DesignRegion(
         R,
         S,
         symmetry,
+        Ref{Any}(nothing),
     )
 end
 
@@ -114,6 +116,7 @@ function with_projection(d::DesignRegion{N}, P::AbstractProjection) where {N}
         R,
         d.S,
         d.symmetry,
+        d.edges,
     )
 end
 

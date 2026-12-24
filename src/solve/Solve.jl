@@ -9,9 +9,12 @@ using LinearAlgebra, SparseArrays
 using ..Waves:
     AbstractResonanceProblem,
     LinearStiffness,
+    Maxwell3D,
     _assemble,
     _diagonal_positions,
     _linear_stiffness_vjp,
+    _matrices_uncached,
+    _on_pattern,
     _stiffness_uncached
 # the smaller problems are wave problems too: they add their own methods to these
 import ..Waves:
@@ -20,7 +23,10 @@ import ..Waves:
     _corrected,
     _corrected_slope,
     _dispersion,
+    _linear_mass,
     _linear_stiffness,
+    _mass_coefficients,
+    _mass_coefficients_vjp,
     _mass_map,
     _mass_vjp_product,
     _source_nodes,
@@ -36,13 +42,14 @@ import ..Waves:
     stiffness_vjp,
     system_matrix,
     system_size
-using ..Design: DesignRegion
+using ..Design: DesignRegion, design_vjp, edge_material, edge_material_vjp, permittivity
 
 include("linear_solver.jl")
 include("ldos.jl")
 include("pole.jl")
 include("resonance.jl")
 include("symmetry_reduced.jl")
+include("material.jl")
 include("restricted.jl")
 include("condense.jl")
 include("pardiso.jl")

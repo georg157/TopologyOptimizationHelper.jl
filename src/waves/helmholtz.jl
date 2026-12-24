@@ -7,13 +7,13 @@
 # −∇² as Σₐ (2/hₐ)² sin²(kₐhₐ/2) ≈ k² − Σₐ hₐ²kₐ⁴/12, so with M = ε it is too slow. c = ω²/12 ⋅ Σₐ hₐ²⟨nₐ⁴⟩, averaged over the
 # directions n, restores the speed at ω = ω_pml. On slabs and cylinders with ε = 12 it cuts the LDOS error 4–10×.
 """
-    ScalarHelmholtz(grid; ω_pml, correct_speed=true)
+    ScalarHelmholtz(grid; ω_pml, corrected=true)
 
 Scalar wave equation `−∇²v − ω²εv = b`: the ``E_z`` polarization in 2D, normal incidence on a layered stack
 in 1D, scalar waves in 3D.
 
 - `ω_pml`: frequency at which the PML and the wave speed are evaluated, normally the target frequency.
-- `correct_speed`: waves on the grid are too slow, by about (ω√ε h)²/24. `true` compensates by using
+- `corrected`: waves on the grid are too slow, by about (ω√ε h)²/24. `true` compensates by using
   `ε(1 − cε)`, `c ∝ (ωh)²`, in place of `ε`. `false` gives the plain equations of the published code.
 """
 struct ScalarHelmholtz{N} <: AbstractResonanceProblem
@@ -28,9 +28,9 @@ end
 _dispersion(g::Grid{N}, ω) where {N} = ω^2 / 12 * sum(abs2, g.h) * (1.0, 3 / 8, 1 / 5)[N]
 _dispersion(p::ScalarHelmholtz) = p.dispersion
 
-function ScalarHelmholtz(g::Grid; ω_pml::Real, correct_speed::Bool = true)
+function ScalarHelmholtz(g::Grid; ω_pml::Real, corrected::Bool = true)
     K = laplacian(g, ω_pml)
-    ScalarHelmholtz(g, Float64(ω_pml), K, _diagonal_positions(K), correct_speed ? _dispersion(g, ω_pml) : 0.0)
+    ScalarHelmholtz(g, Float64(ω_pml), K, _diagonal_positions(K), corrected ? _dispersion(g, ω_pml) : 0.0)
 end
 
 parameter_length(p::ScalarHelmholtz) = length(p.grid)

@@ -44,6 +44,7 @@ For more speed, `set_linear_solver!(:pardiso)` switches every factorization to a
 | [`resonance.jl`](resonance.jl) | `resonance`: the exact mode nearest a frequency; `quality_factor` |
 | [`linear_solver.jl`](linear_solver.jl) | `set_linear_solver!`: UMFPACK, or [Pardiso](#pardiso) |
 | [`pardiso.jl`](pardiso.jl) | the Pardiso solver |
+| [`material.jl`](material.jl) | `material`: a design in the form its wave equation solves with |
 | [`symmetry_reduced.jl`](symmetry_reduced.jl) | restriction to symmetric fields |
 | [`condense.jl`](condense.jl) | elimination of the unknowns that the design does not touch |
 | [`restricted.jl`](restricted.jl) | a problem on part of its unknowns, used by `condense.jl` |
@@ -69,7 +70,7 @@ When the design region, the background and the source are symmetric (mirror x/y/
 `CavityProblem` solves on the symmetric fields only: `PᵀKP − ω² diag(Pᵀε)`, with `P` the
 orbit-copy matrix (signed for vector fields; for TE, acoustics and elasticity, K(ε) is
 reduced the same way). This is exact for the LDOS of the source and for every mode the source can
-excite. The reduced problem is again complex symmetric with a diagonal mass matrix, so the solvers
+excite. The reduced problem is again complex symmetric, so the solvers
 apply unchanged. Measured on the 2D emitter (C2v, 75 × 75 nodes): 5625 → 1444 unknowns, an evaluation
 takes 11 ms instead of 40 ms, and a 300-evaluation run 3.1 s instead of 14 s. It also removes
 the modes of the other symmetry classes. On the full grid, the eigenvalue nearest ω is

@@ -50,6 +50,7 @@ p = fill(0.5, length(design))                 # one variable per orbit, not per 
 |---|---|
 | [`Design.jl`](Design.jl) | the module, its imports and exports |
 | [`region.jl`](region.jl) | `DesignRegion`: the whole map, its derivative, fixed solid and void regions |
+| [`edges.jl`](edges.jl) | the same material for 3D vector fields: on the edges, with the tensor of a surface |
 | [`filter.jl`](filter.jl) | the conic filter, which sets the length scale |
 | [`projection.jl`](projection.jl) | `TanhProjection`, from gray toward binary |
 | [`ssp/`](ssp/README.md) | subpixel-smoothed projection, for exactly binary designs |

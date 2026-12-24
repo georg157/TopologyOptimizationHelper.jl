@@ -29,4 +29,26 @@ function _project(P::SubpixelProjection, x̃, h2, R)
     ρ, -dF / s * jump + (x̃ < η ? thi : tlo), (-dF * d / s * jump + R * (thi - tlo)) / 2s
 end
 
+# (⟨ε⟩ − 1/⟨1/ε⟩)/|∇ρ̃|² of the same mixture, ε = ε0 + (ε1 − ε0)ρ, with its derivatives in x̃ and h2. Used in 3D
+function _excess(P::SubpixelProjection, x̃, h2, R, ε0, ε1)
+    β, η = P.β, P.η
+    s = sqrt(h2)
+    d = (η - x̃) / s
+    z = zero(ε0)
+    (h2 > 0 && abs(d) <= R) || return z, z, z
+    r = d / R
+    F, dF = 0.5 - 15 / 16 * r + 5 / 8 * r^3 - 3 / 16 * r^5, -15 / 16 * (1 - r^2)^2 / R
+    lo, hi = max(x̃, η) - s * R, min(x̃, η) + s * R
+    ρlo, ρhi, tlo, thi = threshold(lo, β, η), threshold(hi, β, η), _threshold′(lo, β, η), _threshold′(hi, β, η)
+    Δ, jump = ε1 - ε0, ρhi - ρlo
+    H = ε0 + Δ * ((1 - F) * ρhi + F * ρlo)
+    δ = F * (1 - F) * (Δ * jump)^2 / H
+    # partial derivatives in F, ρlo and ρhi, then the chain rule
+    δF = (1 - 2F) * (Δ * jump)^2 / H + δ * Δ * jump / H
+    δlo, δhi = -2F * (1 - F) * Δ^2 * jump / H - δ * Δ * F / H, 2F * (1 - F) * Δ^2 * jump / H - δ * Δ * (1 - F) / H
+    δx = -δF * dF / s + (x̃ < η ? δhi * thi : δlo * tlo)
+    δh = (-δF * dF * d / s + R * (δhi * thi - δlo * tlo)) / 2s
+    δ / h2, δx / h2, (δh - δ / h2) / h2
+end
+
 uses_spatial_gradient(::SubpixelProjection) = true

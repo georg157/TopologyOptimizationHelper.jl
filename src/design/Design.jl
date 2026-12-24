@@ -10,9 +10,10 @@ using ..Grids: Grid, symmetry_map
 
 include("projection.jl")
 include("ssp/SSP.jl")
-using .SSP: SubpixelProjection, gradient_matrices
+using .SSP: SubpixelProjection, gradient_matrices, _excess
 include("filter.jl")
 include("region.jl")
+include("edges.jl")
 
 export DesignRegion, TanhProjection, permittivity
 

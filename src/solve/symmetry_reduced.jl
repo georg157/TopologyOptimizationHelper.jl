@@ -31,25 +31,33 @@ struct SymmetryReduced{F <: AbstractResonanceProblem} <: AbstractResonanceProble
     lin::Union{Nothing, LinearStiffness}  # the reduced K(ε) map, for a design-dependent K
     diag_idx::Vector{Int}
     multiplicity::Vector{Float64}       # Σ P² per orbit (orbit size)
+    mass::Union{Nothing, LinearStiffness}  # the reduced M(ε) map, for an M that is not diagonal
 end
 
 function SymmetryReduced(prob::AbstractResonanceProblem, P::SparseMatrixCSC)
     size(P, 1) == system_size(prob) || throw(DimensionMismatch("P must have one row per unknown"))
-    mass_matrix_is_diagonal(prob) || throw(ArgumentError("symmetry reduction needs a diagonal mass matrix"))
     P = sparse(Float64.(P))
+    size_of_orbits = vec(sum(abs2, P; dims = 1))
+    if prob isa Maxwell3D        # the full K and M are not kept: they are several times larger than the reduced ones
+        Kf, Mf = _matrices_uncached(prob)
+        M = _reduced_linear_stiffness(Mf, P; also = transpose(P) * Kf * P)
+        K = _on_pattern(transpose(P) * Kf * P, M.pattern)
+        return SymmetryReduced(prob, P, P .^ 2, K, nothing, _diagonal_positions(K), size_of_orbits, M)
+    end
+    mass_matrix_is_diagonal(prob) || throw(ArgumentError("symmetry reduction needs a diagonal mass matrix"))
     L = fixed_stiffness(prob) ? nothing : _reduced_linear_stiffness(_linear_stiffness(prob), P)
     K = if L !== nothing
         _assemble(L, _stiffness_coefficients(prob, ones(ComplexF64, parameter_length(prob))))
     else    # with a design-dependent K this is only its sparsity pattern
         sparse(transpose(P) * _stiffness_uncached(prob, ones(ComplexF64, parameter_length(prob))) * P)
     end
-    SymmetryReduced(prob, P, P .^ 2, K, L, _diagonal_positions(K), vec(sum(abs2, P; dims = 1)))
+    SymmetryReduced(prob, P, P .^ 2, K, L, _diagonal_positions(K), size_of_orbits, nothing)
 end
 
 # PᵀK(ε)P as a map of θ: each row of P has at most one ±1, so the full entry (i, j) goes to
 # the orbits (o_i, o_j) with sign s_i s_j
 _reduced_linear_stiffness(::Nothing, P) = nothing
-function _reduced_linear_stiffness(L::LinearStiffness, P)
+function _reduced_linear_stiffness(L::LinearStiffness, P; also = spzeros(size(P, 2), size(P, 2)))
     orbit, sign = zeros(Int, size(P, 1)), zeros(size(P, 1))
     for o in 1:size(P, 2), k in nzrange(P, o)
         orbit[rowvals(P)[k]], sign[rowvals(P)[k]] = o, nonzeros(P)[k]
@@ -65,7 +73,7 @@ function _reduced_linear_stiffness(L::LinearStiffness, P)
         push!(coef, f)
         push!(vals, sign[i] * sign[j] * nonzeros(Φ)[k])
     end
-    LinearStiffness(size(P, 2), rows, cols, coef, vals, size(Φ, 2))
+    LinearStiffness(size(P, 2), rows, cols, coef, vals, size(Φ, 2); also)
 end
 
 parameter_length(p::SymmetryReduced) = parameter_length(p.full)
@@ -77,14 +85,19 @@ stiffness(p::SymmetryReduced, ε) =
 _linear_stiffness(p::SymmetryReduced) = p.lin
 _stiffness_coefficients(p::SymmetryReduced, ε) = _stiffness_coefficients(p.full, ε)
 _coefficients_vjp(p::SymmetryReduced, ε, gθ) = _coefficients_vjp(p.full, ε, gθ)
-mass(p::SymmetryReduced, ε) = spdiagm(0 => mass_diagonal(p, ε))
+mass(p::SymmetryReduced, ε) =
+    p.mass === nothing ? spdiagm(0 => mass_diagonal(p, ε)) : _assemble(p.mass, _mass_coefficients(p, ε))
+_linear_mass(p::SymmetryReduced) = p.mass
+_mass_coefficients(p::SymmetryReduced, ε) = _mass_coefficients(p.full, ε)
+_mass_coefficients_vjp(p::SymmetryReduced, ε, g) = _mass_coefficients_vjp(p.full, ε, g)
 mass_diagonal(p::SymmetryReduced, ε) = transpose(p.P2) * mass_diagonal(p.full, ε)
-mass_matrix_is_diagonal(::SymmetryReduced) = true
+mass_matrix_is_diagonal(p::SymmetryReduced) = p.mass === nothing
 stiffness_vjp(p::SymmetryReduced, ε, a, c) =
     fixed_stiffness(p) ? zeros(ComplexF64, length(ε)) :
     p.lin === nothing ? stiffness_vjp(p.full, ε, p.P * a, p.P * c) : _linear_stiffness_vjp(p, ε, a, c)
 # a diagonal mass enters aᵀMc only through a .* c, and (Pa) .* (Pc) = P²(a .* c)
-mass_vjp(p::SymmetryReduced, ε, a, c) = _mass_vjp_product(p, ε, a .* c)
+mass_vjp(p::SymmetryReduced, ε, a, c) =
+    p.mass === nothing ? _mass_vjp_product(p, ε, a .* c) : _bilinear_vjp(p, ε, ((0, 1, a, c),))
 
 _mass_vjp_product(p::SymmetryReduced, ε, s) = _mass_vjp_product(p.full, ε, p.P2 * s)
 
@@ -102,6 +115,7 @@ function _reduced_stiffness(p::SymmetryReduced, ε)
 end
 
 function system_matrix(p::SymmetryReduced, ε, ω)
+    p.mass === nothing || return invoke(system_matrix, Tuple{AbstractResonanceProblem, Any, Any}, p, ε, ω)
     A = SparseMatrixCSC{ComplexF64, Int}(stiffness(p, ε))
     m = mass_diagonal(p, ε)
     @inbounds for (k, j) in enumerate(p.diag_idx)

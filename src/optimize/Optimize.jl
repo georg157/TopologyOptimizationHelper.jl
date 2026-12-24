@@ -8,6 +8,7 @@ using LinearAlgebra, SparseArrays
 using ..Grids: Grid, pml_distance, symmetry_map
 using ..Waves:
     AbstractResonanceProblem,
+    Maxwell3D,
     ScalarHelmholtz,
     expand_field,
     mass_matrix_is_diagonal,
@@ -16,7 +17,7 @@ using ..Waves:
     parameter_length,
     _orbits,
     _source_nodes
-using ..Design: AbstractProjection, DesignRegion, NoProjection, design_vjp, permittivity, with_projection
+using ..Design: AbstractProjection, DesignRegion, NoProjection, permittivity, with_projection
 using ..Design.SSP: SubpixelProjection
 using ..Solve:
     Condensed,
@@ -24,13 +25,15 @@ using ..Solve:
     SymmetryReduced,
     ldos,
     ldos_gradient,
+    material,
+    material_vjp,
     quality_factor,
     resonance,
     source_pole,
-    vacuum_ldos,
     _factor,
     _reduce_symmetric,
-    _solve_in_span
+    _solve_in_span,
+    _vacuum
 
 include("problem.jl")
 include("objective.jl")

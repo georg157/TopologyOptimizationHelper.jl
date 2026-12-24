@@ -70,6 +70,15 @@ symbolic factorization remains valid.
 """
 function system_matrix(prob::AbstractResonanceProblem, ε, ω)
     K = stiffness(prob, ε)
+    L = _linear_mass(prob)
+    if L !== nothing
+        return SparseMatrixCSC(
+            size(K)...,
+            copy(K.colptr),
+            copy(K.rowval),
+            K.nzval .- ω^2 .* (L.Φ * _mass_coefficients(prob, ε)),
+        )
+    end
     mass_matrix_is_diagonal(prob) || return K - ω^2 * mass(prob, ε)
     A = SparseMatrixCSC{ComplexF64, Int}(K)
     m = mass_diagonal(prob, ε)
@@ -98,6 +107,11 @@ _mass_vjp_product(prob, ε, s) = mass_vjp(prob, ε, s, ones(ComplexF64, length(s
 # ∂/∂ε of Σ_t (α_t a_tᵀK c_t + β_t a_tᵀM c_t) over terms t = (α, β, a, c): a diagonal M needs
 # only Σβ a.*c, and a K linear in θ only Σα a[I].*c[J], so one VJP of each covers all terms.
 function _bilinear_vjp(prob::AbstractResonanceProblem, ε, terms)
+    B = _linear_mass(prob)
+    if B !== nothing        # K is fixed
+        w = sum(β .* view(a, B.I) .* view(c, B.J) for (_, β, a, c) in terms)
+        return _mass_coefficients_vjp(prob, ε, transpose(B.Φ) * w)
+    end
     L = _linear_stiffness(prob)
     if !mass_matrix_is_diagonal(prob) || (!fixed_stiffness(prob) && L === nothing)
         return sum(α .* stiffness_vjp(prob, ε, a, c) .+ β .* mass_vjp(prob, ε, a, c) for (α, β, a, c) in terms)
