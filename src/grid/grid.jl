@@ -68,14 +68,13 @@ function Grid(
         all(0 .< fine .<= L) || throw(ArgumentError("fine_box must be positive and fit in the grid"))
         coarsening >= 1 || throw(ArgumentError("coarsening must be ≥ 1"))
         uneven = ntuple(i -> _uneven_axis(n[i], h[i], fine[i], coarsening), N)
-        n = length.(uneven) .- 2
     end
     Grid{N}(
         Float64.(L),
         Float64(dpml),
         Float64(Rpml),
         Float64(resolution),
-        n,
+        fine_box === nothing ? n : length.(uneven) .- 2,
         h,
         ntuple(_ -> :pml, N),
         unit,
