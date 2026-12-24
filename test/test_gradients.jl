@@ -188,6 +188,22 @@ end
         g2 = zeros(length(q))
         @test isapprox(o(q, g2), f1; atol = 1e-11) && isapprox(g2, g1; rtol = 1e-5) && o.factorizations == n
     end
+    @testset "retract stays finite when every pixel that moves δ is held" begin
+        g1 = Grid((3.0,); resolution = 20)
+        d1 = DesignRegion(
+            g1,
+            box_mask(g1, (2.0,));
+            ε_max = 6 + 1e-4im,
+            filter_radius = 0.1,
+            projection = TanhProjection(8.0),
+        )
+        c1 = CavityProblem(ScalarHelmholtz(g1; ω_pml = ω), d1, point_source(g1, center(g1)), ω)
+        binary = Uriel.Optimize._sharpened(c1, Inf)     # ∂ε/∂p = 0 exactly, away from interfaces
+        for width in 1:5
+            p = [i <= width ? 0.9 : 0.1 for i in 1:length(d1)]
+            @test all(isfinite, retract(PoleObjective(binary), p))
+        end
+    end
     @testset "stage leave rule" begin
         rule = Uriel.Optimize._leave_rule
         grow(n) = exp(0.1n)

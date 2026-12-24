@@ -4,7 +4,7 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a new min
 
 ## Unreleased
 
-- The tests also run on macOS (Apple silicon). Pardiso is not available there; the default solver, UMFPACK, is.
+- Fixed: an optimization could stop with `SingularException` when every pixel that moves the resonance was at 0 or 1.
 
 ## 0.2.0
 

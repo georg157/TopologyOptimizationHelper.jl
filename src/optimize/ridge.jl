@@ -31,7 +31,8 @@ function retract(o::PoleObjective, p::AbstractVector; tol = 0.1)
         # minimum-norm Newton step on the free pixels; a pixel the step would push past a
         # bound is held there and the step recomputed without it (exact Newton on the rest)
         d = design_vjp(design, q, pole[2])
-        free = (q .> 0 .|| δ .* d .> 0) .& (q .< 1 .|| δ .* d .< 0)
+        # d = 0 is not free: with only such pixels left the step would be 0/0
+        free = (d .!= 0) .& (q .> 0 .|| δ .* d .> 0) .& (q .< 1 .|| δ .* d .< 0)
         any(free) || break
         free0 = copy(free)
         while any(free)
