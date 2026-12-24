@@ -121,6 +121,7 @@ _resonant(o::PoleObjective) = isfinite(o.pole) && 0 < -imag(o.pole) < o.Γt
 # step along the rest leaves δ unchanged to first order. Without pixels at bounds this is the
 # orthogonal projection g − (g⋅d / d⋅d) d.
 function _tangent!(g, d, p)
+    iszero(d) && return g      # no pixel moves the pole (β = ∞ with no interface in any pixel): nothing to project out
     lo, up = p .<= 0, p .>= 1
     clip(μ) = (x = g .- μ .* d; @. ifelse(lo, max(x, 0), ifelse(up, min(x, 0), x)))
     φ(μ) = dot(d, clip(μ))

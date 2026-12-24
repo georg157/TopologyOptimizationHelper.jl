@@ -5,6 +5,8 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a new min
 ## Unreleased
 
 - Fixed: an optimization could stop with `SingularException` when every pixel that moves the resonance was at 0 or 1.
+- Fixed: `optimize_binary` could stop with `SingularException` on very coarse grids, where a binary design can have no interface
+  in any pixel and thus no gradient.
 - Fixed: `set_linear_solver!(:pardiso; threads = 1)` still used every core for small blocks, which made whole optimizations 4 to
   7 times slower. It now runs on one thread and is faster than UMFPACK.
 - Fixed: `box_mask` and `ball_mask` could count a node on their edge as inside on one side only, and the design then failed with

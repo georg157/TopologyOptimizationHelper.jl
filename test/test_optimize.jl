@@ -63,6 +63,24 @@ end
     @test length(r.history.value) == length(r.history.ω₀)
 end
 
+@testset "optimize_binary goes on when no pixel moves the resonance" begin
+    # so coarse that no pixel of the binary design holds an interface: every gradient is exactly zero there
+    g = Grid((1.0, 1.0, 1.0); resolution = 5, dpml = 0.4)
+    physics = Maxwell3D(g; ω_pml = 2π)
+    d = DesignRegion(
+        g,
+        box_mask(g, (0.5, 0.5, 0.5));
+        ε_max = 6 + 1e-4im,
+        filter_radius = 0.2,
+        projection = TanhProjection(8.0),
+        symmetry = (:mirror_x, :mirror_y, :mirror_z),
+    )
+    c = CavityProblem(physics, d, dipole_source(physics, center(g), 3), 2π)
+    r = optimize_binary(c, range(0.4, 0.6; length = length(d)); maxeval = 30)
+    @test isfinite(r.value) && all(isfinite, r.p)
+    @test Uriel.Optimize._tangent!([1.0, 2.0], [0.0, 0.0], [0.5, 1.0]) == [1.0, 2.0]
+end
+
 @testset "optimize_binary (2D)" begin
     g2 = Grid((1.6, 1.6); resolution = 10)
     d2 = DesignRegion(g2, box_mask(g2, (1.0, 1.0)); ε_max = 12, filter_radius = 0.15, projection = TanhProjection(4.0))
