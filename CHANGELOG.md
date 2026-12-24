@@ -6,6 +6,7 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a new min
 
 - The first optimization in a new session starts in about 2 s instead of 40: the package is now compiled when it is installed, which takes
   about a minute longer.
+- A [Python interface](python/README.md), with the same names and NumPy arrays.
 - Fixed: an optimization could stop with `SingularException` when every pixel that moves the resonance was at 0 or 1.
 - Fixed: `optimize_binary` could stop with `SingularException` on very coarse grids, where a binary design can have no interface
   in any pixel and thus no gradient.

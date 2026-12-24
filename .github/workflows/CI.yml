@@ -40,6 +40,17 @@ jobs:
           v=$(sed 's/.*:v//' proofs/lean-toolchain)
           curl -sSfL "https://github.com/leanprover/lean4/releases/download/v$v/lean-$v-linux.tar.zst" | tar --zstd -x
           make proofs LEAN="lean-$v-linux/bin/lean"
+  python:
+    name: Python interface
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: julia-actions/setup-julia@4c0cb0fce8556fdb04a90347310e5db8b1f98fb9 # v2.7.0
+        with:
+          version: '1'
+      - uses: julia-actions/cache@d10a6fd8f31b12404a54613ebad242900567f2b9 # v2.1.0
+      - run: make test-python
   docs:
     name: Website
     runs-on: ubuntu-latest

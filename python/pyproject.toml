@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "uriel"
+version = "0.2.0"
+description = "Topology optimization of resonant cavities: a Python interface to Uriel.jl"
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "George Shaker" }]
+requires-python = ">=3.10"
+dependencies = ["juliacall>=0.9.24", "numpy>=1.24"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.urls]
+Documentation = "https://georg157.github.io/Uriel.jl/"
+Source = "https://github.com/georg157/Uriel.jl"
+
+[tool.setuptools]
+packages = ["uriel"]
+
+[tool.setuptools.package-data]
+uriel = ["juliapkg.json"]

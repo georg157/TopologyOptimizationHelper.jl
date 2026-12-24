@@ -2,7 +2,8 @@
 
 Guidance for coding agents. Human-facing overview: [README.md](README.md).
 Child guides: [src/](src/CLAUDE.md) · [test/](test/CLAUDE.md) · [examples/](examples/CLAUDE.md) ·
-[docs/](docs/CLAUDE.md) · [benchmark/](benchmark/CLAUDE.md) · [proofs/](proofs/CLAUDE.md)
+[docs/](docs/CLAUDE.md) · [benchmark/](benchmark/CLAUDE.md) · [proofs/](proofs/CLAUDE.md) ·
+[python/](python/CLAUDE.md)
 
 Read this file, then the guide of the folder you will change. Each guide gives the context, the rules with
 their reasons, and the tests that guard that code.
@@ -20,7 +21,7 @@ replaces it with the pole-matched objective (`optimize_gray`, `optimize_binary`)
   live in `test/fd_utils.jl`.
 - `make check`: what the pre-commit hook checks (format of staged files, architecture rules, frozen paper code).
 - `make check-full`: `check` plus `make lint` (Aqua), `make fmt-check` and `make type` (JET). CI fails on any of them.
-- `make fmt` formats; `make proofs`; `make example NAME=cavity_2d`; `make bench NAME=pipeline ARGS="..."`.
+- `make test-python`: the Python interface. `make fmt` formats; `make proofs`; `make example NAME=cavity_2d`; `make bench NAME=pipeline ARGS="..."`.
 - Architecture check alone, with no packages needed: `julia test/architecture.jl`.
 - Minimum Julia: 1.10 (LTS).
 
@@ -63,9 +64,9 @@ Explicit adjoints over AD for anything in the inner loop. Docstrings on all expo
 Physics conventions: e^{-iωt}, c = 1, ω = 2π/λ, Im ω₀ < 0 for leaky modes.
 
 ## Continuous integration (`.github/`)
-- `workflows/CI.yml`: one file, three jobs, on pushes to `main` and on pull requests: the tests on Julia 1.10 and the current
-  release (Linux); `make check-full` and the Lean proofs; the website. They call the `Makefile`, so running the same
-  command locally tells you what CI will say.
+- `workflows/CI.yml`: one file, four jobs, on pushes to `main` and on pull requests: the tests on Julia 1.10 and the current
+  release (Linux); `make check-full` and the Lean proofs; the Python interface; the website. They call the `Makefile`, so
+  running the same command locally tells you what CI will say.
 - `hooks/pre-commit` runs the quick checks (format, architecture, frozen paper code) at each commit. `make install`
   turns it on, and `make check` runs it by hand. A quick check belongs in the hook, a slow one in `check-full`.
 - Keep the Julia versions aligned with `[compat] julia` in `Project.toml`. No secrets in the file.

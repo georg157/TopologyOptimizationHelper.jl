@@ -1,0 +1,10 @@
+{
+    "julia": "1.10",
+    "packages": {
+        "Uriel": {
+            "uuid": "c96a590e-125c-4ccc-bb78-3a997376dcbf",
+            "url": "https://github.com/georg157/Uriel.jl",
+            "rev": "98731b09c666bcacf32e47cca61e59b436f6134e"
+        }
+    }
+}

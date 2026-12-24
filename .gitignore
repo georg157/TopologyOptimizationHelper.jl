@@ -7,3 +7,6 @@ docs/build/
 /results/
 /paper/results/
 benchmark/results/
+python/.venv/
+__pycache__/
+*.egg-info/

@@ -1,11 +1,12 @@
 # Every command of this repository. `make` alone lists them.
 JULIA ?= julia
 LEAN ?= lean
+PYTHON ?= python3
 JL := $(JULIA) --startup-file=no
 ENVS := docs examples benchmark test/lint test/typecheck
 
 .DEFAULT_GOAL := help
-.PHONY: help install lint type fmt fmt-check check check-full test proofs docs example bench clean
+.PHONY: help install lint type fmt fmt-check check check-full test test-python proofs docs example bench clean
 
 help: ## list the commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "make %-12s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -34,6 +35,10 @@ check-full: check lint fmt-check type ## check, lint, fmt-check and type: what C
 test: ## the test suite, a few minutes
 	$(JL) --project=. -e 'using Pkg; Pkg.test()'
 
+test-python: python/.venv/ready ## test the Python interface against this copy of the package
+	PYTHON_JULIACALL_EXE="$$(command -v $(JULIA))" PYTHON_JULIACALL_PROJECT=python/.venv/julia \
+		python/.venv/bin/python -m pytest -q python/test
+
 proofs: ## check the Lean proofs (version in proofs/lean-toolchain; LEAN=path/to/lean)
 	$(LEAN) proofs/Guarantees.lean
 
@@ -50,6 +55,15 @@ bench: benchmark/Manifest.toml ## run a benchmark: make bench NAME=pipeline ARGS
 
 clean: ## remove the built website and the installed environments, e.g. after changing Julia version
 	rm -rf docs/build Manifest.toml $(ENVS:%=%/Manifest.toml)
+
+# Python with juliacall, and Julia's side of it in the same version, next to this copy of Uriel
+python/.venv/ready: python/pyproject.toml Project.toml
+	$(PYTHON) -m venv python/.venv
+	python/.venv/bin/python -m pip install -q -e 'python[test]'
+	$(JL) --project=python/.venv/julia \
+		-e 'using Pkg; Pkg.develop(path="."); Pkg.add(name="PythonCall", version=ARGS[1])' \
+		"$$(python/.venv/bin/python -c 'from importlib.metadata import version; print(version("juliacall"))')"
+	@touch $@
 
 # An environment that uses this copy of the package; set up again when its dependencies change
 %/Manifest.toml: %/Project.toml Project.toml
