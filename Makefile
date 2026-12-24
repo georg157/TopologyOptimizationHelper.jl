@@ -5,7 +5,7 @@ JL := $(JULIA) --startup-file=no
 ENVS := docs examples benchmark test/lint test/typecheck
 
 .DEFAULT_GOAL := help
-.PHONY: help install lint type fmt fmt-check check check-full test proofs docs example bench clean
+.PHONY: help install lint type fmt fmt-check check check-full test test-cpp proofs docs example bench clean
 
 help: ## list the commands
 	@awk -F ':.*## ' '/^[a-z-]+:.*## / { printf "make %-12s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -33,6 +33,11 @@ check-full: check lint fmt-check type ## check, lint, fmt-check and type: what C
 
 test: ## the test suite, a few minutes
 	$(JL) --project=. -e 'using Pkg; Pkg.test()'
+
+test-cpp: ## build and test the C++ trial port
+	cmake -S cpp -B cpp/build
+	cmake --build cpp/build
+	ctest --test-dir cpp/build --output-on-failure
 
 proofs: ## check the Lean proofs (version in proofs/lean-toolchain; LEAN=path/to/lean)
 	$(LEAN) proofs/Guarantees.lean

@@ -26,6 +26,7 @@ const DOC_DIRS = Dict(
     "examples" => "",
     "benchmark" => "",
     "proofs" => "",
+    "cpp" => "",
     "src/grid" => "src",
     "src/waves" => "src",
     "src/design" => "src",
