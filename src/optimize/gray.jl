@@ -74,17 +74,19 @@ function _climb_and_ridge(c, p0; maxeval, leave, verbose)
     end
     # the ridge exists once the target lies within the pole's half-width, |δ| ≤ Γ
     x = run(up, p0, (v, n) -> _resonant(up) && _on_ridge(up.pole, c.ω))
-    best = x
+    best = last = x
     if used[] < maxeval
         # the ridge starts where the climb stopped, on its factorization (then no longer `up`'s)
         on.factorization, on.last, up.last = up.factorization, up.last, nothing
         y = run(on, x.p, (v, n) -> leave(v, used[] + n, _resonant(on)))
+        last = y
         y.f > x.f && (best = y)
     end
     history = (value = [up.history.value; on.history.value], ω₀ = [up.history.ω₀; on.history.ω₀])
     # evaluate the best point with the objective that last factorized it, if one did
     o = on.last !== nothing && on.last[1] == best.p ? on : up
     f = o(best.p, zeros(length(best.p)))
-    code = used[] >= length(history.value) && best.code in (:LEFT, :FAILURE) ? :STALLED : best.code
+    # why the run ended, whichever part found the best design; a climb that left for the ridge had no budget to go on
+    code = last === x && x.code == :LEFT ? :MAXEVAL_REACHED : last.code == :FAILURE ? :STALLED : last.code
     (p = best.p, f, pole = o.pole, history, code, used = used[])
 end

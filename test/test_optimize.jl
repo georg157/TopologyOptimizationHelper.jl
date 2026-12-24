@@ -14,6 +14,24 @@
     @test isfinite(r.value) && r.value > 0
 end
 
+@testset "why optimize_gray ended" begin
+    g = Grid((4.0, 4.0); resolution = 12)
+    d = DesignRegion(
+        g,
+        box_mask(g, (3.0, 3.0));
+        ε_max = 6 + 1e-4im,
+        filter_radius = 0.15,
+        projection = TanhProjection(8.0),
+    )
+    c = condense(CavityProblem(g, d, point_source(g, center(g)), ω))
+    p = 0.4 .+ 0.2rand(MersenneTwister(1), length(d))
+    r = optimize_gray(c, p; maxeval = 80, leave = (L, n, resonant) -> n > 20)
+    @test r.return_code == :LEFT
+    @test 20 < r.evaluations < 80
+    @test optimize_gray(c, p; maxeval = 30).return_code == :MAXEVAL_REACHED
+    @test optimize_gray(c, p; maxeval = 2).return_code == :MAXEVAL_REACHED
+end
+
 @testset "lbfgs_box" begin
     # max −½ (p − c)ᵀ H (p − c) on [0,1]ⁿ, stiff along one direction; optimum = clamp(c)
     rngq = MersenneTwister(41)

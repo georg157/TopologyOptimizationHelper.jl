@@ -21,6 +21,7 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a new min
 - Changed: the optimizers no longer use the gradient of the detuning as a known steep direction, nor remember across stages
   that a resonance formed. In 2D the LDOS after 300 solves is 1.14 times higher on average, in 1D it is unchanged, and in 3D
   the runs vary too much to tell.
+- Fixed: `optimize_gray` reported `:STALLED` when `leave` ended the run. It now reports `:LEFT`.
 
 ## 0.2.0
 

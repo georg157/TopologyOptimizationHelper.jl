@@ -126,5 +126,7 @@ function optimize_binary(c::CavityProblem, p0::AbstractVector; maxeval::Integer 
             end
         end
     end
-    _report(binary, best.p, (value = hv, ω₀ = hw), used[] >= maxeval ? :MAXEVAL_REACHED : best.code, used[])
+    # stages leave by their own rule, not the user's: with budget left, the run ended because no stage improved the design
+    code = used[] >= maxeval ? :MAXEVAL_REACHED : best.code == :LEFT ? :STALLED : best.code
+    _report(binary, best.p, (value = hv, ω₀ = hw), code, used[])
 end
