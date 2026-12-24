@@ -17,13 +17,18 @@
     Grid(L; resolution=20, dpml=0.5, Rpml=1e-8)
     Grid((Lx, Ly); resolution=20, dpml=0.5, Rpml=1e-8)
     Grid((Lx, Ly, Lz); resolution=20, dpml=0.5, Rpml=1e-8)
+    Grid(L; fine_box, coarsening=2, resolution=20, dpml=0.5, Rpml=1e-8)
 
-Uniform Cartesian grid in 1D, 2D or 3D, surrounded by a perfectly matched layer (PML).
+Cartesian grid in 1D, 2D or 3D, surrounded by a perfectly matched layer (PML). It is uniform unless `fine_box` is given.
 
 - `L`, `Lx`, `Ly`, `Lz`: size of the domain without the PML. With `ω = 2π`, lengths are in vacuum wavelengths.
 - `resolution`: nodes per unit length.
 - `dpml`: thickness of the PML on every side.
 - `Rpml`: round-trip power reflection the PML is designed for, at normal incidence.
+- `fine_box`: size of a box around the center, a number or one length per axis. Inside, the nodes are those of the uniform grid.
+  Outside, in the air and the PML, the spacing grows by 20% per node until it is `coarsening` times as large. The design must lie
+  inside. Keep `resolution / coarsening` at 8 or more per wavelength. As on a [`PolarGrid`](@ref), solutions hold `√V u` instead of the
+  field `u`, with `V` the volume of a node's cell relative to those in the box.
 """
 struct Grid{N}
     L::NTuple{N, Float64}         # physical size (without PML)
@@ -35,11 +40,20 @@ struct Grid{N}
     edges::NTuple{N, Symbol}      # of each axis: :pml (both ends), :radius (from the origin out to a PML) or :periodic
     scales::Function              # coordinates ↦ length of a unit step along each axis, those without nodes last
     position::Function            # coordinates ↦ point in the plane
+    uneven::NTuple{N, Vector{Float64}}    # wall, nodes, wall of an axis with uneven spacing, from the first wall; empty if even
 end
 _cartesian(g::Grid) = all(==(:pml), g.edges)
 _radial(g::Grid) = g.edges == (:radius,)
+_even(g::Grid) = all(isempty, g.uneven)
 
-function Grid(L::NTuple{N, Real}; resolution::Real = 20, dpml::Real = 0.5, Rpml::Real = 1e-8) where {N}
+function Grid(
+    L::NTuple{N, Real};
+    resolution::Real = 20,
+    dpml::Real = 0.5,
+    Rpml::Real = 1e-8,
+    fine_box = nothing,
+    coarsening::Real = 2,
+) where {N}
     resolution > 0 || throw(ArgumentError("resolution must be positive"))
     dpml > 0 || throw(ArgumentError("dpml must be positive"))
     0 < Rpml < 1 || throw(ArgumentError("Rpml must lie in (0, 1)"))
@@ -47,8 +61,56 @@ function Grid(L::NTuple{N, Real}; resolution::Real = 20, dpml::Real = 0.5, Rpml:
     n = ntuple(i -> round(Int, (L[i] + 2dpml) * resolution), N)
     h = ntuple(i -> (L[i] + 2dpml) / (n[i] + 1), N)
     unit(q) = map(one, q)
-    Grid{N}(Float64.(L), Float64(dpml), Float64(Rpml), Float64(resolution), n, h, ntuple(_ -> :pml, N), unit, identity)
+    uneven = ntuple(_ -> Float64[], N)
+    if fine_box !== nothing
+        fine = fine_box isa Number ? ntuple(_ -> fine_box, N) : Tuple(fine_box)
+        length(fine) == N || throw(DimensionMismatch("fine_box has $(length(fine)) lengths, the grid has $N axes"))
+        all(0 .< fine .<= L) || throw(ArgumentError("fine_box must be positive and fit in the grid"))
+        coarsening >= 1 || throw(ArgumentError("coarsening must be ≥ 1"))
+        uneven = ntuple(i -> _uneven_axis(n[i], h[i], fine[i], coarsening), N)
+        n = length.(uneven) .- 2
+    end
+    Grid{N}(
+        Float64.(L),
+        Float64(dpml),
+        Float64(Rpml),
+        Float64(resolution),
+        n,
+        h,
+        ntuple(_ -> :pml, N),
+        unit,
+        identity,
+        uneven,
+    )
 end
+
+# Keeps the nodes of the even axis in the box and one on each side, so that every cell in the box has the width h
+function _uneven_axis(n, h, fine, coarsening)
+    middle = (n + 1) / 2
+    first_kept = max(floor(Int, middle - fine / 2h), 1)
+    outside = first_kept * h
+    steps = Float64[]                                    # from the box to the wall
+    while sum(steps; init = 0.0) < outside
+        push!(steps, min(1.2 * (isempty(steps) ? h : last(steps)), coarsening * h))
+    end
+    steps .*= outside / sum(steps)
+    before = [0.0; outside .- cumsum(steps)[(end - 1):-1:1]]
+    kept = (first_kept:(n + 1 - first_kept)) .* h
+    [before; kept; ((n + 1) * h) .- reverse(before)]
+end
+# Along a :pml axis: the distance from the first wall to node i (i + ½: halfway to the next), the length of the link after node i,
+# and the width of the cell of node i, which reaches halfway to its neighbors
+function _from_wall(g::Grid, axis, i)
+    x = g.uneven[axis]
+    isempty(x) && return i * g.h[axis]
+    k = floor(Int, i)
+    k == i ? x[k + 1] : (x[k + 1] + x[k + 2]) / 2
+end
+# A range times h rounds differently from its elements times h: an even axis keeps the positions it always had
+_from_wall(g::Grid, axis, i::AbstractRange) =
+    isempty(g.uneven[axis]) ? i .* g.h[axis] : [_from_wall(g, axis, k) for k in i]
+_link_length(g::Grid, axis, i) = isempty(g.uneven[axis]) ? g.h[axis] : g.uneven[axis][i + 2] - g.uneven[axis][i + 1]
+_cell_width(g::Grid, axis, i) = (_link_length(g, axis, i - 1) + _link_length(g, axis, i)) / 2
 Grid(L::Real; kw...) = Grid((L,); kw...)
 
 # Node i of the radius is at r = (i − ½)h: none at r = 0, where the equation is singular, and the face there has no length, so it needs
@@ -88,6 +150,7 @@ function PolarGrid(R::Real; resolution::Real = 20, dpml::Real = 0.5, Rpml::Real 
         (:radius, :periodic),
         q -> (one(q[1]), q[1]),
         q -> (q[1] * cos(q[2]), q[1] * sin(q[2])),
+        (Float64[], Float64[]),
     )
 end
 
@@ -109,6 +172,7 @@ function RadialGrid(R::Real; resolution::Real = 20, dpml::Real = 0.5, Rpml::Real
         (:radius,),
         q -> (one(q[1]), q[1]),
         q -> (q[1], zero(q[1])),
+        (Float64[],),
     )
 end
 
@@ -122,12 +186,16 @@ Base.length(g::Grid) = prod(g.n)
 Node coordinates along each axis, shifted so that the PML/physical interface sits near 0. On a polar grid, `r` and `φ`.
 """
 coordinates(g::Grid{N}) where {N} =
-    ntuple(i -> g.edges[i] === :pml ? (1:g.n[i]) .* g.h[i] .- g.dpml : ((1:g.n[i]) .- 0.5) .* g.h[i], N)
+    ntuple(i -> g.edges[i] === :pml ? _from_wall(g, i, 1:g.n[i]) .- g.dpml : ((1:g.n[i]) .- 0.5) .* g.h[i], N)
 
 # Arrays of size(grid): the points of the nodes in the plane, and the product of the scales, so that a cell has the volume
 # `_volume_factor` × prod(h)
 _positions(g::Grid) = [g.position(q) for q in Iterators.product(coordinates(g)...)]
-_volume_factor(g::Grid) = [prod(g.scales(q)) for q in Iterators.product(coordinates(g)...)]
+function _volume_factor(g::Grid{N}) where {N}
+    width(a, i) = isempty(g.uneven[a]) ? 1.0 : _cell_width(g, a, i) / g.h[a]
+    volume(q, I) = prod(g.scales(q)) * prod(width(a, I[a]) for a in 1:N)
+    [volume(q, I) for (q, I) in zip(Iterators.product(coordinates(g)...), CartesianIndices(size(g)))]
+end
 
 # The node next to I along an axis (step ±1), or `nothing` past the last one. Inward from the first ring lies the ring's far side.
 function _neighbor(g::Grid{N}, I::CartesianIndex{N}, axis, step) where {N}
@@ -173,7 +241,7 @@ end
 
 Coordinates of the center of the grid: the origin of a polar one.
 """
-center(g::Grid{N}) where {N} = ntuple(i -> g.edges[i] === :pml ? (g.n[i] + 1) * g.h[i] / 2 - g.dpml : 0.0, N)
+center(g::Grid{N}) where {N} = ntuple(i -> g.edges[i] === :pml ? _from_wall(g, i, (g.n[i] + 1) / 2) - g.dpml : 0.0, N)
 
 """
     nearest_index(grid, point) -> CartesianIndex
@@ -188,8 +256,15 @@ function nearest_index(g::Grid{N}, p) where {N}
         g.edges[i] === :periodic ? mod1(k, g.n[i]) : clamp(k, 1, g.n[i])
     end)
 end
-# A coordinate counted in nodes
-_node_number(g::Grid, i, x) = g.edges[i] === :pml ? (x + g.dpml) / g.h[i] : x / g.h[i] + 0.5
+# A coordinate counted in nodes, or in links
+function _node_number(g::Grid, axis, x; links = false)
+    shift = links ? 0.5 : 0.0
+    g.edges[axis] === :pml || return x / g.h[axis] + 0.5
+    isempty(g.uneven[axis]) && return (x + g.dpml) / g.h[axis] + shift
+    points = _from_wall(g, axis, (1:(g.n[axis] + links)) .- shift)
+    k = clamp(searchsortedlast(points, x + g.dpml), 1, max(length(points) - 1, 1))
+    length(points) == 1 ? 1.0 : k + (x + g.dpml - points[k]) / (points[k + 1] - points[k])
+end
 
 # `p` as a tuple with one coordinate per axis
 function _point(::Grid{N}, p) where {N}

@@ -12,6 +12,8 @@ using ..Grids:
     symmetry_map,
     _axis_pairs,
     _cartesian,
+    _cell_width,
+    _even,
     _last_links,
     _neighbor,
     _positions,

@@ -49,15 +49,14 @@ end
 # 1D pieces along one axis: difference nodes → half nodes ((n+1) × n, Dirichlet walls), the
 # half-node ← node average, and the PML stretch s = 1 + iσ/ω_pml on nodes and on half nodes.
 function _yee_axis(g::Grid, axis::Integer, ω_pml::Real)
-    n, h = g.n[axis], g.h[axis]
+    n = g.n[axis]
     Ltot = g.L[axis] + 2g.dpml
-    o = fill(1 / h, n)
-    D = spdiagm(n + 1, n, -1 => -o, 0 => o)
+    D = _difference(g, axis)
     av = spdiagm(n + 1, n, -1 => fill(0.5, n), 0 => fill(0.5, n))
     av[1, 1] = 1.0
     av[n + 1, n] = 1.0
     s(ξ) = 1 + im * _pml_sigma(ξ, Ltot, g) / ω_pml
-    (D = D, av = av, node = s.((1:n) .* h), half = s.(((0:n) .+ 0.5) .* h))
+    (D = D, av = av, node = s.(_from_wall(g, axis, 1:n)), half = s.(_from_wall(g, axis, (0:n) .+ 0.5)))
 end
 
 # kron with x fastest: factors given as (x, y, z)
@@ -179,7 +178,7 @@ function dipole_source(prob::Maxwell3D, point, axis::Integer)
     x = Tuple(point)
     length(x) == 3 || throw(DimensionMismatch("point has $(length(x)) coordinates, grid has 3"))
     # position in index units of that component's lattice (half nodes along `axis`)
-    t = ntuple(a -> (x[a] + g.dpml) / g.h[a] + (a == axis ? 0.5 : 0.0), 3)
+    t = ntuple(a -> _node_number(g, a, x[a]; links = a == axis), 3)
     w = zeros(dims)
     corners = ntuple(3) do a
         u = clamp(t[a], 1, dims[a])
@@ -192,6 +191,10 @@ function dipole_source(prob::Maxwell3D, point, axis::Integer)
         v = prod(last, c)
         v == 0 || (w[CartesianIndex(first.(c))] += v)
     end
+    if !_even(g)                 # unknowns are √V E, as in `_per_volume!`; V is the volume around an edge
+        width(a, i) = a == axis ? _link_length(g, a, i - 1) : _cell_width(g, a, i)
+        w ./= [sqrt(prod(width(a, I[a]) / g.h[a] for a in 1:3)) for I in CartesianIndices(w)]
+    end
     offsets = (0, (n[1] + 1) * n[2] * n[3], (n[1] + 1) * n[2] * n[3] + n[1] * (n[2] + 1) * n[3])
     b = zeros(ComplexF64, system_size(prob))
     b[(offsets[axis] + 1):(offsets[axis] + length(w))] .= vec(w)
@@ -201,7 +204,7 @@ end
 # E along axis c sits on the links along c, halfway between two nodes
 function _unknowns(physics::Maxwell3D)
     g = physics.grid
-    along(a, c) = ((1:(g.n[a] + (a == c))) .- (a == c) / 2 .- (g.n[a] + 1) / 2) .* g.h[a]
+    along(a, c) = _from_wall(g, a, (1:(g.n[a] + (a == c))) .- (a == c) / 2) .- _from_wall(g, a, (g.n[a] + 1) / 2)
     points = [vec(collect(Iterators.product(ntuple(a -> along(a, c), 3)...))) for c in 1:3]
     reduce(vcat, points), reduce(vcat, fill.(1:3, length.(points)))
 end

@@ -13,6 +13,14 @@ function _pml_sigma(ξ, Ltot, g::Grid)
     ξ < d ? σ₀ * (d - ξ)^2 : ξ > Ltot - d ? σ₀ * (ξ - (Ltot - d))^2 : 0.0
 end
 
+# Difference along one axis, links × nodes. Where the spacing is uneven the unknown is √w u, with w the width of a node's cell, so
+# −∂² = w^{-1/2} Dᵀ l⁻¹ D w^{-1/2} is symmetric, with l the length of a link. √(h h) = h exactly: an even axis has ±1/h.
+function _difference(g::Grid, axis::Integer)
+    n = g.n[axis]
+    entry(link, node) = inv(sqrt(_link_length(g, axis, link) * _cell_width(g, axis, node)))
+    spdiagm(n + 1, n, -1 => [-entry(i, i) for i in 1:n], 0 => [entry(i - 1, i) for i in 1:n])
+end
+
 """
     second_derivative(grid, axis, ω_pml) -> SparseMatrixCSC{ComplexF64}
 
@@ -22,13 +30,12 @@ the staggered half-nodes. The similarity transform with S^{1/2} makes it complex
 symmetric (the field is rescaled by S^{-1/2}, which equals 1 outside the PML).
 """
 function second_derivative(g::Grid, axis::Integer, ω_pml::Real)
-    n, h = g.n[axis], g.h[axis]
+    n = g.n[axis]
     Ltot = g.L[axis] + 2g.dpml
-    o = fill(1 / h, n)
-    D = spdiagm(n + 1, n, -1 => -o, 0 => o)
+    D = _difference(g, axis)
     s(ξ) = inv(1 + im * _pml_sigma(ξ, Ltot, g) / ω_pml)
-    x = (1:n) .* h
-    x′ = ((0:n) .+ 0.5) .* h
+    x = _from_wall(g, axis, 1:n)
+    x′ = _from_wall(g, axis, (0:n) .+ 0.5)
     sqrtS = spdiagm(sqrt.(s.(x)))
     S′ = spdiagm(s.(x′))
     sqrtS * (transpose(D) * S′ * D) * sqrtS
@@ -61,7 +68,8 @@ function _stretched(g::Grid, axis::Integer, i, ω_pml)
     h = g.h[axis]
     g.edges[axis] === :periodic && return complex((i - 0.5) * h), 1.0 + 0im
     if g.edges[axis] === :pml
-        return complex(i * h - g.dpml), 1 + im * _pml_sigma(i * h, g.L[axis] + 2g.dpml, g) / ω_pml
+        ξ = _from_wall(g, axis, i)
+        return complex(ξ - g.dpml), 1 + im * _pml_sigma(ξ, g.L[axis] + 2g.dpml, g) / ω_pml
     end
     r = (i - 0.5) * h
     depth, σ₀ = max(r - g.L[axis], 0), pml_strength(g)
@@ -72,14 +80,14 @@ end
 # that −∂ₓ(c ∂ₓ) with link coefficients c is Gᵀ diag(c) G (complex symmetric). Also returns
 # the link ← node averaging matrix (a link to the wall or to r = 0 sees only its one node).
 function _first_difference(g::Grid, axis::Integer, ω_pml::Real)
-    n, h = g.n[axis], g.h[axis]
-    o = fill(1 / h, n)
+    n = g.n[axis]
     if g.edges[axis] === :periodic         # link i joins the nodes i and i + 1
+        o = fill(1 / g.h[axis], n)
         next = mod1.((1:n) .+ 1, n)
         D = sparse([1:n; 1:n], [next; 1:n], [o; -o], n, n)
         return D, sparse([1:n; 1:n], [next; 1:n], 0.5, n, n)
     end
-    D = spdiagm(n + 1, n, -1 => -o, 0 => o)
+    D = _difference(g, axis)
     s(i) = inv(_stretched(g, axis, i, ω_pml)[2])
     G = spdiagm(sqrt.(s.((0:n) .+ 0.5))) * D * spdiagm(sqrt.(s.(1:n)))
     av = spdiagm(n + 1, n, -1 => fill(0.5, n), 0 => fill(0.5, n))

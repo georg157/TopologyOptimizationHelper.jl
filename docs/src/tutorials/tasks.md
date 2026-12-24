@@ -33,6 +33,20 @@ length(with_hole), count(region)
 
 Masks combine with `.&`, `.|` and `.!`.
 
+## Coarser cells around the design
+
+The waves in the air around a design are longer than those inside it, so they need fewer nodes. `fine_box` keeps the full
+`resolution` only in a box around the center:
+
+```@example howto
+fine = Grid((3.0, 3.0); resolution = 12, fine_box = 2.0)
+length(fine), length(grid)
+```
+
+The design keeps its nodes, so its design variables also work on the uniform grid. This helps most in 3D: a Maxwell problem with a design
+of one wavelength in a box of 1.6 ran 2.4 times as fast at resolution 12 and 5.4 times at 16. In 2D it gains 1.2 to 1.4 times. Q
+changed by 1 to 2%. Check the final design on a uniform grid.
+
 ## Symmetry
 
 ```@example howto

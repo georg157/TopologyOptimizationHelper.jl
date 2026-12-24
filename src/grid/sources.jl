@@ -42,4 +42,4 @@ function point_source(g::Grid{N}, p; amplitude = 1.0) where {N}
 end
 
 # Unknowns are √V u, V the volume factor of a node (waves/pml.jl), and the source of amplitude 1 per unit volume is √V/V
-_per_volume!(b, g::Grid) = _cartesian(g) ? b : b ./= sqrt.(vec(_volume_factor(g)))
+_per_volume!(b, g::Grid) = _cartesian(g) && _even(g) ? b : b ./= sqrt.(vec(_volume_factor(g)))

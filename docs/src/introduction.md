@@ -96,7 +96,8 @@ frequency. This package replaces the eigenproblem and the constraint by the
 ## Discretization and boundaries
 
 - **Grid.** [`PolarGrid`](@ref) and [`RadialGrid`](@ref) use polar coordinates. [`Grid`](@ref) is uniform and Cartesian, with ``N = \mathrm{round}((L + 2d)\,\mathtt{resolution})`` interior nodes per axis,
-  spacing ``h = (L + 2d)/(N+1)`` and Dirichlet walls behind the absorbing layers of thickness ``d``.
+  spacing ``h = (L + 2d)/(N+1)`` and Dirichlet walls behind the absorbing layers of thickness ``d``. With `fine_box` this spacing holds
+  only around the design and grows outside.
 - **Operators.** Scalar equations use second-order finite differences. `Maxwell3D` uses a Yee grid [4] with the components of
   ``\mathbf{E}`` on the edges. `Elasticity2D` uses bilinear finite elements with a lumped mass matrix.
 - **Wave speed.** On a grid waves are slightly too slow. All equations but `Elasticity2D` compensate for it, `ScalarHelmholtz` and

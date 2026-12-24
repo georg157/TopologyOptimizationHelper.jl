@@ -2,6 +2,11 @@
 
 Versions follow [semantic versioning](https://semver.org): before 1.0, a new minor version can break scripts.
 
+## Unreleased
+
+- `Grid(L; fine_box, coarsening = 2)`: full resolution around the design only, and coarser cells in the air and the PML. Two 3D Maxwell runs were 2.4 and 5.4
+  times as fast.
+
 ## 0.4.0
 
 - `PolarGrid` and `RadialGrid`: polar coordinates for `ScalarHelmholtz`, `TEHelmholtz` and `AcousticHelmholtz`. `RadialGrid` optimizes

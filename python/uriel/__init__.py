@@ -75,10 +75,14 @@ class Grid(_Wrapper):
     resolution: nodes per unit length.
     dpml: thickness of the PML.
     Rpml: round-trip power reflection the PML is designed for, at normal incidence.
+    fine_box: size of a box around the center, a number or one length per axis, that keeps this resolution.
+        Outside, the spacing grows until it is coarsening times as large. The design must lie inside.
     """
 
-    def __init__(self, size, *, resolution=20, dpml=0.5, Rpml=1e-8):
-        self._wrap(_U.Grid(_point(size), resolution=resolution, dpml=dpml, Rpml=Rpml))
+    def __init__(self, size, *, resolution=20, dpml=0.5, Rpml=1e-8, fine_box=None, coarsening=2):
+        fine_box = None if fine_box is None else _point(fine_box)
+        self._wrap(_U.Grid(_point(size), resolution=resolution, dpml=dpml, Rpml=Rpml, fine_box=fine_box,
+                           coarsening=coarsening))
 
     def _wrap(self, julia_object):
         super().__init__(julia_object)

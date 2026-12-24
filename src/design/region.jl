@@ -80,6 +80,9 @@ function DesignRegion(
     end
     any(mask) || throw(ArgumentError("design mask is empty"))
     idx = findall(vec(mask))
+    _even(g) ||
+        all(I -> all(a -> _cell_width(g, a, I[a]) ≈ g.h[a], 1:N), findall(mask)) ||
+        throw(ArgumentError("the design must lie inside the grid's fine_box"))
     symmetry = symmetry isa Union{Symbol, AbstractMatrix} ? (symmetry,) : Tuple(symmetry)
     S = symmetry_map(g, mask, symmetry)
     W = filter_radius > 0 ? conic_filter_matrix(g, mask, filter_radius) : sparse(1.0I, length(idx), length(idx))

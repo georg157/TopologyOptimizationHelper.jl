@@ -40,7 +40,7 @@ struct Elasticity2D{E, R} <: AbstractResonanceProblem
 end
 
 function Elasticity2D(g::Grid{2}; ω_pml::Real, modulus, density, ν::Real = 0.3)
-    _cartesian(g) || throw(ArgumentError("Elasticity2D needs a Cartesian `Grid`"))
+    _cartesian(g) && _even(g) || throw(ArgumentError("Elasticity2D needs a uniform Cartesian `Grid`"))
     nx, ny = g.n
     hx, hy = g.h
     Lx, Ly = g.L .+ 2g.dpml

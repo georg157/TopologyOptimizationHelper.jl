@@ -212,6 +212,12 @@ def test_julia_errors_reach_python(grid):
         uriel.set_linear_solver("nonsense")
 
 
+def test_fine_box():
+    grid, fine = uriel.Grid((1.6, 1.6), resolution=12), uriel.Grid((1.6, 1.6), resolution=12, fine_box=1.0)
+    assert fine.shape < grid.shape
+    assert uriel.box_mask(fine, 0.9).sum() == uriel.box_mask(grid, 0.9).sum()
+
+
 def test_polar_grids():
     polar, radial = uriel.PolarGrid(0.9, resolution=12), uriel.RadialGrid(0.9, resolution=12)
     assert polar.shape == (17, 68) and radial.shape == (17,)

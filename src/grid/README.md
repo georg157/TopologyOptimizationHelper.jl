@@ -7,8 +7,10 @@ material.
 
 ## Conventions
 
-- **Grid.** Evenly spaced nodes. `Grid((Lx, Ly); resolution)` puts `resolution` nodes per unit length;
+- **Grid.** Evenly spaced nodes, unless there is a fine box. `Grid((Lx, Ly); resolution)` puts `resolution` nodes per unit length;
   with ω = 2π, one unit is one vacuum wavelength. Field arrays have `size(grid)`, x running fastest.
+- **Fine box.** `Grid(L; resolution, fine_box = 1.0)` keeps this spacing in a box around the center and lets it grow outside, up to
+  `coarsening` times. The design must lie in the box. It saves most in 3D.
 - **Polar coordinates.** `PolarGrid(R)` is a disc with axes `(r, φ)`; `RadialGrid(R)` keeps `r` only, for circularly symmetric designs.
   Masks, sources and symmetries work as on a square, with points given as `(r, φ)`.
 - **PML.** A perfectly matched layer of thickness `dpml` surrounds the domain. It is added outside the size
