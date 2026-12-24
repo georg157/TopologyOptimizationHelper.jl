@@ -4,6 +4,8 @@ Each test runs the same problem through `uriel` and as plain Julia code. Grids h
 per axis and sources sit off center, so a swapped axis or a wrong flattening order changes the result.
 """
 
+import inspect
+
 import numpy as np
 import pytest
 import uriel
@@ -55,6 +57,16 @@ def test_every_exported_name_has_a_counterpart():
     exported = {str(n) for n in jl.seval("names(Uriel)")} - {"Uriel"}
     assert {renamed.get(n, n) for n in exported} <= set(uriel.__all__)
     assert all(hasattr(uriel, n) for n in uriel.__all__)
+
+
+def test_every_keyword_argument_has_a_counterpart():
+    greek = {"ε": "eps", "ω": "omega", "ρ": "rho", "κ": "kappa", "ν": "nu"}
+    keywords = jl.seval("n -> unique(string(k) for m in methods(getfield(Uriel, Symbol(n))) for k in Base.kwarg_decl(m))")
+    for name in set(uriel.__all__) - {"CavityResult", "Resonance", "TanhProjection", "jl", "set_linear_solver"}:
+        for k in map(str, keywords(name)):
+            k = "".join(greek.get(c, c) for c in k)
+            if not k.endswith("..."):
+                assert k in inspect.signature(getattr(uriel, name)).parameters, f"{name}: {k}"
 
 
 def test_grid_masks_and_sources(grid):
@@ -150,6 +162,9 @@ def test_other_wave_equations(grid):
     eps = np.where(uriel.box_mask(grid, (0.9, 0.5)), 0.4, 1.0)
     source = uriel.point_source(grid, (0.6, 0.4))
     setup = f"{GRID}\nε = [m ? 0.4 : 1.0 for m in vec(box_mask(grid, (0.9, 0.5)))]\nb = point_source(grid, (0.6, 0.4))"
+    uncorrected = uriel.ScalarHelmholtz(grid, omega_pml=omega, correct_wave_speed=False)
+    expected = julia(f"{setup}\nldos(ScalarHelmholtz(grid; ω_pml = ω, correct_wave_speed = false), ε, ω, b)")
+    assert uriel.ldos(uncorrected, eps, omega, source) == pytest.approx(expected, rel=1e-12)
     te = uriel.TEHelmholtz(grid, omega_pml=omega)
     assert uriel.ldos(te, eps, omega, source) == pytest.approx(julia(f"{setup}\nldos(TEHelmholtz(grid; ω_pml = ω), ε, ω, b)"), rel=1e-12)
     sound = uriel.AcousticHelmholtz(grid, omega_pml=omega, rho_solid=3, kappa_solid=2.5)

@@ -140,24 +140,31 @@ class _Physics(_Wrapper):
 
 
 class ScalarHelmholtz(_Physics):
-    """Scalar waves: E_z in 2D, normal incidence on layers in 1D. omega_pml: frequency of the PML."""
+    """Scalar waves: E_z in 2D, normal incidence on layers in 1D.
 
-    def __init__(self, grid, *, omega_pml):
-        super().__init__(grid, _U.ScalarHelmholtz, **{"ω_pml": omega_pml})
+    omega_pml: frequency of the PML.
+    correct_wave_speed: waves on the grid are slightly too slow; True compensates for it.
+    """
+
+    def __init__(self, grid, *, omega_pml, correct_wave_speed=True):
+        kwargs = {"ω_pml": omega_pml, "correct_wave_speed": correct_wave_speed}
+        super().__init__(grid, _U.ScalarHelmholtz, **kwargs)
 
 
 class TEHelmholtz(_Physics):
-    """The H_z polarization in 2D. A point source is a magnetic dipole."""
+    """The H_z polarization in 2D. A point source is a magnetic dipole. Arguments as in ScalarHelmholtz."""
 
-    def __init__(self, grid, *, omega_pml):
-        super().__init__(grid, _U.TEHelmholtz, **{"ω_pml": omega_pml})
+    def __init__(self, grid, *, omega_pml, correct_wave_speed=True):
+        kwargs = {"ω_pml": omega_pml, "correct_wave_speed": correct_wave_speed}
+        super().__init__(grid, _U.TEHelmholtz, **kwargs)
 
 
 class Maxwell3D(_Physics):
-    """Full-vector Maxwell equations in 3D. Sources: dipole_source."""
+    """Full-vector Maxwell equations in 3D. Sources: dipole_source. Arguments as in ScalarHelmholtz."""
 
-    def __init__(self, grid, *, omega_pml):
-        super().__init__(grid, _U.Maxwell3D, **{"ω_pml": omega_pml})
+    def __init__(self, grid, *, omega_pml, correct_wave_speed=True):
+        kwargs = {"ω_pml": omega_pml, "correct_wave_speed": correct_wave_speed}
+        super().__init__(grid, _U.Maxwell3D, **kwargs)
 
 
 class AcousticHelmholtz(_Physics):
@@ -166,8 +173,9 @@ class AcousticHelmholtz(_Physics):
     The material field is the compressibility: use eps_max = 1 / kappa_solid in DesignRegion.
     """
 
-    def __init__(self, grid, *, omega_pml, rho_solid, kappa_solid):
+    def __init__(self, grid, *, omega_pml, rho_solid, kappa_solid, correct_wave_speed=True):
         kwargs = {"ω_pml": omega_pml, "ρ_solid": rho_solid, "κ_solid": kappa_solid}
+        kwargs["correct_wave_speed"] = correct_wave_speed
         super().__init__(grid, _U.AcousticHelmholtz, **kwargs)
 
 
@@ -362,9 +370,11 @@ def ldos(physics, eps, omega, source):
     return float(_U.ldos(physics._jl, _vector(eps, complex), omega, _vector(source, complex)))
 
 
-def resonance(physics, eps, omega_guess, *, tol=1e-8):
-    """The mode whose frequency is closest to omega_guess."""
-    return Resonance._from_julia(_U.resonance(physics._jl, _vector(eps, complex), omega_guess, tol=tol))
+def resonance(physics, eps, omega_guess, *, x0=None, tol=1e-8):
+    """The mode whose frequency is closest to omega_guess. x0: start vector, for example the source."""
+    kwargs = _given(x0=None if x0 is None else _vector(x0, complex))
+    r = _U.resonance(physics._jl, _vector(eps, complex), omega_guess, tol=tol, **kwargs)
+    return Resonance._from_julia(r)
 
 
 def quality_factor(omega):

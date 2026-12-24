@@ -12,7 +12,7 @@ pip install "uriel @ git+https://github.com/georg157/Uriel.jl#subdirectory=pytho
 ```
 
 The first `import uriel` installs the Julia packages, and Julia itself if it is missing. That takes several minutes and, on
-x86-64 Linux and Windows, about 540 MB for the Pardiso solver. Later imports take a few seconds.
+x86-64 Linux and Windows, about 540 MB for the Pardiso solver. Later imports take about 4 seconds.
 
 ## Example
 
@@ -37,7 +37,7 @@ problem = uriel.CavityProblem(grid, design, source, omega)
 
 p0 = np.random.default_rng(1).uniform(0.4, 0.6, len(design))
 result = uriel.optimize_binary(problem, p0, maxeval=300)
-print(result)       # LDOS 68 times that of vacuum, Q = 8.6e3
+print(result)       # LDOS 67 times that of vacuum, Q = 1.1e4
 result.eps          # the structure, an array of grid.shape
 ```
 
@@ -60,7 +60,8 @@ Fields on the grid are indexed `[ix, iy, iz]`. A source is a vector; for scalar 
 
 ## Limitations
 
-- `import uriel` starts Julia inside the Python process, and the first call of each function compiles it (seconds).
+- `import uriel` starts Julia inside the Python process, and the first use of each function is slower: about 10 s in all up to the
+  end of a first small 2D optimization (`AcousticHelmholtz` and `Elasticity2D`: longer). After that, calls take as long as in Julia.
 - Internal functions, such as gradients and other projections, have no Python version. `uriel.jl` is Julia's `Main` module:
   after `from uriel import jl`, `jl.seval("...")` runs any Julia code.
 - Tested on Linux only.
