@@ -31,6 +31,8 @@ function retract(o::PoleObjective, p::AbstractVector; tol = 0.1)
         estimated || (pole = _pole!(o, q, ε))
         δ, Γ = real(pole[1]) - ω, -imag(pole[1])
         cheap = estimated && k < 3 && abs(δ) > 2abs(Γ)      # a step this long misses: estimate again
+        # After an estimate, take the step even within `tol`: points left where they are drift to the edge of the band, where the
+        # objective jumps and the line search gets stuck (README.md, "What did not work").
         # converged, or at round-off: Newton converges quadratically, so a step that does not
         # halve |δ| means δ is no longer resolved in double precision
         !estimated && (abs(δ) <= tol * abs(Γ) || abs(δ) > abs(δprev) / 2) && break

@@ -168,6 +168,11 @@ These variants were measured and dropped. Factors are LDOS ratios to the method 
   gain back. 3D scalar with Pardiso on 4 cores: equal time at resolution 30, 11 % less at 36 (3 starts), 24 % less at 40
   (2 starts). Smaller 3D grids, 2D and Maxwell at resolution 12–16 get no faster or slower. At an error of 10⁻⁴ the
   optimizer ends at other designs.
+- No Newton step where the estimate already puts a trial point within 0.1 half-width: the line search gets stuck on steps of about
+  10⁻¹³ in 19 of 24 starts, against 1 of 24 (scalar 3D, ε = 6, resolution 14, 300 solves). Without the estimate, retraction had the
+  same flaw: over 12 starts with 1000 solves, 35 % of the evaluations left the design unchanged, now 1 %.
+- Ending a line search when the objective jumps by more than the step can still gain: it frees the remaining stuck runs, but the LDOS
+  is 0.98× (0.95–1.01) at 300 solves (24 starts) and 0.99× (0.99–1.00) at 1000 (12 starts).
 - Chord Newton in the retraction: more factorizations per retraction, lower LDOS.
 - The one-pole model G(Δ) = a + c/(Δ₀ − Δ) from the moments bᵀx, xᵀMx, xᵀMy in place of the solve at ω + iW. Its
   gradient is exact and it needs no solve, but it runs away where no pole dominates. With a moment check it is only
