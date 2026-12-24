@@ -17,4 +17,4 @@ Measured results. Read this before running or quoting a timing.
   Use medians of several runs.
 - Compare optimizers at equal factorizations *and* report time; compare over several seeds.
 - Run one timing at a time. Pardiso takes every core whatever `-t` says, so parallel runs need
-  `set_linear_solver!(:pardiso; threads = 1)` and `MKL_NUM_THREADS=1`.
+  `set_linear_solver!(:pardiso; threads = 1)`.

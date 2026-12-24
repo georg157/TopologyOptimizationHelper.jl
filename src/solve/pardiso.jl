@@ -77,5 +77,8 @@ function _factorizer(::Val{:pardiso}, threads::Int)
     Pardiso.mkl_is_available() ||
         throw(ArgumentError("the :pardiso linear solver needs MKL, which exists only for x86-64 Linux and Windows"))
     BLAS.set_num_threads(1)
+    # `set_nprocs!` limits Pardiso but not the MKL routines it calls: with one thread, those would still start one per
+    # core for every small block (whole optimizations measured 4× slower in 2D, 7× in 3D)
+    ccall((:MKL_Set_Num_Threads, Pardiso.libmkl_rt), Cvoid, (Cint,), threads)
     Backend(threads)
 end

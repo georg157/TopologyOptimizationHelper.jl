@@ -11,15 +11,14 @@ _factor(A) = _FACTORIZE[](A, nothing)
 
 # Pardiso factorizes the lower triangle as a complex-symmetric LDLᵀ (A = Aᵀ, see the physics invariants). Selecting it also
 # sets BLAS to one thread: MKL's and OpenBLAS's threads otherwise compete for the same cores (measured 3× slower). On a 2D
-# problem at 22 500 unknowns it factorizes 6× faster than UMFPACK on 4 threads; whole optimizations ran 3× faster. With one
-# thread it is slower than UMFPACK.
+# problem at 22 500 unknowns it factorizes 6× faster than UMFPACK on 4 threads; whole optimizations ran 3× faster.
 """
     set_linear_solver!(backend=:umfpack; threads=Sys.CPU_THREADS) -> backend
 
 Selects the sparse direct solver for every factorization, until changed again.
 
 - `backend`: `:umfpack` (default, single-threaded) or `:pardiso` (MKL Pardiso, multithreaded, on x86-64
-  Linux and Windows only). Prefer Pardiso in 3D and on fine 2D grids, with more than one thread.
+  Linux and Windows only). Prefer Pardiso in 3D and on fine 2D grids.
 - `threads`: number of threads for Pardiso.
 """
 function set_linear_solver!(backend::Symbol = :umfpack; threads::Integer = Sys.CPU_THREADS)

@@ -55,6 +55,8 @@ Uriel.Solve.Pardiso.mkl_is_available() && @testset "linear solver backends (UMFP
     direct(ε, w) = lu(system_matrix(c.physics, ε, w)) \ b
     @test set_linear_solver!(:pardiso; threads = 2) == :pardiso
     try
+        # MKL's own routines keep to the same number of threads
+        @test ccall((:MKL_Get_Max_Threads, Uriel.Solve.Pardiso.libmkl_rt), Cint, ()) == 2
         F = Uriel.Solve._factor(system_matrix(c.physics, ε1, ω))
         @test F \ b ≈ direct(ε1, ω) rtol = 1e-10
         @test F \ [b 2b] ≈ [direct(ε1, ω) 2direct(ε1, ω)] rtol = 1e-10       # several right-hand sides

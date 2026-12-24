@@ -5,6 +5,8 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a new min
 ## Unreleased
 
 - Fixed: an optimization could stop with `SingularException` when every pixel that moves the resonance was at 0 or 1.
+- Fixed: `set_linear_solver!(:pardiso; threads = 1)` still used every core for small blocks, which made whole optimizations 4 to
+  7 times slower. It now runs on one thread and is faster than UMFPACK.
 
 ## 0.2.0
 

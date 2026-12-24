@@ -39,7 +39,7 @@ this before touching a factorization, a gradient formula or `Condensed`.
   iterative refinement runs only when it had to perturb a pivot.
 - `set_linear_solver!(:pardiso)` sets BLAS to one thread: with MKL's threads on top of
   OpenBLAS's, the same runs were 3× slower.
-- UMFPACK stays the default: Pardiso takes every core, needs MKL (x86-64 Linux or Windows), and is slower with one thread. Import only
+- UMFPACK stays the default: Pardiso takes every core, and needs MKL (x86-64 Linux or Windows). Import only
   the names needed from it: it exports `solve`.
 - `averaged_ldos` and the pole objective evaluate at a *complex* frequency: keep frequencies
   generic (`Number`), never `Real`.
