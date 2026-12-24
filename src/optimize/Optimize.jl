@@ -30,7 +30,9 @@ using ..Solve:
     quality_factor,
     resonance,
     source_pole,
+    _estimate_pole,
     _factor,
+    _nearby,
     _reduce_symmetric,
     _solve_in_span,
     _vacuum

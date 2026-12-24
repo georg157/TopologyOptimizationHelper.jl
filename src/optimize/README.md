@@ -77,6 +77,12 @@ It then follows the ridge δ = Re ω̂₀ − ω = 0: every trial point is pulle
 method on δ ([`retract`](ridge.jl), active-set steps, to within 0.1 half-width: usually one
 Newton step, which costs one factorization), and the gradient is taken tangent to the ridge on the free pixels.
 
+Where only the mass depends on the design (scalar 2D and 3D, Maxwell), the first step of a retraction uses an estimate of the pole
+([`estimate.jl`](../solve/estimate.jl)): the solve projected onto the fields of the last design and corrected with its factorization. The point
+reached is solved exactly. A trial point then costs one factorization instead of two. `optimize_binary` with 150 solves (80 for
+Maxwell), against the same without the estimate: 2.6× LDOS in 2D (1.9–3.6), 1.6× in 3D (1.3–2.1), 24 seeds each, and 2.1× for Maxwell
+(1.5–2.8, 20 seeds). Doubling the solves without the estimate gives 3.4×, 1.8× and 2.5×, so N solves do the work of about 1.7 N.
+
 Retracting to 10⁻⁶ half-widths took about 3 factorizations per trial point and gave 1.5–4× lower LDOS at
 equal factorizations (2D 8 seeds × 3 cases, 3D 3 seeds, 1D). Without retraction the iterates drift off the
 ridge. At high Q the ridge is narrower than any useful step, so straight steps leave it while steps along
@@ -157,6 +163,11 @@ These variants were measured and dropped. Factors are LDOS ratios to the method 
   one 3D run in 24 got stuck, but the smooth window is narrower: 0.55× and 0.69× in 3D at ε = 12, 1.0× and 1.25× at ε = 6, and
   0.7–1.35× in 2D, mostly within the noise.
 - LU reuse with GMRES in the retraction: 2× slower in 2D.
+- One factorization for many designs, for the final solve too and not only for the estimate of a retraction: the fields
+  come from a projection onto those of earlier designs, corrected with block solves to a relative error of 10⁻⁶. It needs 3–7 times fewer factorizations for the same LDOS, but its solves take most of the
+  gain back. 3D scalar with Pardiso on 4 cores: equal time at resolution 30, 11 % less at 36 (3 starts), 24 % less at 40
+  (2 starts). Smaller 3D grids, 2D and Maxwell at resolution 12–16 get no faster or slower. At an error of 10⁻⁴ the
+  optimizer ends at other designs.
 - Chord Newton in the retraction: more factorizations per retraction, lower LDOS.
 - The one-pole model G(Δ) = a + c/(Δ₀ − Δ) from the moments bᵀx, xᵀMx, xᵀMy in place of the solve at ω + iW. Its
   gradient is exact and it needs no solve, but it runs away where no pole dominates. With a moment check it is only

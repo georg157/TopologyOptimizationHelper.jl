@@ -49,6 +49,8 @@ mutable struct PoleObjective{C <: CavityProblem{<:Any, <:Any, <:Condensed}}
     factorizations::Int
     history::NamedTuple{(:value, :ω₀), Tuple{Vector{Float64}, Vector{ComplexF64}}}
     last::Any             # (p, pole) of the last pole solve; reused at the same p only
+    window::Any           # the last factorization at a window frequency, on the ridge
+    near::Any             # what `_estimate_pole` needs of the last factorized design
     Γt::Float64           # widest window: the transit half-width of the design region (`_transit_width`)
 end
 PoleObjective(c::CavityProblem; pinned = false, factorization = nothing) = PoleObjective(
@@ -59,6 +61,8 @@ PoleObjective(c::CavityProblem; pinned = false, factorization = nothing) = PoleO
     0,
     (value = Float64[], ω₀ = ComplexF64[]),
     nothing,
+    nothing,
+    nothing,
     _transit_width(c.design),
 )
 
@@ -66,11 +70,12 @@ PoleObjective(c::CavityProblem; pinned = false, factorization = nothing) = PoleO
 function _pole!(o::PoleObjective, p, ε)
     c = o.problem
     if o.last === nothing || o.last[1] != p
-        o.last = nothing
+        o.last = o.near = nothing
         q = c.condensed
         o.factorization = _factor(q, system_matrix(q, ε, c.ω), o.factorization)
         o.factorizations += 1
         o.last = (collect(Float64, p), source_pole(q, ε, c.ω, c.source[q.keep]; F = o.factorization))
+        o.pinned && (o.near = _nearby(q, ε, o.factorization, o.last[2]))
     end
     o.last[2]
 end
@@ -84,12 +89,17 @@ function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
     W = min(abs(e), o.Γt)    # never wider than the broadest mode the region can hold
     ωc = ω + im * W
     A, b = system_matrix(prob, ε, ωc), c.source[prob.keep]
-    v = isreal(b) ? _solve_in_span(A, b, V, o.factorization) : nothing
+    F = o.factorization
+    v = isreal(b) ? _solve_in_span(A, b, V, F) : nothing
     if v === nothing
-        o.factorization = _factor(prob, A, o.factorization)
-        v = o.factorization \ b
+        if o.near === nothing
+            F = o.factorization = _factor(prob, A, F)
+        else                        # the next retraction needs the one at ω
+            F = o.window = _factor(prob, A, o.window)
+        end
+        v = F \ b
     end
-    L, gε, _, dW = ldos_gradient(prob, ε, ωc, b; F = o.factorization, v)
+    L, gε, _, dW = ldos_gradient(prob, ε, ωc, b; F, v)
     abs(e) < o.Γt && (gε = gε .+ dW .* ((conj(e) / W) .* gω̂))   # δW = Re(conj(e)/W ⋅ δω̂₀)
     L /= c.ldos_scale
     (isfinite(L) && L > 0) || throw(PrecisionLimitError(L, NaN))

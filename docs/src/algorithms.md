@@ -30,8 +30,8 @@ At high ``Q`` the ridge is narrower than any useful step, so a straight step lea
 
 - **Assumes** a single dominant resonance near ``ω`` once the climb ends.
 - **Cost**: `maxeval` counts pole solves, each one factorization: one per design evaluated, plus the Newton steps of the retraction. The second
-  factorization that a [wide window](#Pole-matched-objective) needs is not counted. In a 2D run with `maxeval = 300`, 166 designs were
-  evaluated with 332 factorizations.
+  factorization that a [wide window](#Pole-matched-objective) needs is not counted. Three 2D runs with `maxeval = 300` evaluated
+  283 to 289 designs each.
 - **Fails** when the material is lossless and ``Q`` reaches about ``10^{14}``–``10^{15}``: ``\operatorname{Im} ω_0`` is then below round-off, and the LDOS is
   noise. The run stops with `:STALLED`. Give `ε_max` a positive imaginary part.
 - **Returns** a local optimum. Along the ridge the landscape is a valley with 2–4 stiff concave directions (2D, resolution 30),
@@ -125,7 +125,10 @@ by contour integration, because ``A^{-1}`` is analytic in the upper half-plane f
 [`retract`](https://github.com/georg157/Uriel.jl/blob/main/src/optimize/ridge.jl) solves ``Δ(p) = \operatorname{Re} \hat ω_0(p) - ω = 0`` by Newton's method along ``\nabla Δ``, with an active set for the
 bounds: a variable that the step would push past 0 or 1 is held there and the step recomputed.
 
-- **Stops** within ``0.1\,Γ``, usually after one Newton step, which costs one factorization; also when a step fails to halve ``|Δ|``, or after 20 steps.
+- **Stops** within ``0.1\,Γ``, usually after one Newton step; also when a step fails to halve ``|Δ|``, or after 20 steps.
+- **Cost**: usually one factorization, at the point it returns. For scalar waves and Maxwell's equations, the first step takes ``\hat ω_0`` and its
+  gradient from an estimate: the pole solve projected onto the fields of the last design and corrected with the factorization of that design. In
+  TE polarization, acoustics and elasticity the stiffness changes too, there is no estimate, and each step costs a factorization more.
 - **Fails** when every free variable is at a bound, in which case it returns the best clamped step.
 
 ### Bound-constrained L-BFGS

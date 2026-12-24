@@ -63,6 +63,7 @@ include("symmetry_reduced.jl")
 include("material.jl")
 include("restricted.jl")
 include("condense.jl")
+include("estimate.jl")
 include("pardiso.jl")
 
 export ldos, resonance, quality_factor, set_linear_solver!

@@ -186,6 +186,12 @@ end
         @test retract(o, q; tol = 1e-6) == q && o.factorizations == n
         g2 = zeros(length(q))
         @test isapprox(o(q, g2), f1; atol = 1e-11) && isapprox(g2, g1; rtol = 1e-5) && o.factorizations == n
+        # from a nearby point, one factorization: the first step uses an estimate, the result an exact solve
+        z = retract(o, clamp.(q .+ 1e-4 .* randn(rngp, length(q)), 0, 1))
+        @test o.factorizations == n + 1
+        exact = PoleObjective(c)
+        exact(z, zeros(length(z)))
+        @test abs(real(exact.pole) - ω) <= 0.1 * abs(imag(exact.pole))
     end
     @testset "retract stays finite when every pixel that moves δ is held" begin
         g1 = Grid((3.0,); resolution = 20)
@@ -296,6 +302,25 @@ Uriel.Waves.mass_vjp(g::GeneralMass, a...) = Uriel.Waves.mass_vjp(g.P, a...)
             ωc = ω + im * t * width
             @test ldos(q.condensed, ε, ωc, c.source[q.condensed.keep]) ≈ ldos(c.physics, ε, ωc, c.source) rtol = 1e-8
         end
+    end
+    @testset "pole estimate at a nearby design, $name" for (name, c) in (cases[1], cases[6])
+        c = condense(c)
+        q, b = c.condensed, c.source[c.condensed.keep]
+        o = PoleObjective(c; pinned = true)
+        p = fill(0.5, length(c.design))
+        o(p, zeros(length(p)))
+        ε = Uriel.Solve.material(c.physics, c.design, p .+ 0.05 .* randn(MersenneTwister(5), length(p)))
+        exact = source_pole(q, ε, ω, b)
+        @test system_matrix(q, ε, ω) * exact[3] ≈ exact[4]
+        ω̂, gω̂ = Uriel.Solve._estimate_pole(o.near, q, ε, b; tol = 1e-12, most = 20)
+        @test ω̂ ≈ exact[1] rtol = 1e-8
+        @test gω̂ ≈ exact[2] rtol = 1e-4
+        @test Uriel.Solve._estimate_pole(o.near, q, ε, b; most = 0) === nothing      # not settled: solve exactly
+    end
+    @testset "no pole estimate where the stiffness moves with the design" begin
+        o = PoleObjective(last(cases[4]); pinned = true)
+        o(fill(0.5, length(o.problem.design)), zeros(length(o.problem.design)))
+        @test o.near === nothing
     end
     @testset "window field in the span of the pole's fields" begin
         c = last(cases[1])

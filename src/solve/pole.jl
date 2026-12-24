@@ -1,7 +1,7 @@
 # The resonance a source sees near ω, without an eigensolve, and the field at a nearby frequency.
 
 """
-    source_pole(prob, ε, ω, b; F) -> (ω̂₀, gω̂₀, [v y w])
+    source_pole(prob, ε, ω, b; F) -> (ω̂₀, gω̂₀, [v y w], A[v y w])
 
 The resonance that the source `b` excites near `ω`, without an eigensolve. Two steps of
 inverse iteration from `b`, `v = A⁻¹b` and `y = A⁻¹Mv`, give the Rayleigh quotient
@@ -14,23 +14,31 @@ enters weighted by its coupling to `b` and by its distance from ω, so ω̂₀ i
 source sees; when no single mode dominates (a gray start) it is an effective, broad pole.
 
 `gω̂₀` is the holomorphic derivative, δω̂₀ = Σ gω̂₀ δε; it costs one more solve, `w = A⁻¹My`.
-Three solves in all, on one factorization `F` of `A(ε, ω)`; the three fields are returned too.
+Three solves in all, on one factorization `F` of `A(ε, ω)`; the three fields and A times each are returned too.
 """
 function source_pole(prob::AbstractResonanceProblem, ε, ω, b; F = _factor(system_matrix(prob, ε, ω)))
     v = F \ b
     Mv = _mass_times(prob, ε, v)
     y = F \ Mv
     h = _curvature_times(prob, v)      # 0 when A is linear in ω²
-    w = F \ (_mass_times(prob, ε, y) .+ h)
-    N = sum(v .* Mv)
-    D = sum(y .* Mv) + sum(v .* h)
+    r = _mass_times(prob, ε, y) .+ h
+    w = F \ r
+    (_pole_gradient(prob, ε, ω, v, y, w, Mv, h)..., hcat(v, y, w), hcat(b, Mv, r))
+end
+
+# N and D of λ̂₀ = ω² + N/D
+_quotient(v, y, Mv, h) = (sum(v .* Mv), sum(y .* Mv) + sum(v .* h))
+
+# The pole and its gradient from the three fields
+function _pole_gradient(prob, ε, ω, v, y, w, Mv, h)
+    N, D = _quotient(v, y, Mv, h)
     ω̂ = sqrt(ω^2 + N / D)
     # aᵀ δA c = δ(aᵀKc) − ω² δ(aᵀMc) and δv = −A⁻¹ δA v:
     #   δN = vᵀδM v − 2 yᵀδA v,   δD = 2 vᵀδM y − 2 wᵀδA v − yᵀδA y
     # and δω̂ = (δN/D − N δD/D²)/2ω̂: one VJP of all five bilinear terms, (α_K, β_M, a, c)
     cN, cD = 1 / (2ω̂ * D), -N / (2ω̂ * D^2)
     terms = ((0, cN, v, v), (-2cN, 2ω^2 * cN, y, v), (0, 2cD, v, y), (-2cD, 2ω^2 * cD, w, v), (-cD, ω^2 * cD, y, y))
-    ω̂, _bilinear_vjp(prob, ε, terms), hcat(v, y, w)
+    ω̂, _bilinear_vjp(prob, ε, terms)
 end
 
 # v = A⁻¹b from the span of the columns of `V` and a factorization `F` of a nearby matrix, or

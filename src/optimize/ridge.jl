@@ -7,7 +7,9 @@ Newton's method on the detuning δ(p) = Re ω̂₀ − ω along its own gradient
 pixels free to move (a pixel the step would push past a bound is held at it, so the step
 stays an exact Newton step): the nearest point of the ridge δ = 0 (to `tol` half-widths).
 Each step costs one factorization and the three pole solves; the evaluation at the returned
-point reuses the last of them. Quadratic convergence; it also stops when a step fails to halve
+point reuses the last of them. Where only the mass depends on the design (2D scalar, 3D), the first step
+takes the pole from an estimate instead, with the factorization of the last design (`_estimate_pole`), so a
+retraction usually costs one factorization in all. The point it returns is always checked exactly. Quadratic convergence; it also stops when a step fails to halve
 |δ| (round-off); at most 20 steps.
 
 Within `tol` half-widths of the ridge the objective is within O(tol²) of its ridge value, and
@@ -21,13 +23,18 @@ function retract(o::PoleObjective, p::AbstractVector; tol = 0.1)
     design, ω = c.design, c.ω
     q = collect(Float64, p)
     δprev = Inf
-    for _ in 1:20
-        pole = _pole!(o, q, material(c.physics, design, q))
+    cheap = o.near !== nothing && (o.last === nothing || o.last[1] != q)
+    for k in 1:20
+        ε = material(c.physics, design, q)
+        pole = cheap ? _estimate_pole(o.near, c.condensed, ε, c.source[c.condensed.keep]) : nothing
+        estimated = pole !== nothing
+        estimated || (pole = _pole!(o, q, ε))
         δ, Γ = real(pole[1]) - ω, -imag(pole[1])
+        cheap = estimated && k < 3 && abs(δ) > 2abs(Γ)      # a step this long misses: estimate again
         # converged, or at round-off: Newton converges quadratically, so a step that does not
         # halve |δ| means δ is no longer resolved in double precision
-        (abs(δ) <= tol * abs(Γ) || abs(δ) > abs(δprev) / 2) && break
-        δprev = δ
+        !estimated && (abs(δ) <= tol * abs(Γ) || abs(δ) > abs(δprev) / 2) && break
+        estimated || (δprev = δ)
         # minimum-norm Newton step on the free pixels; a pixel the step would push past a
         # bound is held there and the step recomputed without it (exact Newton on the rest)
         d = material_vjp(c.physics, design, q, pole[2])

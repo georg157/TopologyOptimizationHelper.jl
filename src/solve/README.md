@@ -47,6 +47,7 @@ For more speed, `set_linear_solver!(:pardiso)` switches every factorization to a
 | [`material.jl`](material.jl) | `material`: a design in the form its wave equation solves with |
 | [`symmetry_reduced.jl`](symmetry_reduced.jl) | restriction to symmetric fields |
 | [`condense.jl`](condense.jl) | elimination of the unknowns that the design does not touch |
+| [`estimate.jl`](estimate.jl) | the pole at a nearby design, without a factorization |
 | [`restricted.jl`](restricted.jl) | a problem on part of its unknowns, used by `condense.jl` |
 
 ## Pardiso
