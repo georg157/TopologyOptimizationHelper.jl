@@ -40,7 +40,7 @@ end
     g = Grid((1.6, 1.6); resolution = 10)
     P = ScalarWave(g; ω_pml = ω, coefficient = (e -> one(e), e -> zero(e)), mass = (e -> e, e -> one(e)))
     ε = ComplexF64.(1 .+ 5rand(MersenneTwister(3), length(g)))
-    @test system_matrix(P, ε, 1.1ω) ≈ system_matrix(ScalarHelmholtz(g; ω_pml = ω), ε, 1.1ω)
+    @test system_matrix(P, ε, 1.1ω) ≈ system_matrix(ScalarHelmholtz(g; ω_pml = ω, correct_speed = false), ε, 1.1ω)
 end
 
 @testset "TE cavity end to end" begin

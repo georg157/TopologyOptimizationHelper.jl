@@ -46,8 +46,11 @@ function mass_diagonal end                   # (prob, ε) -> the diagonal of M(�
 # Whether K is the same for every design (then the reduced K is formed once).
 fixed_stiffness(::AbstractResonanceProblem) = false
 
-# M(ε) = diag(Bε): the matrix B of a physics whose mass is linear in ε (`nothing` otherwise)
+# M(ε) = diag(B ε(1 − cε)): the matrix B of a physics with such a mass (`nothing` otherwise), and its c
 _mass_map(::AbstractResonanceProblem) = nothing
+_dispersion(::AbstractResonanceProblem) = 0.0
+_corrected(ε, c) = ε * (1 - c * ε)
+_corrected_slope(ε, c) = 1 - 2c * ε
 
 expand_field(::AbstractResonanceProblem, x) = x
 

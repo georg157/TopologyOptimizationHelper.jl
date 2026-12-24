@@ -110,6 +110,7 @@ function system_matrix(p::SymmetryReduced, ε, ω)
     A
 end
 
+_dispersion(p::SymmetryReduced) = _dispersion(p.full)
 _mass_map(p::SymmetryReduced) = (B = _mass_map(p.full); B === nothing ? nothing : transpose(p.P2) * B)
 
 # symmetric vectors: full grid <-> reduced

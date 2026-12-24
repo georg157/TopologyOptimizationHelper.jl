@@ -6,7 +6,7 @@ module Bounds
 
 using LinearAlgebra, SparseArrays
 using ..Grids: symmetry_map
-using ..Waves: ScalarHelmholtz, system_matrix
+using ..Waves: ScalarHelmholtz, _corrected, _dispersion, system_matrix
 using ..Design: DesignRegion, density_from_permittivity
 using ..Solve: SymmetryReduced, complex_frequency
 using ..Optimize: CavityProblem

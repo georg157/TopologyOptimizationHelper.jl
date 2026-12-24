@@ -31,7 +31,7 @@
     # the reduced resonance is a resonance of the full problem
     r = resonance(cr.physics, ε, ω; x0 = cr.source)
     u = expand_field(cr.physics, r.u)
-    @test norm(cf.physics.K * u - r.ω^2 * (ε .* u)) <= 1e-7 * norm(cf.physics.K * u)
+    @test norm(cf.physics.K * u - r.ω^2 * (mass(cf.physics, ε) * u)) <= 1e-7 * norm(cf.physics.K * u)
     # the pole objective and its gradient agree between the reduced and the full problem
     gr, gf = zeros(length(p)), zeros(length(p))
     fr, ff = PoleObjective(cr)(p, gr), PoleObjective(cf)(p, gf)

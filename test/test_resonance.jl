@@ -4,12 +4,12 @@ g = Grid(2.0; resolution = 12)
 P = ScalarHelmholtz(g; ω_pml = ω)
 x = coordinates(g)[1]
 ε = ComplexF64[abs(xi - 1) < 0.4 ? 6.0 : 1.0 for xi in x]
-λs = eigvals(Matrix(P.K), Matrix(Diagonal(ε)))
+λs = eigvals(Matrix(P.K), Matrix(mass(P, ε)))
 ωs = sqrt.(λs)
 r = resonance(P, ε, ω)
 @test r.converged
 @test r.ω ≈ ωs[argmin(abs.(λs .- ω^2))] rtol = 1e-9
-@test norm(P.K * r.u - r.ω^2 * (ε .* r.u)) < 1e-8 * norm(P.K * r.u)
+@test norm(P.K * r.u - r.ω^2 * (mass(P, ε) * r.u)) < 1e-8 * norm(P.K * r.u)
 @test imag(r.ω) < 0                                               # leaky, e^{-iωt}
 
 # Fabry–Pérot reference cavity: very high Q near ω = 2π

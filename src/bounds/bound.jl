@@ -1,6 +1,6 @@
 # Physical upper bounds on the (bandwidth-averaged) LDOS, by Lagrange duality.
 #
-# Discrete setting (ScalarHelmholtz): A(ε) = K − ω̃² diag(ε). Write ε = ε₀ + χ on the design
+# Discrete setting (ScalarHelmholtz): A(ε) = K − ω̃² diag(ε), ε wave-speed corrected. Write ε = ε₀ + χ on the design
 # nodes, with ε₀ = ε_min there and χᵢ = ρᵢΔ, Δ = ε_max − ε_min, ρᵢ ∈ [0, 1]. With the
 # background Green's function G = A(ε₀)⁻¹, the incident field e = G b and the polarization
 # p = χ ⊙ u on the design nodes,
@@ -59,7 +59,10 @@ function _bound(c, F, Pd, Q, ω̃, clusters)
     e = F \ b
     w = Pd * (F \ conj.(b))
     GQ = _design_green(F, Pd, Q)                               # G Q on the design, nd × no
-    Δ = d.ε_max - d.ε_min
+    # the material enters as ε(1 − cε), monotone in ε, so the design still spans [0, Δ]
+    cs = _dispersion(c.physics)
+    2cs * real(d.ε_max) < 1 || throw(ArgumentError("the grid is too coarse for ε_max: use a higher resolution"))
+    Δ = _corrected(d.ε_max, cs) - _corrected(d.ε_min, cs)
     f₀ = imag(dot(b, e))
     ed = transpose(Q) * (Pd * e)
     lin = transpose(Q) * (conj(-1im * ω̃^2) .* conj.(w))       # LDOS = f₀ + Re(lin† p̂)
@@ -95,7 +98,7 @@ function _bound_design(d::DesignRegion, κ, U, ed, Δ, lin, blocks, Q, mult)
     u = (ed .+ (U * p .+ mult .* p) ./ Δ) ./ mult
     ρ = [iszero(u[i]) ? 0.0 : clamp(real(p[i] / u[i] / Δ), 0, 1) for i in eachindex(p)]
     ε = copy(d.ε_background)
-    ε[d.indices] .= d.ε_min .+ (Q * ρ) .* Δ
+    ε[d.indices] .= d.ε_min .+ (Q * ρ) .* (d.ε_max - d.ε_min)
     density_from_permittivity(d, ε)
 end
 

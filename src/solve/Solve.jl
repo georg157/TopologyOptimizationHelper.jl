@@ -17,6 +17,9 @@ using ..Waves:
 import ..Waves:
     _bilinear_vjp,
     _coefficients_vjp,
+    _corrected,
+    _corrected_slope,
+    _dispersion,
     _linear_stiffness,
     _mass_map,
     _mass_vjp_product,
