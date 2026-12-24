@@ -67,9 +67,11 @@ function optimize_binary(c::CavityProblem, p0::AbstractVector; maxeval::Integer 
     c = condense(c)
     binary = _binary(c)
     used = Ref(0)
+    F = nothing                  # the last factorization: every stage has the same matrix pattern
     hv, hw = Float64[], ComplexF64[]
     function stage(prob, p, leave)
-        r = _climb_and_ridge(prob, p; maxeval = maxeval - used[], leave, verbose)
+        r = _climb_and_ridge(prob, p; maxeval = maxeval - used[], leave, verbose, factorization = F)
+        F = r.factorization
         used[] += r.used
         append!(hv, r.history.value)
         append!(hw, r.history.ω₀)
@@ -89,9 +91,10 @@ function optimize_binary(c::CavityProblem, p0::AbstractVector; maxeval::Integer 
     never(v, n, resonant) = false
     # the exactly binary version of p, pulled back onto Re ω̂₀ = ω
     function binarize(p)
-        o = PoleObjective(binary; pinned = true)
+        o = PoleObjective(binary; pinned = true, factorization = F)
         q = retract(o, p)
         f = _value(o, q, zeros(length(q)))
+        F = o.factorization
         used[] += o.factorizations
         (p = q, f, pole = o.pole)
     end
@@ -128,5 +131,5 @@ function optimize_binary(c::CavityProblem, p0::AbstractVector; maxeval::Integer 
     end
     # stages leave by their own rule, not the user's: with budget left, the run ended because no stage improved the design
     code = used[] >= maxeval ? :MAXEVAL_REACHED : best.code == :LEFT ? :STALLED : best.code
-    _report(binary, best.p, (value = hv, ω₀ = hw), code, used[])
+    _report(binary, best.p, (value = hv, ω₀ = hw), code, used[], best.pole)
 end

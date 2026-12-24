@@ -4,27 +4,33 @@ import Pardiso
 using Pardiso:
     MKLPardisoSolver, fix_iparm!, pardiso, pardisoinit, set_iparm!, set_matrixtype!, set_nprocs!, set_perm!, set_phase!
 
-# A Pardiso LDLᵀ of a complex-symmetric A (its lower triangle; A = Aᵀ by the physics).
+# A Pardiso LDLᵀ of a complex-symmetric A: its lower triangle (A = Aᵀ by the physics) with MKL's integer type, since the
+# wrapper converts any other one at every call. `lower` holds the triangle's positions among the stored entries of A.
 mutable struct PardisoFactorization
     ps::MKLPardisoSolver
-    L::SparseMatrixCSC{ComplexF64, Int}
+    L::SparseMatrixCSC{ComplexF64, Pardiso.MklInt}
+    lower::Vector{Int}
+    colptr::Vector{Int}                # the pattern of A
+    rowval::Vector{Int}
 end
+_same_pattern(F, A) = (F.colptr === A.colptr || F.colptr == A.colptr) && (F.rowval === A.rowval || F.rowval == A.rowval)
 
 function _factorize(A, old, threads, dense_block)
-    L = SparseMatrixCSC{ComplexF64, Int}(tril(A))
-    if old isa PardisoFactorization && old.L.colptr == L.colptr && old.L.rowval == L.rowval
-        old.L = L                                  # same pattern: numerical phase only
+    if old isa PardisoFactorization && _same_pattern(old, A)
+        map!(k -> A.nzval[k], old.L.nzval, old.lower)      # numerical phase only
         set_phase!(old.ps, Pardiso.NUM_FACT)
-        pardiso(old.ps, ComplexF64[], L, ComplexF64[])
+        pardiso(old.ps, ComplexF64[], old.L, ComplexF64[])
         return old
     end
+    L = SparseMatrixCSC{ComplexF64, Pardiso.MklInt}(tril(A))
+    lower = [k for j in axes(A, 2) for k in nzrange(A, j) if A.rowval[k] >= j]
     ps = _solver(threads)
     # Nested dissection (the default) splits a dense block among its separators. Minimum degree
     # keeps it whole: 1.2-2× faster on every condensed problem, 2× slower on full grids.
     dense_block && set_iparm!(ps, 2, 0)
     set_phase!(ps, Pardiso.ANALYSIS_NUM_FACT)
     pardiso(ps, ComplexF64[], L, ComplexF64[])
-    F = PardisoFactorization(ps, L)
+    F = PardisoFactorization(ps, L, lower, A.colptr, A.rowval)
     finalizer(F -> _release(F.ps), F)
     F
 end
@@ -53,7 +59,7 @@ end
 function _eliminated(P::Backend, A, n)
     N, nr = size(A, 1), size(A, 1) - n
     (n == 0 || nr == 0) && return zeros(ComplexF64, nr, nr)
-    L = SparseMatrixCSC{ComplexF64, Int}(tril(A))
+    L = SparseMatrixCSC{ComplexF64, Pardiso.MklInt}(tril(A))
     L.nzval[L.colptr[n + 1]:end] .= 0
     S, ps = zeros(ComplexF64, nr, nr), _solver(P.threads)
     set_iparm!(ps, 36, 1)

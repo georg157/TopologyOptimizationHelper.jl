@@ -29,7 +29,7 @@ function optimize_gray(
 )
     c = condense(c)
     r = _climb_and_ridge(c, p0; maxeval, leave, verbose)
-    _report(c, r.p, r.history, r.code, r.used)
+    _report(c, r.p, r.history, r.code, r.used, r.pole)
 end
 
 # Whether ω lies within the pole's half-width, |δ| ≤ Γ
@@ -45,9 +45,9 @@ _value(o, p, g) =
         -Inf
     end
 
-# One stage: (best p, its objective f = log L and pole ω̂₀, history, code, pole solves used)
-function _climb_and_ridge(c, p0; maxeval, leave, verbose)
-    up, on = PoleObjective(c), PoleObjective(c; pinned = true)
+# One stage: (best p, its objective f = log L and pole ω̂₀, history, code, pole solves used, last factorization)
+function _climb_and_ridge(c, p0; maxeval, leave, verbose, factorization = nothing)
+    up, on = PoleObjective(c; factorization), PoleObjective(c; pinned = true)
     used = Ref(0)
     function run(o, p, leave)
         pb, fb, n, code = lbfgs_box(
@@ -70,7 +70,8 @@ function _climb_and_ridge(c, p0; maxeval, leave, verbose)
             ", ω̂ = ",
             o.pole,
         )
-        (p = pb, f = fb, code = code)
+        k = argmax([o.history.value; -Inf])      # `best` is the first evaluation with this value
+        (p = pb, f = fb, pole = isfinite(fb) ? o.history.ω₀[k] : complex(NaN, NaN), code = code)
     end
     # the ridge exists once the target lies within the pole's half-width, |δ| ≤ Γ
     x = run(up, p0, (v, n) -> _resonant(up) && _on_ridge(up.pole, c.ω))
@@ -83,10 +84,16 @@ function _climb_and_ridge(c, p0; maxeval, leave, verbose)
         y.f > x.f && (best = y)
     end
     history = (value = [up.history.value; on.history.value], ω₀ = [up.history.ω₀; on.history.ω₀])
-    # evaluate the best point with the objective that last factorized it, if one did
-    o = on.last !== nothing && on.last[1] == best.p ? on : up
-    f = o(best.p, zeros(length(best.p)))
+    isfinite(best.f) || throw(PrecisionLimitError(best.f, NaN))      # no design had a resolvable LDOS
     # why the run ended, whichever part found the best design; a climb that left for the ridge had no budget to go on
     code = last === x && x.code == :LEFT ? :MAXEVAL_REACHED : last.code == :FAILURE ? :STALLED : last.code
-    (p = best.p, f, pole = o.pole, history, code, used = used[])
+    (;
+        best.p,
+        best.f,
+        best.pole,
+        history,
+        code,
+        used = used[],
+        factorization = something(on.factorization, up.factorization),
+    )
 end

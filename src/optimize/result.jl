@@ -47,9 +47,10 @@ function Base.show(io::IO, r::CavityResult)
 end
 
 # The design with its exact resonance on the whole grid: the eigenvalue nearest the pole
-function _report(c, p, history, code, used)
+# `pole`: its ω̂₀ if known; only the starting point of the eigensolve
+function _report(c, p, history, code, used, pole = nothing)
     ε = material(c.physics, c.design, p)
-    pole, = source_pole(c.condensed, ε, c.ω, c.source[c.condensed.keep])
+    (pole === nothing || !isfinite(pole)) && ((pole,) = source_pole(c.condensed, ε, c.ω, c.source[c.condensed.keep]))
     r = resonance(c.physics, ε, pole; x0 = c.source)
     L = ldos(c.physics, ε, real(r.ω), c.source) / c.ldos_scale
     r = Resonance(r.ω, expand_field(c.physics, r.u), r.converged)   # on the full grid

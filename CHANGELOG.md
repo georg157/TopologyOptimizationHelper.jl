@@ -24,6 +24,8 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a new min
 - Fixed: `optimize_gray` reported `:STALLED` when `leave` ended the run. It now reports `:LEFT`.
 - Faster: the filter and the projection run once per group of mirrored pixels. A 3D optimization with three mirrors takes about
   a fifth less time at resolution 30.
+- Faster: `optimize_binary` analyses the matrix pattern once instead of once per stage and no longer factorizes the best design of
+  every stage again. Pardiso factorizations allocate no memory after the first.
 
 ## 0.2.0
 

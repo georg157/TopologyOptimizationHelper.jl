@@ -20,7 +20,7 @@ Base.showerror(io::IO, e::PrecisionLimitError) = print(
 )
 
 """
-    PoleObjective(problem; pinned=false)
+    PoleObjective(problem; pinned=false, factorization=nothing)
 
 Callable objective `o(p, g) -> f` for [`lbfgs_box`](@ref): `f = log L`, with the gradient
 written into `g`. One factorization of the condensed system (`condense`) per call, at ω:
@@ -38,7 +38,8 @@ lowers it smoothly. `W` depends on `δ² + Γ²` only, so the objective is smoot
 estimate crosses the real axis. With `pinned=true` the gradient is projected tangent to the
 ridge δ = 0 (see [`retract`](@ref)).
 
-After each call `o.pole` holds ω̂₀, and `o.history` the per-call `L` and ω̂₀.
+After each call `o.pole` holds ω̂₀, and `o.history` the per-call `L` and ω̂₀. `factorization` is one of another objective
+of the same problem that is no longer needed: its symbolic analysis is reused, at any projection.
 """
 mutable struct PoleObjective{C <: CavityProblem{<:Any, <:Any, <:Condensed}}
     problem::C
@@ -50,9 +51,9 @@ mutable struct PoleObjective{C <: CavityProblem{<:Any, <:Any, <:Condensed}}
     last::Any             # (p, pole) of the last pole solve; reused at the same p only
     Γt::Float64           # widest window: the transit half-width of the design region (`_transit_width`)
 end
-PoleObjective(c::CavityProblem; pinned = false) = PoleObjective(
+PoleObjective(c::CavityProblem; pinned = false, factorization = nothing) = PoleObjective(
     condense(c),
-    nothing,
+    factorization,
     complex(NaN, NaN),
     pinned,
     0,
