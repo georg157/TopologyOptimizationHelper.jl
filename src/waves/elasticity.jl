@@ -7,10 +7,16 @@
 # coordinates by s = 1 + iσ(ξ)/ω_pml at its center: ∂/∂x̃ = s_x⁻¹ ∂/∂x and dx̃dỹ = s_x s_y dxdy.
 # The weak form is a bilinear form (no complex conjugates), so K and M are complex symmetric
 # (Kᵀ = K, Mᵀ = M), as the single-adjoint formulas require. The material field ε (one value
-# per node) sets Young's modulus E(ε) and density ρ(ε) through user-given interpolations;
-# each cell uses the mean of its four nodes.
+# per node) sets Young's modulus E(ε) and density ρ(ε) through user-given interpolations:
+# E enters on the cells, ρ on the nodes.
+#
+# Across a surface the traction is continuous, along it the strain. Averaging D over a cell cut by a surface with tangent t
+# then gives, for one ν,
+#
+#     D = Eₕ D̂ + (⟨E⟩ − Eₕ) (t⊗t)(t⊗t),    Eₕ = 1/⟨1/E⟩,  D̂ = D at E = 1:
+#
+# only a pull along the surface feels the mean modulus. (t⊗t)(t⊗t) is made of the five quartics nₓ⁴, nₓ³n_y, …, n_y⁴.
 
-# System size 2length(grid), lumped (diagonal) mass. Both K and M depend on ε and are complex symmetric.
 """
     Elasticity2D(grid; ω_pml, modulus, density, ν=0.3)
 
@@ -28,9 +34,9 @@ struct Elasticity2D{E, R} <: AbstractResonanceProblem
     ν::Float64
     modulus::E
     density::R
-    cells::Matrix{Int}                         # 4 × ncells node indices (counter-clockwise)
-    wcell::Vector{ComplexF64}                   # stretched cell area s_x s_y h_x h_y
-    lin::LinearMatrix                        # K = Σ_cells E_c K̂_c (K̂_c: 8 × 8 at E = 1)
+    average::SparseMatrixCSC{Float64, Int}    # cells × nodes: the mean of a cell's four nodes
+    area::Vector{ComplexF64}                  # stretched area of each node, a quarter of its cells
+    stiffness_map::LinearMatrix                       # K(θ), θ = [Eₕ on the cells; ⟨E⟩ − Eₕ times each quartic]
 end
 
 function Elasticity2D(g::Grid{2}; ω_pml::Real, modulus, density, ν::Real = 0.3)
@@ -39,19 +45,28 @@ function Elasticity2D(g::Grid{2}; ω_pml::Real, modulus, density, ν::Real = 0.3
     Lx, Ly = g.L .+ 2g.dpml
     node(i, j) = i + (j - 1) * nx
     cells = Matrix{Int}(undef, 4, (nx - 1) * (ny - 1))
-    wcell = ComplexF64[]
+    cell_area = ComplexF64[]
     rows, cols, coef, vals = Int[], Int[], Int[], ComplexF64[]
     dofs(c) = vec([2n - 2 + d for d in 1:2, n in c])
-    D = [1 ν 0; ν 1 0; 0 0 (1 - ν)/2] ./ (1 - ν^2)
-    gp = (-1 / sqrt(3), 1 / sqrt(3))
+    # stress = D strain, strain = (e_xx, e_yy, 2e_xy): D̂, then the parts of (t⊗t)(t⊗t), t = (−n_y, nₓ)
+    Ds = (
+        [1 ν 0; ν 1 0; 0 0 (1 - ν)/2] ./ (1 - ν^2),
+        [0 0 0; 0 1 0; 0 0 0],
+        [0 0 0; 0 0 -1; 0 -1 0],
+        [0 1 0; 1 0 0; 0 0 1],
+        [0 0 -1; 0 0 0; -1 0 0],
+        [1 0 0; 0 0 0; 0 0 0],
+    )
+    n_cells = size(cells, 2)
+    gauss_points = (-1 / sqrt(3), 1 / sqrt(3))
     k = 0
     for j in 1:(ny - 1), i in 1:(nx - 1)
         k += 1
         cells[:, k] .= (node(i, j), node(i + 1, j), node(i + 1, j + 1), node(i, j + 1))
         sx = 1 + im * _pml_sigma((i + 0.5) * hx, Lx, g) / ω_pml
         sy = 1 + im * _pml_sigma((j + 0.5) * hy, Ly, g) / ω_pml
-        Ke = zeros(ComplexF64, 8, 8)
-        for ξ in gp, η in gp
+        Kes = [zeros(ComplexF64, 8, 8) for _ in Ds]
+        for ξ in gauss_points, η in gauss_points
             # Q1 shape-function derivatives on [-1,1]², mapped to stretched physical coordinates
             dN = [(-(1 - η), -(1 - ξ)), ((1 - η), -(1 + ξ)), ((1 + η), (1 + ξ)), (-(1 + η), (1 - ξ))]
             B = zeros(ComplexF64, 3, 8)
@@ -63,57 +78,48 @@ function Elasticity2D(g::Grid{2}; ω_pml::Real, modulus, density, ν::Real = 0.3
                 B[3, 2a - 1] = dy
                 B[3, 2a] = dx
             end
-            Ke .+= transpose(B) * D * B .* (sx * sy * hx * hy / 4)   # Gauss weight 1, Jacobian hx hy/4
+            for (Ke, D) in zip(Kes, Ds)
+                Ke .+= transpose(B) * D * B .* (sx * sy * hx * hy / 4)   # Gauss weight 1, Jacobian hx hy/4
+            end
         end
-        push!(wcell, sx * sy * hx * hy)
+        push!(cell_area, sx * sy * hx * hy)
         d = dofs(view(cells, :, k))
-        append!(rows, repeat(d, 8))
-        append!(cols, repeat(d; inner = 8))
-        append!(coef, fill(k, 64))
-        append!(vals, vec(Ke))
+        for (q, Ke) in enumerate(Kes)
+            append!(rows, repeat(d, 8))
+            append!(cols, repeat(d; inner = 8))
+            append!(coef, fill((q - 1) * n_cells + k, 64))
+            append!(vals, vec(Ke))
+        end
     end
-    lin = LinearMatrix(2length(g), rows, cols, coef, vals, size(cells, 2))
-    Elasticity2D(g, Float64(ω_pml), Float64(ν), modulus, density, cells, wcell, lin)
+    stiffness_map = LinearMatrix(2length(g), rows, cols, coef, vals, length(Ds) * n_cells)
+    average = sparse(repeat(1:n_cells; inner = 4), vec(cells), 0.25, n_cells, length(g))
+    Elasticity2D(
+        g,
+        Float64(ω_pml),
+        Float64(ν),
+        modulus,
+        density,
+        average,
+        transpose(average) * cell_area,
+        stiffness_map,
+    )
 end
 
 parameter_length(p::Elasticity2D) = length(p.grid)
 system_size(p::Elasticity2D) = 2length(p.grid)
-_cell_mean(p::Elasticity2D, v) = vec(sum(v[p.cells]; dims = 1)) ./ 4
 
-stiffness(p::Elasticity2D, ε) = _assemble(p.lin, _stiffness_coefficients(p, ε))
-_linear_stiffness(p::Elasticity2D) = p.lin
-_stiffness_coefficients(p::Elasticity2D, ε) = _cell_mean(p, p.modulus[1].(vec(ε)))
-# E_c is the mean of E(ε) over the cell's four nodes
-function _coefficients_vjp(p::Elasticity2D, ε, gθ)
-    g = zeros(ComplexF64, length(p.grid))
-    for (k, cell) in enumerate(eachcol(p.cells))
-        g[cell] .+= gθ[k] / 4
-    end
-    g .* p.modulus[2].(vec(ε))
-end
-
-mass_matrix_is_diagonal(::Elasticity2D) = true
-function mass_diagonal(p::Elasticity2D, ε)
-    ρ = _cell_mean(p, p.density[1].(vec(ε)))
-    m = zeros(ComplexF64, length(p.grid))
-    for (k, c) in enumerate(eachcol(p.cells))
-        m[c] .+= ρ[k] * p.wcell[k] / 4
-    end
-    repeat(m; inner = 2)
-end
-mass(p::Elasticity2D, ε) = spdiagm(0 => mass_diagonal(p, ε))
-
+stiffness(p::Elasticity2D, ε) = _assemble(p.stiffness_map, _stiffness_coefficients(p, ε))
 stiffness_vjp(p::Elasticity2D, ε, a, c) = _linear_stiffness_vjp(p, ε, a, c)
+_linear_stiffness(p::Elasticity2D) = p.stiffness_map
+_node_stiffness(p::Elasticity2D, ε) = p.average * p.modulus[1].(ε)
+_node_stiffness_vjp(p::Elasticity2D, ε, g) = (transpose(p.average) * g) .* p.modulus[2].(ε)
+_node_mass(p::Elasticity2D) = p.density
 
-# aᵀMc = Σ_cells ρ_c (w_c/4) Σ_{n ∈ c} (a·c)_n,  ρ_c = mean of ρ(ε) over the cell's nodes
-function mass_vjp(p::Elasticity2D, ε, a, c)
-    ac = a[1:2:end] .* c[1:2:end] .+ a[2:2:end] .* c[2:2:end]
-    g = zeros(ComplexF64, length(p.grid))
-    for (k, cell) in enumerate(eachcol(p.cells))
-        g[cell] .+= (p.wcell[k] / 4) * sum(view(ac, cell)) / 4
-    end
-    g .* p.density[2].(vec(ε))
-end
+mass(p::Elasticity2D, ε) = spdiagm(0 => mass_diagonal(p, ε))
+mass_matrix_is_diagonal(::Elasticity2D) = true
+mass_diagonal(p::Elasticity2D, ε) = repeat(p.area .* _mass_on_nodes(p, ε); inner = 2)
+mass_vjp(p::Elasticity2D, ε, a, c) =
+    _mass_on_nodes_vjp(p, ε, p.area .* (a[1:2:end] .* c[1:2:end] .+ a[2:2:end] .* c[2:2:end]))
 
 """
     point_force(grid, point, direction) -> Vector

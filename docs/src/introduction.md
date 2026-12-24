@@ -105,7 +105,8 @@ frequency. This package replaces the eigenproblem and the constraint by the
   inside the material it can make ``Q`` less accurate. `correct_wave_speed = false` turns it off.
 - **Pixels cut by a surface.** A field along the surface sees the mean ``\langle ε\rangle``, a field across it
   ``1/\langle 1/ε\rangle``. ``E_z`` in 2D and light in 1D always run along it. For ``H_z``, sound and 3D light, designs use the tensor
-  that has both, as Meep does. `Elasticity2D` uses the mean.
+  that has both, as Meep does. In `Elasticity2D` a pull along the surface feels the mean modulus and every other strain
+  the harmonic mean ``1/\langle 1/E\rangle``.
 - **Check the resolution.** With fewer than about 10 pixels per wavelength inside the material (``\mathtt{resolution}/\sqrt{ε}``
   at ``λ = 1``) an optimizer can exploit the pixels, and the design loses its LDOS on a finer grid. Evaluate the final design on one.
 - **Absorbing layer.** A perfectly matched layer (PML) surrounds the domain: coordinate stretching ``s = 1 + iσ/ω_\mathrm{pml}``

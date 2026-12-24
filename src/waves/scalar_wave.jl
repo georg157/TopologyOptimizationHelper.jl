@@ -2,8 +2,8 @@
 # Design in the stiffness: TE (H_z) polarization  −∇·(ε⁻¹∇)u − ω² u = b
 
 # Symmetrized PML first difference along one axis: G = S′^{1/2} D S^{1/2} ((n+1) × n), so
-# that −∂ₓ(c ∂ₓ) with face coefficients c is Gᵀ diag(c) G (complex symmetric). Also returns
-# the face ← node averaging matrix (a wall face sees only its one neighbor).
+# that −∂ₓ(c ∂ₓ) with link coefficients c is Gᵀ diag(c) G (complex symmetric). Also returns
+# the link ← node averaging matrix (a link to the wall sees only its one node).
 function _first_difference(g::Grid, axis::Integer, ω_pml::Real)
     n, h = g.n[axis], g.h[axis]
     Ltot = g.L[axis] + 2g.dpml
@@ -20,7 +20,7 @@ function _first_difference(g::Grid, axis::Integer, ω_pml::Real)
 end
 
 function _gradient_and_average(g::Grid{N}, ω_pml) where {N}
-    # stack the per-axis differences (faces of each axis) with x fastest in every block
+    # stack the per-axis differences (links of each axis) with x fastest in every block
     blocks = map(1:N) do axis
         G1, a1 = _first_difference(g, axis, ω_pml)
         Is = [sparse(1.0I, n, n) for n in g.n]
@@ -46,9 +46,9 @@ struct ScalarWave{N, C, M} <: AbstractResonanceProblem
     ω_pml::Float64
     average::SparseMatrixCSC{Float64, Int}    # links between nodes × nodes
     coefficient::C
-    massfun::M
+    mass_function::M
     wave_speed_constant::Float64              # c of the wave-speed correction a + c m; 0: uncorrected
-    lin::LinearMatrix                         # K(θ), θ = [a on the links; T_ab on the nodes for each pair of axes]
+    stiffness_map::LinearMatrix                       # K(θ), θ = [a on the links; T_ab on the nodes for each pair of axes]
 end
 
 function ScalarWave(g::Grid{N}; ω_pml::Real, coefficient, mass, correct_wave_speed::Bool = true) where {N}
@@ -80,35 +80,26 @@ function ScalarWave(g::Grid{N}; ω_pml::Real, coefficient, mass, correct_wave_sp
         add!(at_nodes[a], at_nodes[b], n_links + (k - 1) * n + node, node, -1)
         add!(at_nodes[b], at_nodes[a], n_links + (k - 1) * n + node, node, -1)
     end
-    lin = LinearMatrix(n, rows, cols, coef, vals, n_links + length(pairs) * n)
+    stiffness_map = LinearMatrix(n, rows, cols, coef, vals, n_links + length(pairs) * n)
     c = correct_wave_speed ? _wave_speed_constant(g, ω_pml) : 0.0
-    ScalarWave(g, Float64(ω_pml), average, coefficient, mass, c, lin)
+    ScalarWave(g, Float64(ω_pml), average, coefficient, mass, c, stiffness_map)
 end
 
 parameter_length(p::ScalarWave) = length(p.grid)
 system_size(p::ScalarWave) = length(p.grid)
 _wave_speed_constant(p::ScalarWave) = p.wave_speed_constant
-# The material comes as one ε per node, or as `material` gives it for a design: [θ; m on the nodes]
-_on_nodes(p::ScalarWave, ε) = length(ε) == length(p.grid)
-_n_coefficients(p::ScalarWave) = size(p.lin.Φ, 2)
-function _stiffness_coefficients(p::ScalarWave, ε)
-    _on_nodes(p, ε) || return ε[1:_n_coefficients(p)]
-    a = p.average * (p.coefficient[1].(vec(ε)) .+ p.wave_speed_constant .* p.massfun[1].(vec(ε)))
-    [a; zeros(_n_coefficients(p) - length(a))]
-end
-function _coefficients_vjp(p::ScalarWave, ε, gθ)
-    _on_nodes(p, ε) || return [gθ; zeros(length(p.grid))]
-    slope = p.coefficient[2].(vec(ε)) .+ p.wave_speed_constant .* p.massfun[2].(vec(ε))
-    (transpose(p.average) * gθ[1:size(p.average, 1)]) .* slope
-end
-stiffness(p::ScalarWave, ε) = _assemble(p.lin, _stiffness_coefficients(p, ε))
-_linear_stiffness(p::ScalarWave) = p.lin
+_linear_stiffness(p::ScalarWave) = p.stiffness_map
+_node_stiffness(p::ScalarWave, ε) =
+    p.average * (p.coefficient[1].(ε) .+ p.wave_speed_constant .* p.mass_function[1].(ε))
+_node_stiffness_vjp(p::ScalarWave, ε, g) =
+    (transpose(p.average) * g) .* (p.coefficient[2].(ε) .+ p.wave_speed_constant .* p.mass_function[2].(ε))
+_node_mass(p::ScalarWave) = p.mass_function
+stiffness(p::ScalarWave, ε) = _assemble(p.stiffness_map, _stiffness_coefficients(p, ε))
+stiffness_vjp(p::ScalarWave, ε, a, c) = _linear_stiffness_vjp(p, ε, a, c)
 mass(p::ScalarWave, ε) = spdiagm(0 => mass_diagonal(p, ε))
 mass_matrix_is_diagonal(::ScalarWave) = true
-mass_diagonal(p::ScalarWave, ε) = _on_nodes(p, ε) ? ComplexF64.(p.massfun[1].(vec(ε))) : ε[(_n_coefficients(p) + 1):end]
-mass_vjp(p::ScalarWave, ε, a, c) =
-    _on_nodes(p, ε) ? a .* c .* p.massfun[2].(vec(ε)) : [zeros(_n_coefficients(p)); a .* c]
-stiffness_vjp(p::ScalarWave, ε, a, c) = _linear_stiffness_vjp(p, ε, a, c)
+mass_diagonal(p::ScalarWave, ε) = _mass_on_nodes(p, ε)
+mass_vjp(p::ScalarWave, ε, a, c) = _mass_on_nodes_vjp(p, ε, a .* c)
 
 # A `ScalarWave` with a = 1/ε, m = 1.
 """

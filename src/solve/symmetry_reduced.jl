@@ -28,7 +28,7 @@ struct SymmetryReduced{F <: AbstractResonanceProblem} <: AbstractResonanceProble
     P::SparseMatrixCSC{Float64, Int}
     P2::SparseMatrixCSC{Float64, Int}   # P .^ 2 (orbit membership)
     K::SparseMatrixCSC{ComplexF64, Int}
-    lin::Union{Nothing, LinearMatrix}  # the reduced K(ε) map, for a design-dependent K
+    stiffness_map::Union{Nothing, LinearMatrix}  # the reduced K(ε) map, for a design-dependent K
     diag_idx::Vector{Int}
     multiplicity::Vector{Float64}       # Σ P² per orbit (orbit size)
     mass::Union{Nothing, LinearMatrix}  # the reduced M(ε) map, for an M that is not diagonal
@@ -81,8 +81,8 @@ system_size(p::SymmetryReduced) = size(p.P, 2)
 fixed_stiffness(p::SymmetryReduced) = fixed_stiffness(p.full)
 stiffness(p::SymmetryReduced, ε) =
     fixed_stiffness(p) ? p.K :
-    p.lin === nothing ? _reduced_stiffness(p, ε) : _assemble(p.lin, _stiffness_coefficients(p, ε))
-_linear_stiffness(p::SymmetryReduced) = p.lin
+    p.stiffness_map === nothing ? _reduced_stiffness(p, ε) : _assemble(p.stiffness_map, _stiffness_coefficients(p, ε))
+_linear_stiffness(p::SymmetryReduced) = p.stiffness_map
 _stiffness_coefficients(p::SymmetryReduced, ε) = _stiffness_coefficients(p.full, ε)
 _coefficients_vjp(p::SymmetryReduced, ε, gθ) = _coefficients_vjp(p.full, ε, gθ)
 mass(p::SymmetryReduced, ε) =
@@ -94,7 +94,7 @@ mass_diagonal(p::SymmetryReduced, ε) = transpose(p.P2) * mass_diagonal(p.full, 
 mass_matrix_is_diagonal(p::SymmetryReduced) = p.mass === nothing
 stiffness_vjp(p::SymmetryReduced, ε, a, c) =
     fixed_stiffness(p) ? zeros(ComplexF64, length(ε)) :
-    p.lin === nothing ? stiffness_vjp(p.full, ε, p.P * a, p.P * c) : _linear_stiffness_vjp(p, ε, a, c)
+    p.stiffness_map === nothing ? stiffness_vjp(p.full, ε, p.P * a, p.P * c) : _linear_stiffness_vjp(p, ε, a, c)
 # a diagonal mass enters aᵀMc only through a .* c, and (Pa) .* (Pc) = P²(a .* c)
 mass_vjp(p::SymmetryReduced, ε, a, c) =
     p.mass === nothing ? _mass_vjp_product(p, ε, a .* c) : _bilinear_vjp(p, ε, ((0, 1, a, c),))

@@ -6,22 +6,26 @@
 # - 3D Maxwell: a = ε, field E.
 # - H_z and pressure waves, −∇·(a∇v): a = 1/ε or 1/ρ, field ∇v.
 # - E_z in 2D and optics in 1D: E is along every surface, T E = 0, and only ⟨ε⟩ is left. That is `permittivity`.
+# - Plane-stress elasticity: a = E, with a rule of its own (`surface_average_elastic`, waves/elasticity.jl).
 #
 # Component c of the field lives on the links between neighboring nodes along axis c. ⟨a⟩ and T_cc are evaluated there, and
 # T_ab, a ≠ b, which couples links that meet at a node, on the nodes. All come from the smooth density ρ̃ by the projection of
 # the design, with the same fill, radius, β and η as `permittivity`.
 
-# The links between two design nodes, their weights on the design nodes, and the axis of each. `average` (links × nodes) is
-# the mean over the two nodes of a link, the links of axis 1 first
-const _DesignLinks = Tuple{Vector{Int}, SparseMatrixCSC{Float64, Int}, Vector{Int}}
-_design_links(d::DesignRegion, average) =
-    (d.links[] === nothing && (d.links[] = _find_design_links(d, average)); d.links[]::_DesignLinks)
-function _find_design_links(d::DesignRegion{N}, average) where {N}
-    weights = average[:, d.indices]
-    inside = findall(>(1 - 1e-9), vec(sum(weights; dims = 2)))
-    last_link = cumsum([(d.grid.n[c] + 1) * length(d.grid) ÷ d.grid.n[c] for c in 1:N])
-    inside, weights[inside, :], searchsortedfirst.(Ref(last_link), inside)
+# The rows of `average` (points × nodes: a link or cell and the mean over its nodes) with only design nodes, and their weights
+const _DesignPoints = Tuple{SparseMatrixCSC{Float64, Int}, Vector{Int}, SparseMatrixCSC{Float64, Int}}
+function _design_points(d::DesignRegion, average)
+    if d.points[] === nothing || first(d.points[]) !== average      # another wave equation has other points
+        weights = average[:, d.indices]
+        inside = findall(>(1 - 1e-9), vec(sum(weights; dims = 2)))
+        d.points[] = (average, inside, weights[inside, :])
+    end
+    _, inside, weights = d.points[]::_DesignPoints
+    inside, weights
 end
+# the axis of each link, those of axis 1 first
+_link_axis(g::Grid{N}, links) where {N} =
+    searchsortedfirst.(Ref(cumsum([(g.n[c] + 1) * length(g) ÷ g.n[c] for c in 1:N])), links)
 
 # (⟨a⟩, T/|∇ρ̃|²) with their derivatives in ρ̃ and |∇ρ̃|², where a = value(ε), da/dε = slope(ε)
 function _averages(d::DesignRegion, ρ̃, ∇ρ̃, (value, slope))
@@ -40,7 +44,8 @@ The coefficient `a(ε)` of a design in its wave equation: `⟨a⟩` and `T_cc` o
 """
 function surface_average(d::DesignRegion{N}, p, average, coefficient) where {N}
     pairs = _axis_pairs(Val(N))
-    links, weights, axis = _design_links(d, average)
+    links, weights = _design_points(d, average)
+    axis = _link_axis(d.grid, links)
     ρ̃ = filtered_density(d, p)
     ∇ρ̃ = _density_gradient(d, ρ̃)
     ∇ρ̃_links = [weights * v for v in ∇ρ̃]
@@ -64,7 +69,8 @@ Pull back the derivative `g` of f with respect to `surface_average(design, p, av
 """
 function surface_average_vjp(d::DesignRegion{N}, p, average, coefficient, g) where {N}
     pairs, n_links = _axis_pairs(Val(N)), size(average, 1)
-    links, weights, axis = _design_links(d, average)
+    links, weights = _design_points(d, average)
+    axis = _link_axis(d.grid, links)
     ρ̃ = filtered_density(d, p)
     ∇ρ̃ = _density_gradient(d, ρ̃)
     ∇ρ̃_links = [weights * v for v in ∇ρ̃]
@@ -97,4 +103,62 @@ function surface_average_vjp(d::DesignRegion{N}, p, average, coefficient, g) whe
     end
     uses_spatial_gradient(d.projection) && (gρ̃ .+= sum(G' * v for (G, v) in zip(d.G, g∇ρ̃)))
     gp .+ d.S' * (d.W' * gρ̃)
+end
+
+# The nₓ⁴⁻ᵏn_yᵏ, k = 0:4, for a gradient (x, y), and their derivatives in x and y
+_quartics(x, y) = (x^4, x^3 * y, x^2 * y^2, x * y^3, y^4)
+_quartics_x(x, y) = (4x^3, 3x^2 * y, 2x * y^2, y^3, zero(x))
+_quartics_y(x, y) = (zero(x), x^3, 2x^2 * y, 3x * y^2, 4y^3)
+
+"""
+    surface_average_elastic(design, p, average, modulus) -> [Eₕ; (⟨E⟩ − Eₕ) nₓ⁴⁻ᵏn_yᵏ for k = 0:4]
+
+The modulus of a design on every cell of `Elasticity2D`: `Eₕ = 1/⟨1/E⟩` and what the
+strain along a surface feels on top of it. A cell that leaves the design takes the mean of its four nodes for `Eₕ`.
+"""
+function surface_average_elastic(d::DesignRegion{2}, p, average, modulus)
+    cells, weights = _design_points(d, average)
+    ρ̃ = filtered_density(d, p)
+    ∇ρ̃ = [weights * v for v in _density_gradient(d, ρ̃)]
+    θ = zeros(ComplexF64, size(average, 1), 6)
+    θ[:, 1] .= average * modulus[1].(permittivity(d, p))
+    for (c, x, y, ((mean, _, _), (t, _, _))) in zip(cells, ∇ρ̃..., _averages(d, weights * ρ̃, ∇ρ̃, modulus))
+        h2 = x^2 + y^2
+        θ[c, 1] = mean - h2 * t
+        iszero(t) || (θ[c, 2:6] .= t / h2 .* _quartics(x, y))
+    end
+    vec(θ)
+end
+
+"""
+    surface_average_elastic_vjp(design, p, average, modulus, g) -> ∂f/∂p
+
+Pull back the derivative `g` of f with respect to `surface_average_elastic(design, p, average, modulus)`.
+"""
+function surface_average_elastic_vjp(d::DesignRegion{2}, p, average, modulus, g)
+    cells, weights = _design_points(d, average)
+    ρ̃ = filtered_density(d, p)
+    ∇ρ̃ = [weights * v for v in _density_gradient(d, ρ̃)]
+    gθ = reshape(g, :, 6)
+    # cells that leave the design: through ε on the nodes
+    g_outer = gθ[:, 1]
+    g_outer[cells] .= 0
+    gp = design_vjp(d, p, (transpose(average) * g_outer) .* modulus[2].(permittivity(d, p)))
+    # ∂f/∂ρ̃ and ∂f/∂∇ρ̃ on the cells
+    gρ̃, gx, gy = zeros(length(cells)), zeros(length(cells)), zeros(length(cells))
+    for (i, (c, x, y, ((_, m′, mₕ), (t, t′, tₕ)))) in
+        enumerate(zip(cells, ∇ρ̃..., _averages(d, weights * ρ̃, ∇ρ̃, modulus)))
+        h2, g1 = x^2 + y^2, gθ[c, 1]
+        gρ̃[i] = real(g1 * (m′ - h2 * t′))
+        iszero(t) && continue
+        G = view(gθ, c, 2:6)
+        along = sum(G .* _quartics(x, y))
+        gρ̃[i] += real(along * t′ / h2)
+        g_h2 = real(g1 * (mₕ - t - h2 * tₕ) + along * (tₕ - t / h2) / h2)
+        gx[i] = 2g_h2 * x + real(sum(G .* _quartics_x(x, y)) * t / h2)
+        gy[i] = 2g_h2 * y + real(sum(G .* _quartics_y(x, y)) * t / h2)
+    end
+    gn = weights' * gρ̃
+    uses_spatial_gradient(d.projection) && (gn .+= d.G[1]' * (weights' * gx) .+ d.G[2]' * (weights' * gy))
+    gp .+ d.S' * (d.W' * gn)
 end

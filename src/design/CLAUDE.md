@@ -12,7 +12,7 @@ the projection, symmetry of designs or anything that sizes a design vector.
   nodes) and `length(grid)` (length of ε).
 - A field that crosses surfaces needs more than one ε per node: `surface_average.jl` gives the tensor
   ⟨a⟩ − (⟨a⟩ − 1/⟨1/a⟩) n nᵀ of the wave equation's coefficient a(ε), in 1D, 2D and 3D (`Maxwell3D`, `TEHelmholtz`,
-  `AcousticHelmholtz`). For E_z the second term vanishes and `permittivity` is all there is. Keep the two in step: a change to
+  `AcousticHelmholtz`), and the elastic version for `Elasticity2D`. For E_z the second term vanishes and `permittivity` is all there is. Keep the two in step: a change to
   the fill, radius, β or η in `_project` needs the same change in `_mean_and_excess`.
 - A projection is a type with a `_project` method returning the value and two derivatives per pixel.
 
@@ -31,4 +31,4 @@ the projection, symmetry of designs or anything that sizes a design vector.
 ## Common changes
 - **New projection:** subtype `AbstractProjection`, define `_project`, add it to the projection × filter
   gradient test.
-- **New step in the chain:** change `permittivity`, `design_vjp`, `surface_average` and `surface_average_vjp` together, in one commit.
+- **New step in the chain:** change `permittivity`, `design_vjp`, `surface_average`, `surface_average_elastic` and their VJPs together, in one commit.

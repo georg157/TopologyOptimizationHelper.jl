@@ -9,6 +9,7 @@ using LinearAlgebra, SparseArrays
 using ..Grids: _axis_pairs
 using ..Waves:
     AbstractResonanceProblem,
+    Elasticity2D,
     LinearMatrix,
     Maxwell3D,
     ScalarWave,
@@ -45,7 +46,14 @@ import ..Waves:
     stiffness_vjp,
     system_matrix,
     system_size
-using ..Design: DesignRegion, design_vjp, permittivity, surface_average, surface_average_vjp
+using ..Design:
+    DesignRegion,
+    design_vjp,
+    permittivity,
+    surface_average,
+    surface_average_elastic,
+    surface_average_elastic_vjp,
+    surface_average_vjp
 
 include("linear_solver.jl")
 include("ldos.jl")

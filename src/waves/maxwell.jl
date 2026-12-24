@@ -19,10 +19,7 @@
 #   on the nodes. M = √Λ (diag(ε_edges) − Σ_{a≠b} R_aᵀ diag(T_ab) R_b) √Λ, where R_a averages the two edges of
 #   component a at a node. The edges T couples are coupled by K already. `CavityProblem` uses this form.
 
-# The three components of E live on the edges of the node lattice, system size (nx+1)ny nz + nx(ny+1)nz + nx ny(nz+1). ε has
-# one value per grid node (`parameter_length = length(grid)`); each edge uses the mean of its two end nodes. PMLs as uniaxial
-# material tensors, evaluated at ω_pml, keep K frequency-independent and K, M complex symmetric. The curl-curl operator has
-# a large null space (static gradient fields at ω = 0), far from any optical ω, so it does not affect driven solves or
+# The curl-curl operator has a large null space (static gradient fields at ω = 0), far from any optical ω, so it does not affect driven solves or
 # resonances near ω.
 """
     Maxwell3D(grid; ω_pml, correct_wave_speed=true)
@@ -39,7 +36,7 @@ across it. An array `ε` given directly has no surfaces: each edge takes the mea
 struct Maxwell3D <: AbstractResonanceProblem
     grid::Grid{3}
     ω_pml::Float64
-    C::SparseMatrixCSC{Float64, Int}          # curl: H faces × E edges
+    curl::SparseMatrixCSC{Float64, Int}       # curl: H faces × E edges
     μinv::Vector{ComplexF64}                  # UPML 1/Λ on the H faces
     average::SparseMatrixCSC{Float64, Int}    # edges × nodes
     Λ::Vector{ComplexF64}                     # UPML factor of each edge
@@ -116,7 +113,8 @@ function Maxwell3D(g::Grid{3}; ω_pml::Real, correct_wave_speed::Bool = true)
     )
 end
 
-_stiffness_uncached(p::Maxwell3D, ε) = SparseMatrixCSC{ComplexF64, Int}(transpose(p.C) * spdiagm(0 => p.μinv) * p.C)
+_stiffness_uncached(p::Maxwell3D, ε) =
+    SparseMatrixCSC{ComplexF64, Int}(transpose(p.curl) * spdiagm(0 => p.μinv) * p.curl)
 # (K, M's map) on their common pattern. θ = [ε_edges; T_yz; T_xz; T_xy]
 function _matrices_uncached(p::Maxwell3D)
     n, N = system_size(p), length(p.grid)
@@ -148,13 +146,12 @@ function _matrices(p::Maxwell3D)
 end
 
 parameter_length(p::Maxwell3D) = length(p.grid)
-system_size(p::Maxwell3D) = size(p.C, 2)
+system_size(p::Maxwell3D) = size(p.curl, 2)
 _wave_speed_constant(p::Maxwell3D) = p.wave_speed_constant
 fixed_stiffness(::Maxwell3D) = true
 stiffness(p::Maxwell3D, ε) = _matrices(p)[1]
 stiffness_vjp(p::Maxwell3D, ε, a, c) = zeros(ComplexF64, length(ε))
 _linear_mass(p::Maxwell3D) = _matrices(p)[2]
-_on_nodes(p::Maxwell3D, ε) = length(ε) == length(p.grid)
 _mass_coefficients(p::Maxwell3D, ε) =
     _on_nodes(p, ε) ? [_compensated.(p.average * vec(ε), p.wave_speed_constant); zeros(3length(p.grid))] : ε
 function _mass_coefficients_vjp(p::Maxwell3D, ε, g)

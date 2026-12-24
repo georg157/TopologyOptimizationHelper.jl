@@ -33,8 +33,7 @@ _assemble(L::LinearMatrix, θ) =
 
 # physics with K(ε) = Σ θ_f(ε) K_f implement these three
 _linear_stiffness(::AbstractResonanceProblem) = nothing
-function _stiffness_coefficients end         # (prob, ε) -> θ
-function _coefficients_vjp end               # (prob, ε, ∂/∂θ) -> ∂/∂ε
+# _stiffness_coefficients(prob, ε) -> θ and _coefficients_vjp(prob, ε, ∂/∂θ) -> ∂/∂ε, with a default below
 
 _linear_stiffness_vjp(p, ε, a, c) =
     (L = _linear_stiffness(p); _coefficients_vjp(p, ε, transpose(L.Φ) * (a[L.I] .* c[L.J])))
@@ -50,3 +49,21 @@ function _on_pattern(K, pattern)
     L = LinearMatrix(size(K, 1), findnz(K)[1:2]..., ones(Int, nnz(K)), nonzeros(K), 1; also = pattern)
     _assemble(L, [1.0])
 end
+
+# `ScalarWave` and `Elasticity2D` take their material as one ε per node, or as `material` gives it for a design:
+# [θ; m on the nodes]. For an ε per node they define the head of θ, `_node_stiffness` (the rest is 0: no surfaces),
+# its VJP, and the pair (m, m′) of functions, `_node_mass`.
+_on_nodes(p, ε) = length(ε) == length(p.grid)
+_n_coefficients(p) = size(_linear_stiffness(p).Φ, 2)
+function _node_stiffness end
+function _node_stiffness_vjp end
+function _node_mass end
+function _stiffness_coefficients(p::AbstractResonanceProblem, ε)
+    _on_nodes(p, ε) || return ε[1:_n_coefficients(p)]
+    a = _node_stiffness(p, vec(ε))
+    [a; zeros(_n_coefficients(p) - length(a))]
+end
+_coefficients_vjp(p::AbstractResonanceProblem, ε, gθ) =
+    _on_nodes(p, ε) ? _node_stiffness_vjp(p, vec(ε), gθ[1:size(p.average, 1)]) : [gθ; zeros(length(p.grid))]
+_mass_on_nodes(p, ε) = _on_nodes(p, ε) ? ComplexF64.(_node_mass(p)[1].(vec(ε))) : ε[(_n_coefficients(p) + 1):end]
+_mass_on_nodes_vjp(p, ε, g) = _on_nodes(p, ε) ? g .* _node_mass(p)[2].(vec(ε)) : [zeros(_n_coefficients(p)); g]

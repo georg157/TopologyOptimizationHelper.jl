@@ -26,14 +26,15 @@ a wave type or changing an operator.
 - Design-dependent stiffness (ScalarWave, Elasticity2D) is a `LinearMatrix`: K(ε) = Σθ_f K_f
   with nzval = Φθ, built once. Assembly is a mat-vec, and VJPs go through Φᵀ. Gradients of
   several bilinear terms go through `_bilinear_vjp` in one pass (diagonal M needs only a.*c).
-  A new physics with such a K implements `_linear_stiffness`, `_stiffness_coefficients`,
-  `_coefficients_vjp`, and gets symmetry reduction and the fast path for free.
+  A new physics with such a K implements `_linear_stiffness`, `_node_stiffness`, `_node_stiffness_vjp` and `_node_mass`
+  (linear_matrix.jl), plus `material` for designs, and gets symmetry reduction and the fast path for free.
 - Wave-speed correction (`correct_wave_speed`): ε(1 − cε) in `ScalarHelmholtz` and `Maxwell3D`, a + c m in `ScalarWave`, with
   the same c = `_wave_speed_constant`. It is a choice: it stands in for a finer grid. `Elasticity2D` has none, since its two
   wave speeds need two constants.
-- The tensor average at surfaces is not a choice. With one mean for every direction the scheme is wrong there: in 3D worse
-  than no smoothing at all (benchmark/README.md, "Sphere"), for H_z 18–20 % off in linewidth at resolution 40. Never bring
-  that mean back for designs. It is missing in `Elasticity2D`, where the rule for strain and stress is a different one.
+- The average at surfaces is not a choice. With one mean for every direction the scheme is wrong there: in 3D worse
+  than no smoothing at all (benchmark/README.md, "Sphere"), for H_z 18–20 % and for vibrations 16 % off in linewidth on fine
+  grids. Never bring that mean back for designs. `Elasticity2D` has its own form: the harmonic mean of E for every strain except
+  the one along the surface, which feels the mean (elasticity.jl).
 - `Maxwell3D` has a mass that is not diagonal: M = Σθ_f M_f is a `LinearMatrix` (`_linear_mass`) on the pattern of K.
 - `Maxwell3D` (maxwell.jl): the PML is UPML material tensors around an unstretched curl, so
   K = Cᵀdiag(μ̃⁻¹)C is symmetric by construction. Stretching the curl instead breaks symmetry.

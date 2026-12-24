@@ -76,3 +76,45 @@ end
         @test ldos(P, ones(ComplexF64, length(g)), ωm, point_force(g, center(g), dir)) ≈ exact rtol = 0.03
     end
 end
+
+@testset "design of an elastic plate: $(nameof(typeof(projection)))" for projection in (
+    TanhProjection(8.0),
+    SubpixelProjection(8.0),
+    SubpixelProjection(Inf),
+)
+    g = Grid((1.2, 1.0); resolution = 8, dpml = 0.3)
+    P = Elasticity2D(g; ω_pml = 2.0, modulus = (e -> e^3, e -> 3e^2), density = (e -> e, e -> one(e)))
+    d = DesignRegion(g, box_mask(g, (0.8, 0.6)); ε_min = 0.2, ε_max = 1.0 + 0.01im, filter_radius = 0.2, projection)
+    p = rand(MersenneTwister(1), length(d))
+    θ = material(P, d, p)
+    w = randn(MersenneTwister(2), ComplexF64, length(θ))
+    gp = material_vjp(P, d, p, w)
+    @test check_gradient(x -> real(sum(w .* material(P, d, x))), gp, p; rng = MersenneTwister(3))
+    K = stiffness(P, θ)
+    @test norm(K - transpose(K)) <= 1e-12 * norm(K)
+    # rigid translations carry no strain, whatever the surfaces
+    t = repeat([1.0, 0.0im], length(g))
+    @test norm(K * t) <= 1e-10 * norm(K) * norm(t)
+end
+
+@testset "vibrating disc against exact modes" begin
+    # a disc of radius 1 with E = 1 in a plane with E = 6, ρ = 1, ν = 0.3: u = ∇φ + ∇×ψ with Bessel functions inside and
+    # Hankel functions outside, displacement and traction continuous. (Breathing and bending modes are mixed; m = 0 twists.)
+    for z in (2.218593449 - 0.131708683im, 3.199180959 - 0.153385401im, 4.199674665 - 0.234052427im)
+        g = Grid((3.0, 3.0); resolution = 12, dpml = 2.0)
+        P = Elasticity2D(g; ω_pml = real(z), modulus = (e -> e, one), density = (one, zero))
+        d = DesignRegion(
+            g,
+            box_mask(g, 2.6);
+            ε_background = 6,
+            ε_min = 6,
+            ε_max = 1,
+            projection = SubpixelProjection(Inf),
+        )
+        r = [hypot((x .- center(g))...) for x in Iterators.product(coordinates(g)...)][d.indices]
+        p = clamp.(1.5 .- r, 0, 1)
+        error(ε) = resonance(P, ε, z).ω - z
+        @test abs(error(material(P, d, p))) < 0.01 * abs(z)
+        @test abs(error(material(P, d, p))) < 0.5 * abs(error(permittivity(d, p)))      # one mean for every direction
+    end
+end

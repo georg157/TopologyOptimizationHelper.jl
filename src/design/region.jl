@@ -38,7 +38,7 @@ struct DesignRegion{N, P <: AbstractProjection}
     pixel_radius::Float64
     S::SparseMatrixCSC{Float64, Int}
     symmetry::Tuple{Vararg{Symbol}}
-    links::Base.RefValue{Any}                    # `_design_links`, formed on first use
+    points::Base.RefValue{Any}                   # `_design_points`, formed on first use
 end
 
 function DesignRegion(
@@ -116,7 +116,7 @@ function with_projection(d::DesignRegion{N}, P::AbstractProjection) where {N}
         R,
         d.S,
         d.symmetry,
-        d.links,
+        d.points,
     )
 end
 
