@@ -94,3 +94,8 @@ end
 
 _check_in_box(g::Grid, p) =
     all(@. -g.dpml <= p <= g.L + g.dpml) || throw(ArgumentError("the point $p is outside the simulation box"))
+
+# The pairs of different axes: the off-diagonal entries of a symmetric tensor
+_axis_pairs(::Val{1}) = ()
+_axis_pairs(::Val{2}) = ((1, 2),)
+_axis_pairs(::Val{3}) = ((2, 3), (1, 3), (1, 2))

@@ -7,7 +7,7 @@ module SSP
 using LinearAlgebra, SparseArrays
 using ...Grids: Grid
 using ...Design: AbstractProjection, threshold, _threshold′
-import ...Design: _project, uses_spatial_gradient
+import ...Design: _mean_and_excess, _project, uses_spatial_gradient
 
 include("projection.jl")
 include("gradient.jl")

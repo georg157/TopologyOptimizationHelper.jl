@@ -3,7 +3,7 @@
 @testset "Maxwell3D structure" begin
     rng = MersenneTwister(21)
     g = Grid((0.6, 0.5, 0.4); resolution = 6, dpml = 0.3)
-    P = Maxwell3D(g; ω_pml = 2π)
+    P = Maxwell3D(g; ω_pml = 2π, correct_wave_speed = false)
     nx, ny, nz = g.n
     N, n = parameter_length(P), system_size(P)
     @test N == length(g)
@@ -93,7 +93,8 @@ end
     region(projection; filter_radius = 0.2) =
         DesignRegion(g, box_mask(g, (0.4, 0.4, 0.4)); ε_max = 6 + 1e-3im, filter_radius, projection)
     p = rand(MersenneTwister(1), length(region(NoProjection())))
-    for projection in (NoProjection(), TanhProjection(8.0), SubpixelProjection(8.0), SubpixelProjection(Inf))
+    projections = (NoProjection(), TanhProjection(8.0), SubpixelProjection(8.0), SubpixelProjection(Inf))
+    for projection in projections, P in (P, Maxwell3D(g; ω_pml = 2π, correct_wave_speed = false))
         d = region(projection)
         θ, w = material(P, d, p), randn(MersenneTwister(2), ComplexF64, n + 3length(g))
         @test check_gradient(
@@ -109,7 +110,7 @@ end
     # a flat surface normal to x: E_x sees 1/⟨1/ε⟩ there, E_y and E_z see ⟨ε⟩, and nothing couples them
     d = region(SubpixelProjection(Inf); filter_radius = 0)
     x = coordinates(g)[1][[I[1] for I in CartesianIndices(size(g))[d.indices]]]
-    m = edge_material(d, clamp.(0.5 .+ (0.31 .- x), 0, 1), P.average)
+    m = surface_average(d, clamp.(0.5 .+ (0.31 .- x), 0, 1), P.average, (identity, one))
     ε, T, off = m[1:n], m[(n + 1):(2n)], m[(2n + 1):end]
     F = (ε .- 1) ./ (d.ε_max - 1)
     cut = findall(>(1e-6), abs.(T))
@@ -136,9 +137,9 @@ end
         Er, Eθ = 12f(k * r) / r * (5c^3 - 3c) / 2, D(f, k * r) / r * -s * (15c^2 - 3) / 2
         amplitude .* (Er .* q ./ r .+ Eθ .* (c * q[1] / max(ρ, 1e-9), c * q[2] / max(ρ, 1e-9), -s))
     end
-    function frequency_error(a, corrected)
+    function frequency_error(a, correct_wave_speed)
         g = Grid(ntuple(_ -> 2a + 0.6, 3); resolution = 12, dpml = 0.5)
-        P = Maxwell3D(g; ω_pml = ω, corrected)
+        P = Maxwell3D(g; ω_pml = ω, correct_wave_speed)
         side, symmetry = ntuple(_ -> 2a + 0.3, 3), (:mirror_x, :mirror_y, :mirror_z)
         d = DesignRegion(g, box_mask(g, side); ε_max = 6, projection = SubpixelProjection(Inf), symmetry)
         r = [hypot((x .- center(g))...) for x in Iterators.product(coordinates(g)...)][d.indices]
@@ -160,7 +161,8 @@ end
     end
     for a in (0.405, 0.421)
         @test abs(frequency_error(a, true)) < 0.015
-        @test abs(frequency_error(a, false)) > 0.05                # the plain scheme at the same resolution
+        # without the wave-speed correction, waves are too slow. The mean of ε in every direction gives −6 %
+        @test -0.03 < frequency_error(a, false) < -0.02
     end
 end
 

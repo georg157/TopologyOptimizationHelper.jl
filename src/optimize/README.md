@@ -155,8 +155,9 @@ These variants were measured and dropped. Factors are LDOS ratios to the method 
 
 - Harmonic-mean face or edge averaging of ε. TE: the convergence drops from second to about 1.5 order on a dielectric disc.
   Maxwell: 20× worse on a sphere mode whose field is tangential. The right rule depends on the field direction:
-  `Maxwell3D` cavities now use a tensor, see [`edges.jl`](../design/edges.jl).
-- The wave-speed correction alone in 3D, without that tensor: worse on a dipole in a sphere (31–42 % LDOS error against 18–22 %).
+  designs now use a tensor, see [`surface_average.jl`](../design/surface_average.jl).
+- The mean of ε for every field direction in 3D, the rule before the tensor: worse than no smoothing on a sphere, see
+  [benchmark/README.md](../../benchmark/README.md). With the wave-speed correction on top, Q gets worse still.
 - Complex-shifted-Laplacian multigrid as a GMRES preconditioner on an optimized 2D cavity: no convergence in 1000
   iterations with 4 levels, and 880 iterations with 2 levels and the resonance deflated. Deflation is indispensable, and the
   coarse grids cannot represent the wavelength in ε = 6.

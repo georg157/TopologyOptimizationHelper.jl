@@ -41,3 +41,11 @@ end
 _threshold′(x, β, η) = isinf(β) ? 0.0 : β * sech(β * (x - η))^2 / (tanh(β * η) + tanh(β * (1 - η)))
 
 uses_spatial_gradient(::AbstractProjection) = false
+
+# The mean of a coefficient a(ρ) in a pixel and its excess over the harmonic mean, see `SubpixelProjection`. Other projections
+# do not see the surface: a at the pixel's own density, and no excess
+function _mean_and_excess(P::AbstractProjection, x̃, h2, R, a, a′)
+    ρ, dρ, _ = _project(P, x̃, h2, R)
+    z = zero(a(ρ))
+    (a(ρ), a′(ρ) * dρ, z), (z, z, z)
+end

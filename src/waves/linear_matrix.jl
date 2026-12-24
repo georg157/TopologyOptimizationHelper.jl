@@ -2,7 +2,7 @@
 # values are nzval = Φθ, with Φ (stored entries × length θ) built once: assembly is one sparse
 # mat-vec into a fixed pattern, and since aᵀKc = Σ_k nzval_k a[I_k] c[J_k], the VJP with
 # respect to θ is Φᵀ(a[I] .* c[J]).
-struct LinearStiffness
+struct LinearMatrix
     pattern::SparseMatrixCSC{ComplexF64, Int}   # values unused
     I::Vector{Int}                              # row and column of each stored entry
     J::Vector{Int}
@@ -10,7 +10,7 @@ struct LinearStiffness
 end
 
 # from triples K[rows[t], cols[t]] += vals[t] θ[coef[t]]; the diagonal is always stored, and so are the entries of `also`
-function LinearStiffness(n::Integer, rows, cols, coef, vals, nθ::Integer; also = spzeros(n, n))
+function LinearMatrix(n::Integer, rows, cols, coef, vals, nθ::Integer; also = spzeros(n, n))
     rows, cols = [rows; 1:n], [cols; 1:n]
     coef, vals = [coef; ones(Int, n)], [ComplexF64.(vals); zeros(ComplexF64, n)]
     i, j, = findnz(also)
@@ -25,10 +25,10 @@ function LinearStiffness(n::Integer, rows, cols, coef, vals, nθ::Integer; also 
     for j in 1:n, k in nzrange(pattern, j)
         J[k] = j
     end
-    LinearStiffness(pattern, copy(rv), J, sparse(slot, coef, vals, nnz(pattern), nθ))
+    LinearMatrix(pattern, copy(rv), J, sparse(slot, coef, vals, nnz(pattern), nθ))
 end
 
-_assemble(L::LinearStiffness, θ) =
+_assemble(L::LinearMatrix, θ) =
     SparseMatrixCSC(size(L.pattern)..., copy(L.pattern.colptr), copy(L.pattern.rowval), L.Φ * θ)
 
 # physics with K(ε) = Σ θ_f(ε) K_f implement these three
@@ -47,6 +47,6 @@ function _mass_coefficients_vjp end          # (prob, ε, ∂/∂θ) -> ∂/∂�
 
 # K with explicit zeros where only `pattern` has entries
 function _on_pattern(K, pattern)
-    L = LinearStiffness(size(K, 1), findnz(K)[1:2]..., ones(Int, nnz(K)), nonzeros(K), 1; also = pattern)
+    L = LinearMatrix(size(K, 1), findnz(K)[1:2]..., ones(Int, nnz(K)), nonzeros(K), 1; also = pattern)
     _assemble(L, [1.0])
 end

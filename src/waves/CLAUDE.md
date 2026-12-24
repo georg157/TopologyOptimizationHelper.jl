@@ -23,15 +23,18 @@ a wave type or changing an operator.
 - `ScalarHelmholtz.system_matrix` writes into a copy of `K.nzval` at cached diagonal
   positions, which keeps the sparsity pattern fixed. Keep it that way: every factorization
   after the first reuses the symbolic analysis (`lu!`, Pardiso's numeric phase).
-- Design-dependent stiffness (ScalarWave, Elasticity2D) is a `LinearStiffness`: K(ε) = Σθ_f K_f
+- Design-dependent stiffness (ScalarWave, Elasticity2D) is a `LinearMatrix`: K(ε) = Σθ_f K_f
   with nzval = Φθ, built once. Assembly is a mat-vec, and VJPs go through Φᵀ. Gradients of
   several bilinear terms go through `_bilinear_vjp` in one pass (diagonal M needs only a.*c).
   A new physics with such a K implements `_linear_stiffness`, `_stiffness_coefficients`,
   `_coefficients_vjp`, and gets symmetry reduction and the fast path for free.
-- Wave-speed correction: `ScalarHelmholtz` uses M = ε(1 − cε), `_dispersion` is c. `Maxwell3D` gets it through
-  `material` (solve/material.jl) together with the interface tensor. Never apply one without the other in 3D: their errors
-  have opposite signs, and the speed alone makes 3D worse. `corrected = false` turns both off.
-- `Maxwell3D` has a mass that is not diagonal: M = Σθ_f M_f is a `LinearStiffness` (`_linear_mass`) on the pattern of K.
+- Wave-speed correction (`correct_wave_speed`): ε(1 − cε) in `ScalarHelmholtz` and `Maxwell3D`, a + c m in `ScalarWave`, with
+  the same c = `_wave_speed_constant`. It is a choice: it stands in for a finer grid. `Elasticity2D` has none, since its two
+  wave speeds need two constants.
+- The tensor average at surfaces is not a choice. With one mean for every direction the scheme is wrong there: in 3D worse
+  than no smoothing at all (benchmark/README.md, "Sphere"), for H_z 18–20 % off in linewidth at resolution 40. Never bring
+  that mean back for designs. It is missing in `Elasticity2D`, where the rule for strain and stress is a different one.
+- `Maxwell3D` has a mass that is not diagonal: M = Σθ_f M_f is a `LinearMatrix` (`_linear_mass`) on the pattern of K.
 - `Maxwell3D` (maxwell.jl): the PML is UPML material tensors around an unstretched curl, so
   K = Cᵀdiag(μ̃⁻¹)C is symmetric by construction. Stretching the curl instead breaks symmetry.
 

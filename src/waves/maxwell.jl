@@ -14,8 +14,8 @@
 # construction.
 #
 # The material `ε` comes in two forms:
-# - one value per grid node, as in the scalar physics. Each edge uses the mean of its two nodes: the plain Yee scheme.
-# - [ε_edges; T_yz; T_xz; T_xy], the permittivity tensor ε − T of `edge_material`: its diagonal on the edges and the rest
+# - one value per grid node, as in the scalar physics. Each edge uses the mean of its two nodes.
+# - [ε_edges; T_yz; T_xz; T_xy], the permittivity tensor ⟨ε⟩ − T of `surface_average`: its diagonal on the edges and the rest
 #   on the nodes. M = √Λ (diag(ε_edges) − Σ_{a≠b} R_aᵀ diag(T_ab) R_b) √Λ, where R_a averages the two edges of
 #   component a at a node. The edges T couples are coupled by K already. `CavityProblem` uses this form.
 
@@ -25,15 +25,16 @@
 # a large null space (static gradient fields at ω = 0), far from any optical ω, so it does not affect driven solves or
 # resonances near ω.
 """
-    Maxwell3D(grid; ω_pml, corrected=true)
+    Maxwell3D(grid; ω_pml, correct_wave_speed=true)
 
 Full-vector Maxwell equations in 3D, `∇×∇×E − ω²ε(x)E = b`, on a Yee grid. Its sources are electric dipoles, see
 [`dipole_source`](@ref).
 
 - `ω_pml`: frequency at which the PML and the wave speed are evaluated, normally the target frequency.
-- `corrected`: design with two corrections of the grid's error: the wave speed, as in [`ScalarHelmholtz`](@ref), and
-  the average of `ε` in pixels cut by a surface, which depends on the direction of the field. Both need the smooth
-  boundary of a `DesignRegion`, so an array `ε` given directly always uses the plain equations.
+- `correct_wave_speed`: compensate the wave speed on the grid, as in [`ScalarHelmholtz`](@ref).
+
+A design's surfaces use the average of `ε` that fits the direction of the field: `⟨ε⟩` along a surface and `1/⟨1/ε⟩`
+across it. An array `ε` given directly has no surfaces: each edge takes the mean of its two nodes.
 """
 struct Maxwell3D <: AbstractResonanceProblem
     grid::Grid{3}
@@ -42,10 +43,10 @@ struct Maxwell3D <: AbstractResonanceProblem
     μinv::Vector{ComplexF64}                  # UPML 1/Λ on the H faces
     average::SparseMatrixCSC{Float64, Int}    # edges × nodes
     Λ::Vector{ComplexF64}                     # UPML factor of each edge
-    dispersion::Float64                       # c of the wave-speed correction ε(1 − cε); 0: uncorrected
+    wave_speed_constant::Float64              # c of the wave-speed correction ε(1 − cε); 0: uncorrected
     # K = Cᵀdiag(μinv)C and the map of M, formed on first use: a symmetry-reduced
     # problem never keeps them on the full grid (they are several times larger than C)
-    cache::Base.RefValue{Union{Nothing, Tuple{SparseMatrixCSC{ComplexF64, Int}, LinearStiffness}}}
+    cache::Base.RefValue{Union{Nothing, Tuple{SparseMatrixCSC{ComplexF64, Int}, LinearMatrix}}}
 end
 
 # 1D pieces along one axis: difference nodes → half nodes ((n+1) × n, Dirichlet walls), the
@@ -67,7 +68,7 @@ _kron3(x, y, z) = kron(z, kron(y, x))
 # outer product of three vectors, x fastest
 _outer3(x, y, z) = vec(x .* reshape(y, 1, :) .* reshape(z, 1, 1, :))
 
-function Maxwell3D(g::Grid{3}; ω_pml::Real, corrected::Bool = true)
+function Maxwell3D(g::Grid{3}; ω_pml::Real, correct_wave_speed::Bool = true)
     ax = ntuple(a -> _yee_axis(g, a, ω_pml), 3)
     Id = ntuple(a -> sparse(1.0I, g.n[a], g.n[a]), 3)            # on nodes
     Ih = ntuple(a -> sparse(1.0I, g.n[a] + 1, g.n[a] + 1), 3)    # on half nodes
@@ -102,8 +103,17 @@ function Maxwell3D(g::Grid{3}; ω_pml::Real, corrected::Bool = true)
         _kron3(Id[1], sparse(ax[2].av), Id[3])
         _kron3(Id[1], Id[2], sparse(ax[3].av))
     ]
-    cache = Ref{Union{Nothing, Tuple{SparseMatrixCSC{ComplexF64, Int}, LinearStiffness}}}(nothing)
-    Maxwell3D(g, Float64(ω_pml), sparse(C), μinv, average, Λe, corrected ? _dispersion(g, ω_pml) : 0.0, cache)
+    cache = Ref{Union{Nothing, Tuple{SparseMatrixCSC{ComplexF64, Int}, LinearMatrix}}}(nothing)
+    Maxwell3D(
+        g,
+        Float64(ω_pml),
+        sparse(C),
+        μinv,
+        average,
+        Λe,
+        correct_wave_speed ? _wave_speed_constant(g, ω_pml) : 0.0,
+        cache,
+    )
 end
 
 _stiffness_uncached(p::Maxwell3D, ε) = SparseMatrixCSC{ComplexF64, Int}(transpose(p.C) * spdiagm(0 => p.μinv) * p.C)
@@ -119,7 +129,7 @@ function _matrices_uncached(p::Maxwell3D)
         I, c = rowvals(nodes)[k], searchsortedfirst(last_edge, e)
         edges[edges[1, c, I] == 0 ? 1 : 2, c, I] = e
     end
-    for (k, (a, b)) in enumerate(((2, 3), (1, 3), (1, 2))), I in 1:N
+    for (k, (a, b)) in enumerate(_axis_pairs(Val(3))), I in 1:N
         for (c, c′) in ((a, b), (b, a)), i in view(edges, :, c, I), j in view(edges, :, c′, I)
             push!(rows, i)
             push!(cols, j)
@@ -128,7 +138,7 @@ function _matrices_uncached(p::Maxwell3D)
         end
     end
     K = _stiffness_uncached(p, nothing)
-    M = LinearStiffness(n, rows, cols, coef, vals, n + 3N; also = K)
+    M = LinearMatrix(n, rows, cols, coef, vals, n + 3N; also = K)
     _on_pattern(K, M.pattern), M
 end
 function _matrices(p::Maxwell3D)
@@ -139,14 +149,19 @@ end
 
 parameter_length(p::Maxwell3D) = length(p.grid)
 system_size(p::Maxwell3D) = size(p.C, 2)
-_dispersion(p::Maxwell3D) = p.dispersion
+_wave_speed_constant(p::Maxwell3D) = p.wave_speed_constant
 fixed_stiffness(::Maxwell3D) = true
 stiffness(p::Maxwell3D, ε) = _matrices(p)[1]
 stiffness_vjp(p::Maxwell3D, ε, a, c) = zeros(ComplexF64, length(ε))
 _linear_mass(p::Maxwell3D) = _matrices(p)[2]
 _on_nodes(p::Maxwell3D, ε) = length(ε) == length(p.grid)
-_mass_coefficients(p::Maxwell3D, ε) = _on_nodes(p, ε) ? [p.average * vec(ε); zeros(3length(p.grid))] : ε
-_mass_coefficients_vjp(p::Maxwell3D, ε, g) = _on_nodes(p, ε) ? transpose(p.average) * g[1:system_size(p)] : g
+_mass_coefficients(p::Maxwell3D, ε) =
+    _on_nodes(p, ε) ? [_compensated.(p.average * vec(ε), p.wave_speed_constant); zeros(3length(p.grid))] : ε
+function _mass_coefficients_vjp(p::Maxwell3D, ε, g)
+    _on_nodes(p, ε) || return g
+    slope = _compensated_slope.(p.average * vec(ε), p.wave_speed_constant)
+    transpose(p.average) * (slope .* g[1:system_size(p)])
+end
 mass(p::Maxwell3D, ε) = _assemble(_linear_mass(p), _mass_coefficients(p, ε))
 mass_vjp(p::Maxwell3D, ε, a, c) =
     (L = _linear_mass(p); _mass_coefficients_vjp(p, ε, transpose(L.Φ) * (a[L.I] .* c[L.J])))

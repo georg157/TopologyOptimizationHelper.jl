@@ -10,9 +10,10 @@ the projection, symmetry of designs or anything that sizes a design vector.
 - The chain is `p → x = Sp → ρ̃ = Wx → ρ̂ = P(ρ̃) → ε`. `design_vjp` applies it backwards by hand.
 - Three lengths differ: `length(design)` (variables, one per orbit), `length(design.indices)` (design
   nodes) and `length(grid)` (length of ε).
-- 3D vector fields need more than one ε per node: `edges.jl` gives ε on the edges and the tensor (⟨ε⟩ − 1/⟨1/ε⟩) n nᵀ.
-  It is the 1D/2D rule plus a term that vanishes when the field runs along the surface. Keep the two in step: a
-  change to the fill, radius, β or η in `_project` needs the same change in `_excess`.
+- A field that crosses surfaces needs more than one ε per node: `surface_average.jl` gives the tensor
+  ⟨a⟩ − (⟨a⟩ − 1/⟨1/a⟩) n nᵀ of the wave equation's coefficient a(ε), in 1D, 2D and 3D (`Maxwell3D`, `TEHelmholtz`,
+  `AcousticHelmholtz`). For E_z the second term vanishes and `permittivity` is all there is. Keep the two in step: a change to
+  the fill, radius, β or η in `_project` needs the same change in `_mean_and_excess`.
 - A projection is a type with a `_project` method returning the value and two derivatives per pixel.
 
 ## Rules
@@ -30,4 +31,4 @@ the projection, symmetry of designs or anything that sizes a design vector.
 ## Common changes
 - **New projection:** subtype `AbstractProjection`, define `_project`, add it to the projection × filter
   gradient test.
-- **New step in the chain:** change `permittivity`, `design_vjp`, `edge_material` and `edge_material_vjp` together, in one commit.
+- **New step in the chain:** change `permittivity`, `design_vjp`, `surface_average` and `surface_average_vjp` together, in one commit.

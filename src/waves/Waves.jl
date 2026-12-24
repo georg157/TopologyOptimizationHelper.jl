@@ -5,10 +5,10 @@ The wave equations, one file each: given a material `ε` on the grid, the matric
 module Waves
 
 using LinearAlgebra, SparseArrays
-using ..Grids: Grid, nearest_index, signed_orbit_map, _image
+using ..Grids: Grid, nearest_index, signed_orbit_map, _axis_pairs, _image
 
 include("interface.jl")
-include("linear_stiffness.jl")
+include("linear_matrix.jl")
 include("pml.jl")
 include("helmholtz.jl")     # E_z; scalar waves
 include("scalar_wave.jl")   # H_z (TE) and acoustics

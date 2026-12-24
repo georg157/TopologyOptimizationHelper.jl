@@ -28,10 +28,10 @@ struct SymmetryReduced{F <: AbstractResonanceProblem} <: AbstractResonanceProble
     P::SparseMatrixCSC{Float64, Int}
     P2::SparseMatrixCSC{Float64, Int}   # P .^ 2 (orbit membership)
     K::SparseMatrixCSC{ComplexF64, Int}
-    lin::Union{Nothing, LinearStiffness}  # the reduced K(ε) map, for a design-dependent K
+    lin::Union{Nothing, LinearMatrix}  # the reduced K(ε) map, for a design-dependent K
     diag_idx::Vector{Int}
     multiplicity::Vector{Float64}       # Σ P² per orbit (orbit size)
-    mass::Union{Nothing, LinearStiffness}  # the reduced M(ε) map, for an M that is not diagonal
+    mass::Union{Nothing, LinearMatrix}  # the reduced M(ε) map, for an M that is not diagonal
 end
 
 function SymmetryReduced(prob::AbstractResonanceProblem, P::SparseMatrixCSC)
@@ -57,7 +57,7 @@ end
 # PᵀK(ε)P as a map of θ: each row of P has at most one ±1, so the full entry (i, j) goes to
 # the orbits (o_i, o_j) with sign s_i s_j
 _reduced_linear_stiffness(::Nothing, P) = nothing
-function _reduced_linear_stiffness(L::LinearStiffness, P; also = spzeros(size(P, 2), size(P, 2)))
+function _reduced_linear_stiffness(L::LinearMatrix, P; also = spzeros(size(P, 2), size(P, 2)))
     orbit, sign = zeros(Int, size(P, 1)), zeros(size(P, 1))
     for o in 1:size(P, 2), k in nzrange(P, o)
         orbit[rowvals(P)[k]], sign[rowvals(P)[k]] = o, nonzeros(P)[k]
@@ -73,7 +73,7 @@ function _reduced_linear_stiffness(L::LinearStiffness, P; also = spzeros(size(P,
         push!(coef, f)
         push!(vals, sign[i] * sign[j] * nonzeros(Φ)[k])
     end
-    LinearStiffness(size(P, 2), rows, cols, coef, vals, size(Φ, 2); also)
+    LinearMatrix(size(P, 2), rows, cols, coef, vals, size(Φ, 2); also)
 end
 
 parameter_length(p::SymmetryReduced) = parameter_length(p.full)
@@ -124,7 +124,7 @@ function system_matrix(p::SymmetryReduced, ε, ω)
     A
 end
 
-_dispersion(p::SymmetryReduced) = _dispersion(p.full)
+_wave_speed_constant(p::SymmetryReduced) = _wave_speed_constant(p.full)
 _mass_map(p::SymmetryReduced) = (B = _mass_map(p.full); B === nothing ? nothing : transpose(p.P2) * B)
 
 # symmetric vectors: full grid <-> reduced

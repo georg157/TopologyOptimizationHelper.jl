@@ -31,81 +31,124 @@ function _gradient_and_average(g::Grid{N}, ω_pml) where {N}
 end
 
 """
-    ScalarWave(grid; ω_pml, coefficient, mass)
+    ScalarWave(grid; ω_pml, coefficient, mass, correct_wave_speed=true)
 
 Scalar wave equation with the material field `ε` in both terms:
-`−∇·(c(ε)∇)u − ω² m(ε) u = b`. `coefficient` and `mass` are `(f, f′)` pairs of functions of
-one (complex) node value; `c` is averaged over the two nodes of each cell face. Then
-`K(ε) = Gᵀ diag(c̄(ε)) G` with the symmetrized PML difference `G`, and `M = diag(m(ε))`, both
-complex symmetric. Special cases: [`TEHelmholtz`](@ref) (c = 1/ε, m = 1) and
-[`AcousticHelmholtz`](@ref) (c = 1/ρ, m = 1/κ); `c = 1, m = ε` is the same operator as
-[`ScalarHelmholtz`](@ref).
+`−∇·(a(ε)∇)u − ω² m(ε) u = b`. `coefficient` and `mass` are the pairs of functions `(a, a′)` and `(m, m′)` of one
+(complex) node value. Special cases: [`TEHelmholtz`](@ref) (a = 1/ε, m = 1) and [`AcousticHelmholtz`](@ref)
+(a = 1/ρ, m = 1/κ); `a = 1, m = ε` is the equation of [`ScalarHelmholtz`](@ref).
+
+`∇u` crosses surfaces, so a design enters through the tensor `⟨a⟩ − T` of `surface_average`. An array `ε` given directly
+has no surfaces: each link between two nodes takes the mean of `a` over them.
 """
 struct ScalarWave{N, C, M} <: AbstractResonanceProblem
     grid::Grid{N}
     ω_pml::Float64
-    G::SparseMatrixCSC{ComplexF64, Int}       # faces × nodes
-    average::SparseMatrixCSC{Float64, Int}    # faces × nodes
+    average::SparseMatrixCSC{Float64, Int}    # links between nodes × nodes
     coefficient::C
     massfun::M
-    lin::LinearStiffness                      # K = Σ_f c̄_f G_fᵀG_f
+    wave_speed_constant::Float64              # c of the wave-speed correction a + c m; 0: uncorrected
+    lin::LinearMatrix                         # K(θ), θ = [a on the links; T_ab on the nodes for each pair of axes]
 end
 
-function ScalarWave(g::Grid; ω_pml::Real, coefficient, mass)
+function ScalarWave(g::Grid{N}; ω_pml::Real, coefficient, mass, correct_wave_speed::Bool = true) where {N}
     G, average = _gradient_and_average(g, ω_pml)
-    # K[i, j] += G[f, i] G[f, j] c̄_f for the two nodes of each face
-    Gt = sparse(transpose(G))
+    n_links, n = size(G)
     rows, cols, coef, vals = Int[], Int[], Int[], ComplexF64[]
-    for f in 1:size(Gt, 2), k in nzrange(Gt, f), l in nzrange(Gt, f)
-        push!(rows, rowvals(Gt)[k])
-        push!(cols, rowvals(Gt)[l])
-        push!(coef, f)
-        push!(vals, nonzeros(Gt)[k] * nonzeros(Gt)[l])
+    # K += Σ_k θ[k] (row of A)ᵀ(row of B), the rows of A and B stored as columns
+    function add!(A, B, k, column, scale)
+        for i in nzrange(A, column), j in nzrange(B, column)
+            push!(rows, rowvals(A)[i])
+            push!(cols, rowvals(B)[j])
+            push!(coef, k)
+            push!(vals, scale * nonzeros(A)[i] * nonzeros(B)[j])
+        end
     end
-    lin = LinearStiffness(size(G, 2), rows, cols, coef, vals, size(G, 1))
-    ScalarWave(g, Float64(ω_pml), G, average, coefficient, mass, lin)
+    Gt = sparse(transpose(G))
+    for link in 1:n_links
+        add!(Gt, Gt, link, link, 1)
+    end
+    # ∂u along each axis at a node: the mean over the two links that meet there
+    ends = [0; cumsum([(g.n[c] + 1) * n ÷ g.n[c] for c in 1:N])]
+    at_nodes = map(1:N) do c
+        links = (ends[c] + 1):ends[c + 1]
+        touches = map(x -> x > 0 ? 0.5 : 0.0, average[links, :])
+        Gt[:, links] * touches
+    end
+    pairs = _axis_pairs(Val(N))
+    for (k, (a, b)) in enumerate(pairs), node in 1:n
+        add!(at_nodes[a], at_nodes[b], n_links + (k - 1) * n + node, node, -1)
+        add!(at_nodes[b], at_nodes[a], n_links + (k - 1) * n + node, node, -1)
+    end
+    lin = LinearMatrix(n, rows, cols, coef, vals, n_links + length(pairs) * n)
+    c = correct_wave_speed ? _wave_speed_constant(g, ω_pml) : 0.0
+    ScalarWave(g, Float64(ω_pml), average, coefficient, mass, c, lin)
 end
 
 parameter_length(p::ScalarWave) = length(p.grid)
-_face_coefficient(p::ScalarWave, ε) = p.average * p.coefficient[1].(vec(ε))
-stiffness(p::ScalarWave, ε) = _assemble(p.lin, _face_coefficient(p, ε))
+system_size(p::ScalarWave) = length(p.grid)
+_wave_speed_constant(p::ScalarWave) = p.wave_speed_constant
+# The material comes as one ε per node, or as `material` gives it for a design: [θ; m on the nodes]
+_on_nodes(p::ScalarWave, ε) = length(ε) == length(p.grid)
+_n_coefficients(p::ScalarWave) = size(p.lin.Φ, 2)
+function _stiffness_coefficients(p::ScalarWave, ε)
+    _on_nodes(p, ε) || return ε[1:_n_coefficients(p)]
+    a = p.average * (p.coefficient[1].(vec(ε)) .+ p.wave_speed_constant .* p.massfun[1].(vec(ε)))
+    [a; zeros(_n_coefficients(p) - length(a))]
+end
+function _coefficients_vjp(p::ScalarWave, ε, gθ)
+    _on_nodes(p, ε) || return [gθ; zeros(length(p.grid))]
+    slope = p.coefficient[2].(vec(ε)) .+ p.wave_speed_constant .* p.massfun[2].(vec(ε))
+    (transpose(p.average) * gθ[1:size(p.average, 1)]) .* slope
+end
+stiffness(p::ScalarWave, ε) = _assemble(p.lin, _stiffness_coefficients(p, ε))
 _linear_stiffness(p::ScalarWave) = p.lin
-_stiffness_coefficients(p::ScalarWave, ε) = _face_coefficient(p, ε)
-# ∂c̄_f/∂ε_k = average[f,k] c′(ε_k)
-_coefficients_vjp(p::ScalarWave, ε, gθ) = (transpose(p.average) * gθ) .* p.coefficient[2].(vec(ε))
 mass(p::ScalarWave, ε) = spdiagm(0 => mass_diagonal(p, ε))
 mass_matrix_is_diagonal(::ScalarWave) = true
-mass_diagonal(p::ScalarWave, ε) = ComplexF64.(p.massfun[1].(vec(ε)))
-mass_vjp(p::ScalarWave, ε, a, c) = a .* c .* p.massfun[2].(vec(ε))
+mass_diagonal(p::ScalarWave, ε) = _on_nodes(p, ε) ? ComplexF64.(p.massfun[1].(vec(ε))) : ε[(_n_coefficients(p) + 1):end]
+mass_vjp(p::ScalarWave, ε, a, c) =
+    _on_nodes(p, ε) ? a .* c .* p.massfun[2].(vec(ε)) : [zeros(_n_coefficients(p)); a .* c]
 stiffness_vjp(p::ScalarWave, ε, a, c) = _linear_stiffness_vjp(p, ε, a, c)
 
-# A `ScalarWave`. The design enters the stiffness: on each cell face the coefficient is the mean of 1/ε over its two nodes
-# (the effective medium for a field normal to an interface).
+# A `ScalarWave` with a = 1/ε, m = 1.
 """
-    TEHelmholtz(grid; ω_pml)
+    TEHelmholtz(grid; ω_pml, correct_wave_speed=true)
 
 Wave equation `−∇·(ε⁻¹∇v) − ω²v = b` for the ``H_z`` polarization in 2D, or for the magnetic field of a layered
 stack in 1D. A point source is a magnetic dipole, and its LDOS is the magnetic LDOS.
 
-- `ω_pml`: frequency at which the PML is evaluated, normally the target frequency.
+- `ω_pml`: frequency at which the PML and the wave speed are evaluated, normally the target frequency.
+- `correct_wave_speed`: compensate the wave speed on the grid, as in [`ScalarHelmholtz`](@ref).
 """
-TEHelmholtz(g::Grid; ω_pml::Real) =
-    ScalarWave(g; ω_pml, coefficient = (e -> inv(e), e -> -inv(e)^2), mass = (e -> one(e), e -> zero(e)))
+TEHelmholtz(g::Grid; ω_pml::Real, correct_wave_speed::Bool = true) = ScalarWave(
+    g;
+    ω_pml,
+    correct_wave_speed,
+    coefficient = (e -> inv(e), e -> -inv(e)^2),
+    mass = (e -> one(e), e -> zero(e)),
+)
 
 # A `ScalarWave`. ρ⁻¹ follows the same linear interpolation as κ⁻¹, from 1 to 1/ρ_solid.
 """
-    AcousticHelmholtz(grid; ω_pml, ρ_solid, κ_solid)
+    AcousticHelmholtz(grid; ω_pml, ρ_solid, κ_solid, correct_wave_speed=true)
 
 Pressure acoustics, `−∇·(ρ⁻¹∇v) − ω²κ⁻¹v = b` for the pressure `v`, in units where the background fluid has `ρ = κ = 1`. The material
 field is the relative compressibility `κ⁻¹`: use `ε_max = 1/κ_solid` in `DesignRegion`. A point source is
 a monopole.
 
-- `ω_pml`: frequency at which the PML is evaluated, normally the target frequency.
+- `ω_pml`: frequency at which the PML and the wave speed are evaluated, normally the target frequency.
 - `ρ_solid`, `κ_solid`: density and bulk modulus of the solid, relative to the fluid.
+- `correct_wave_speed`: compensate the wave speed on the grid, as in [`ScalarHelmholtz`](@ref).
 """
-function AcousticHelmholtz(g::Grid; ω_pml::Real, ρ_solid::Real, κ_solid::Real)
+function AcousticHelmholtz(g::Grid; ω_pml::Real, ρ_solid::Real, κ_solid::Real, correct_wave_speed::Bool = true)
     s = (1 / ρ_solid - 1) / (1 / κ_solid - 1)           # dρ⁻¹/dκ⁻¹ along the interpolation
-    ScalarWave(g; ω_pml, coefficient = (e -> 1 + s * (e - 1), e -> s * one(e)), mass = (e -> e, e -> one(e)))
+    ScalarWave(
+        g;
+        ω_pml,
+        correct_wave_speed,
+        coefficient = (e -> 1 + s * (e - 1), e -> s * one(e)),
+        mass = (e -> e, e -> one(e)),
+    )
 end
 
 # Signed orbit maps of the unknowns of each physics under grid symmetries with parities χ.

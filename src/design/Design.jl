@@ -6,14 +6,14 @@ projection that makes exactly binary designs differentiable.
 module Design
 
 using LinearAlgebra, SparseArrays
-using ..Grids: Grid, symmetry_map
+using ..Grids: Grid, symmetry_map, _axis_pairs
 
 include("projection.jl")
 include("ssp/SSP.jl")
-using .SSP: SubpixelProjection, gradient_matrices, _excess
+using .SSP: SubpixelProjection, gradient_matrices
 include("filter.jl")
 include("region.jl")
-include("edges.jl")
+include("surface_average.jl")
 
 export DesignRegion, TanhProjection, permittivity
 

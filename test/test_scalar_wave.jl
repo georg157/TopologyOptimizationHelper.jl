@@ -3,8 +3,8 @@
 ω = 2π
 @testset "$name ($(D)D)" for D in (1, 2),
     (name, make, εmax) in (
-        ("TE", g -> TEHelmholtz(g; ω_pml = ω), 6.0),
-        ("acoustic", g -> AcousticHelmholtz(g; ω_pml = ω, ρ_solid = 3.0, κ_solid = 0.5), 2.0),
+        ("TE", (g; kw...) -> TEHelmholtz(g; ω_pml = ω, kw...), 6.0),
+        ("acoustic", (g; kw...) -> AcousticHelmholtz(g; ω_pml = ω, ρ_solid = 3.0, κ_solid = 0.5, kw...), 2.0),
     )
 
     rng = MersenneTwister(7)
@@ -16,7 +16,7 @@
     @test norm(K - transpose(K)) <= 1e-12 * norm(K)          # complex symmetric
     @test norm(M - transpose(M)) == 0
     # air/vacuum: the scalar Laplacian
-    @test stiffness(P, ones(ComplexF64, n)) ≈ laplacian(g, ω)
+    @test stiffness(make(g; correct_wave_speed = false), ones(ComplexF64, n)) ≈ laplacian(g, ω)
     # VJPs = ∂(aᵀK(ε)c)/∂ε and ∂(aᵀM(ε)c)/∂ε (holomorphic)
     a, c = randn(rng, ComplexF64, n), randn(rng, ComplexF64, n)
     δ = randn(rng, ComplexF64, n)
@@ -38,9 +38,56 @@ end
 
 @testset "ScalarWave(c = 1, m = ε) is ScalarHelmholtz" begin
     g = Grid((1.6, 1.6); resolution = 10)
-    P = ScalarWave(g; ω_pml = ω, coefficient = (e -> one(e), e -> zero(e)), mass = (e -> e, e -> one(e)))
+    a, m = (e -> one(e), e -> zero(e)), (e -> e, e -> one(e))
+    P = ScalarWave(g; ω_pml = ω, coefficient = a, mass = m, correct_wave_speed = false)
     ε = ComplexF64.(1 .+ 5rand(MersenneTwister(3), length(g)))
-    @test system_matrix(P, ε, 1.1ω) ≈ system_matrix(ScalarHelmholtz(g; ω_pml = ω, corrected = false), ε, 1.1ω)
+    @test system_matrix(P, ε, 1.1ω) ≈ system_matrix(ScalarHelmholtz(g; ω_pml = ω, correct_wave_speed = false), ε, 1.1ω)
+end
+
+@testset "design whose field crosses surfaces: $name ($(D)D)" for D in 1:3,
+    (name, ε_max, make) in (
+        ("H_z", 6 + 1e-3im, (g, c) -> TEHelmholtz(g; ω_pml = ω, correct_wave_speed = c)),
+        (
+            "acoustic",
+            2 + 1e-3im,
+            (g, c) -> AcousticHelmholtz(g; ω_pml = ω, ρ_solid = 3.0, κ_solid = 0.5, correct_wave_speed = c),
+        ),
+    ),
+    projection in (NoProjection(), TanhProjection(8.0), SubpixelProjection(8.0), SubpixelProjection(Inf))
+
+    g = Grid(ntuple(_ -> 0.8, D); resolution = 8, dpml = 0.3)
+    d = DesignRegion(g, box_mask(g, 0.6); ε_max, filter_radius = 0.2, projection)
+    p = rand(MersenneTwister(1), length(d))
+    for correct_wave_speed in (true, false)
+        P = make(g, correct_wave_speed)
+        θ = material(P, d, p)
+        w = randn(MersenneTwister(2), ComplexF64, length(θ))
+        gp = material_vjp(P, d, p, w)
+        @test check_gradient(x -> real(sum(w .* material(P, d, x))), gp, p; rng = MersenneTwister(3))
+        @test norm(stiffness(P, θ) - transpose(stiffness(P, θ))) <= 1e-12 * norm(stiffness(P, θ))
+    end
+end
+
+@testset "H_z against exact modes" begin
+    # H_z ∝ J_m(√ε ω₀ r) cos mθ inside the disc, H_m outside, H_z and ∂ᵣH_z/ε continuous (ε = 6)
+    function modes(x₀, res, use_design)
+        a = real(x₀) / ω
+        g = Grid((2a + 1, 2a + 1); resolution = res, dpml = 1.0)
+        side = 2a + 0.4
+        d = DesignRegion(g, box_mask(g, side); ε_max = 6, projection = SubpixelProjection(Inf))
+        r = [hypot((x .- center(g))...) for x in Iterators.product(coordinates(g)...)][d.indices]
+        p = clamp.(0.5 .+ 2 .* (a .- r), 0, 1)
+        P = TEHelmholtz(g; ω_pml = ω)
+        ε = use_design ? material(P, d, p) : permittivity(d, p)
+        resonance(P, ε, x₀ / a).ω / (x₀ / a)
+    end
+    linewidth_error(x₀, z) = imag(z * x₀) / imag(x₀) - 1
+    for x₀ in (3.401236014241 - 0.02000689969523im, 3.896189118551 - 0.00811980412675im)
+        z = modes(x₀, 30, true)
+        @test abs(real(z) - 1) < 0.005
+        @test abs(linewidth_error(x₀, z)) < 0.06
+        @test abs(linewidth_error(x₀, modes(x₀, 30, false))) > 0.12     # the mean of 1/ε in every direction
+    end
 end
 
 @testset "TE cavity end to end" begin

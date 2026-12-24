@@ -71,4 +71,4 @@ formula relies on it. Loss and PML make them complex and not Hermitian.
 | [`elasticity.jl`](elasticity.jl) | `Elasticity2D`: plane-stress mechanical resonators, `point_force` |
 | [`maxwell.jl`](maxwell.jl) | `Maxwell3D`: full-vector light on a Yee grid, `dipole_source` |
 | [`pml.jl`](pml.jl) | the Laplacian with an absorbing boundary |
-| [`linear_stiffness.jl`](linear_stiffness.jl) | fast assembly when the design changes `K` |
+| [`linear_matrix.jl`](linear_matrix.jl) | fast assembly when the design changes `K` |

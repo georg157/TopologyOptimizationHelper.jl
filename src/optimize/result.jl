@@ -7,7 +7,7 @@ What the optimizers return.
 
 - `value`: LDOS at the resonance frequency, relative to vacuum.
 - `Q`: quality factor.
-- `ε`: permittivity on the nodes, an array of `size(grid)`. In 3D the solver uses more than this: to solve again, pass
+- `ε`: permittivity on the nodes, an array of `size(grid)`. A field that crosses surfaces needs more than this: to solve again, pass
   `Uriel.Solve.material(problem.physics, problem.design, p)`.
 - `p`: design variables; pass them as `p0` to continue a run.
 - `resonance`: the mode, with its complex frequency `resonance.ω` and field `resonance.u`.

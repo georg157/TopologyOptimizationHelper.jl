@@ -6,23 +6,26 @@ solve a smaller problem with the same answers: `symmetry_reduced.jl` (symmetric 
 module Solve
 
 using LinearAlgebra, SparseArrays
+using ..Grids: _axis_pairs
 using ..Waves:
     AbstractResonanceProblem,
-    LinearStiffness,
+    LinearMatrix,
     Maxwell3D,
+    ScalarWave,
     _assemble,
     _diagonal_positions,
     _linear_stiffness_vjp,
     _matrices_uncached,
+    _n_coefficients,
     _on_pattern,
     _stiffness_uncached
 # the smaller problems are wave problems too: they add their own methods to these
 import ..Waves:
     _bilinear_vjp,
     _coefficients_vjp,
-    _corrected,
-    _corrected_slope,
-    _dispersion,
+    _compensated,
+    _compensated_slope,
+    _wave_speed_constant,
     _linear_mass,
     _linear_stiffness,
     _mass_coefficients,
@@ -42,7 +45,7 @@ import ..Waves:
     stiffness_vjp,
     system_matrix,
     system_size
-using ..Design: DesignRegion, design_vjp, edge_material, edge_material_vjp, permittivity
+using ..Design: DesignRegion, design_vjp, permittivity, surface_average, surface_average_vjp
 
 include("linear_solver.jl")
 include("ldos.jl")

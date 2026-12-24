@@ -14,7 +14,7 @@ using Uriel.Waves:
     stiffness_vjp,
     system_matrix,
     system_size
-using Uriel.Design: NoProjection, density_from_permittivity, design_vjp, edge_material, threshold
+using Uriel.Design: NoProjection, density_from_permittivity, design_vjp, surface_average, threshold
 using Uriel.Design.SSP: SubpixelProjection
 using Uriel.Solve:
     SymmetryReduced, averaged_ldos, complex_frequency, ldos_gradient, material, material_vjp, source_pole, vacuum_ldos

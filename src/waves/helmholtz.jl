@@ -7,13 +7,13 @@
 # −∇² as Σₐ (2/hₐ)² sin²(kₐhₐ/2) ≈ k² − Σₐ hₐ²kₐ⁴/12, so with M = ε it is too slow. c = ω²/12 ⋅ Σₐ hₐ²⟨nₐ⁴⟩, averaged over the
 # directions n, restores the speed at ω = ω_pml. On slabs and cylinders with ε = 12 it cuts the LDOS error 4–10×.
 """
-    ScalarHelmholtz(grid; ω_pml, corrected=true)
+    ScalarHelmholtz(grid; ω_pml, correct_wave_speed=true)
 
 Scalar wave equation `−∇²v − ω²εv = b`: the ``E_z`` polarization in 2D, normal incidence on a layered stack
 in 1D, scalar waves in 3D.
 
 - `ω_pml`: frequency at which the PML and the wave speed are evaluated, normally the target frequency.
-- `corrected`: waves on the grid are too slow, by about (ω√ε h)²/24. `true` compensates by using
+- `correct_wave_speed`: waves on the grid are too slow, by about (ω√ε h)²/24. `true` compensates by using
   `ε(1 − cε)`, `c ∝ (ωh)²`, in place of `ε`. `false` gives the plain equations of the published code.
 """
 struct ScalarHelmholtz{N} <: AbstractResonanceProblem
@@ -21,35 +21,41 @@ struct ScalarHelmholtz{N} <: AbstractResonanceProblem
     ω_pml::Float64
     K::SparseMatrixCSC{ComplexF64, Int}
     diag_idx::Vector{Int}     # positions of the diagonal entries in K.nzval
-    dispersion::Float64       # c of the wave-speed correction M = ε(1 − cε)
+    wave_speed_constant::Float64       # c of the wave-speed correction M = ε(1 − cε)
 end
 
 # ⟨nₐ⁴⟩ over directions is 1, 3/8 and 1/5 in 1D, 2D and 3D
-_dispersion(g::Grid{N}, ω) where {N} = ω^2 / 12 * sum(abs2, g.h) * (1.0, 3 / 8, 1 / 5)[N]
-_dispersion(p::ScalarHelmholtz) = p.dispersion
+_wave_speed_constant(g::Grid{N}, ω) where {N} = ω^2 / 12 * sum(abs2, g.h) * (1.0, 3 / 8, 1 / 5)[N]
+_wave_speed_constant(p::ScalarHelmholtz) = p.wave_speed_constant
 
-function ScalarHelmholtz(g::Grid; ω_pml::Real, corrected::Bool = true)
+function ScalarHelmholtz(g::Grid; ω_pml::Real, correct_wave_speed::Bool = true)
     K = laplacian(g, ω_pml)
-    ScalarHelmholtz(g, Float64(ω_pml), K, _diagonal_positions(K), corrected ? _dispersion(g, ω_pml) : 0.0)
+    ScalarHelmholtz(
+        g,
+        Float64(ω_pml),
+        K,
+        _diagonal_positions(K),
+        correct_wave_speed ? _wave_speed_constant(g, ω_pml) : 0.0,
+    )
 end
 
 parameter_length(p::ScalarHelmholtz) = length(p.grid)
 stiffness(p::ScalarHelmholtz, ε) = p.K
 mass(p::ScalarHelmholtz, ε) = spdiagm(0 => mass_diagonal(p, ε))
 stiffness_vjp(p::ScalarHelmholtz, ε, a, c) = zeros(ComplexF64, length(ε))
-mass_vjp(p::ScalarHelmholtz, ε, a, c) = _corrected_slope.(vec(ε), p.dispersion) .* a .* c
+mass_vjp(p::ScalarHelmholtz, ε, a, c) = _compensated_slope.(vec(ε), p.wave_speed_constant) .* a .* c
 
 # A = K - ω² M(ε) built by writing into a copy of K's nonzeros: keeps the sparsity
 # pattern identical between iterations (needed for symbolic-factorization reuse).
 function system_matrix(p::ScalarHelmholtz, ε, ω)
     A = copy(p.K)
     @inbounds for (k, j) in enumerate(p.diag_idx)
-        A.nzval[j] -= ω^2 * _corrected(ε[k], p.dispersion)
+        A.nzval[j] -= ω^2 * _compensated(ε[k], p.wave_speed_constant)
     end
     A
 end
 mass_matrix_is_diagonal(::ScalarHelmholtz) = true
-mass_diagonal(p::ScalarHelmholtz, ε) = _corrected.(vec(ε), p.dispersion)
+mass_diagonal(p::ScalarHelmholtz, ε) = _compensated.(vec(ε), p.wave_speed_constant)
 
 fixed_stiffness(::ScalarHelmholtz) = true
 

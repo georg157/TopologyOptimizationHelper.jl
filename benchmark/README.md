@@ -8,7 +8,7 @@
 | [`pipeline.jl`](pipeline.jl) | end-to-end benchmark of `optimize_gray` / `optimize_binary`: 3 source placements × seeds, equal factorization budget; one summary line per run and the history as CSV in `benchmark/results/` |
 | [`suite.jl`](suite.jl) | every method on every problem, scored as a fraction of the problem's LDOS bound |
 | [`per_evaluation.jl`](per_evaluation.jl) | seconds per evaluation, the published code (objective + constraint) vs. one `PoleObjective` call, on the paper's 2D problem |
-| [`meep_ring.py`](meep_ring.py) | the independent check below, in Meep |
+| [`meep_ring.py`](meep_ring.py), [`meep_sphere.py`](meep_sphere.py) | the independent checks below, in Meep |
 
 ```bash
 make bench NAME=per_evaluation RESOLUTIONS=20,40,80
@@ -33,6 +33,20 @@ checks this package at resolution 20 against Meep at 40, to 0.1% in frequency an
 | 40 | 0.118184, 77.3 | 0.118179, 77.2 |
 | 40 | 0.147413, 344.2 | 0.147404, 344.3 |
 | 40 | 0.175746, 1637.3 | 0.175739, 1637.5 |
+
+### Sphere
+
+The mode l = 3, m = 0 of a sphere in 3D, whose field crosses the surface (ε = 12, Q = 149, exact frequency known). Error at
+resolution 16, rms over four radii, Meep from [`meep_sphere.py`](meep_sphere.py):
+
+| permittivity in pixels cut by the surface | wave speed | frequency | linewidth |
+|---|---|---:|---:|
+| mean for every direction (this package up to 0.2.0) | plain | 5.0% | 51% |
+| none, Meep | plain | 4.2% | 24% |
+| none, this package | plain | 3.5% | 25% |
+| tensor, Meep | plain | 2.7% | 57% |
+| tensor, this package (`correct_wave_speed = false`) | plain | 2.6% | 52% |
+| tensor, this package | corrected | 1.4% | 22% |
 
 ## Results: binary designs (`pipeline.jl`)
 

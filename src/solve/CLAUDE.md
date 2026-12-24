@@ -26,7 +26,8 @@ this before touching a factorization, a gradient formula or `Condensed`.
   (`_mass_map`); a new physics of that kind should define `_mass_map` to get it.
 - A factorization of a condensed matrix passes `dense_block = true` (`_factor(::Condensed, ...)`):
   Pardiso then orders by minimum degree, 1.2–2× faster there and 2× slower on full grids.
-- Get the `ε` of a design from `material(physics, design, p)`, never from `permittivity`: in 3D they differ. Gradients
+- Get the `ε` of a design from `material(physics, design, p)`, never from `permittivity`: they differ unless
+  the field is E_z. Gradients
   come back through `material_vjp`. `CavityResult.ε` is the picture on the nodes, `material` is what was solved.
 - `Condensed` is not linear in ω²: anything that solves on it must take its mass from
   `_mass_times`/`_bilinear_mass` at the frequency of the solve and add `_curvature_times` to the

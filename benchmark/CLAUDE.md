@@ -7,7 +7,7 @@ Measured results. Read this before running or quoting a timing.
 ## Context
 - `legacy.jl` is the paper code, kept to compare old and new side by side.
 - `pipeline.jl` runs one optimization per call and prints one line; `suite.jl` runs every method;
-  `meep_ring.py` needs Meep from conda-forge.
+  `meep_ring.py` and `meep_sphere.py` need Meep from conda-forge.
 
 ## Rules
 - `legacy.jl` is generated from `git show 8a0b588:src/*.jl`. Never edit or format it

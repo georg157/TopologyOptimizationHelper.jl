@@ -60,9 +60,9 @@ function _bound(c, F, Pd, Q, ω̃, clusters)
     w = Pd * (F \ conj.(b))
     GQ = _design_green(F, Pd, Q)                               # G Q on the design, nd × no
     # the material enters as ε(1 − cε), monotone in ε, so the design still spans [0, Δ]
-    cs = _dispersion(c.physics)
+    cs = _wave_speed_constant(c.physics)
     2cs * real(d.ε_max) < 1 || throw(ArgumentError("the grid is too coarse for ε_max: use a higher resolution"))
-    Δ = _corrected(d.ε_max, cs) - _corrected(d.ε_min, cs)
+    Δ = _compensated(d.ε_max, cs) - _compensated(d.ε_min, cs)
     f₀ = imag(dot(b, e))
     ed = transpose(Q) * (Pd * e)
     lin = transpose(Q) * (conj(-1im * ω̃^2) .* conj.(w))       # LDOS = f₀ + Re(lin† p̂)

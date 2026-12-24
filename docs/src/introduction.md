@@ -99,11 +99,13 @@ frequency. This package replaces the eigenproblem and the constraint by the
   spacing ``h = (L + 2d)/(N+1)`` and Dirichlet walls behind the absorbing layers of thickness ``d``.
 - **Operators.** Scalar equations use second-order finite differences. `Maxwell3D` uses a Yee grid [4] with the components of
   ``\mathbf{E}`` on the edges. `Elasticity2D` uses bilinear finite elements with a lumped mass matrix.
-- **Wave speed.** On a grid waves are slightly too slow. `ScalarHelmholtz` and cavities with `Maxwell3D` compensate by using
-  ``ε(1 - cε)`` for ``ε``, with ``c = ω^2h^2/12``, ``ω^2h^2/16`` and ``ω^2h^2/20`` in 1D, 2D and 3D for square pixels.
+- **Wave speed.** On a grid waves are slightly too slow. All equations but `Elasticity2D` compensate for it, `ScalarHelmholtz` and
+  `Maxwell3D` by using ``ε(1 - cε)`` for ``ε``, with ``c = ω^2h^2/12``, ``ω^2h^2/16`` and ``ω^2h^2/20`` in 1D, 2D and 3D for square
+  pixels. This stands in for a finer grid: it is exact only at the target frequency, and with fewer than 6 pixels per wavelength
+  inside the material it can make ``Q`` less accurate. `correct_wave_speed = false` turns it off.
 - **Pixels cut by a surface.** A field along the surface sees the mean ``\langle ε\rangle``, a field across it
-  ``1/\langle 1/ε\rangle``. In 1D and for ``E_z`` in 2D the field always runs along it. Cavities with `Maxwell3D` use the tensor
-  that has both. `corrected = false` turns this and the wave-speed correction off.
+  ``1/\langle 1/ε\rangle``. ``E_z`` in 2D and light in 1D always run along it. For ``H_z``, sound and 3D light, designs use the tensor
+  that has both, as Meep does. `Elasticity2D` uses the mean.
 - **Check the resolution.** With fewer than about 10 pixels per wavelength inside the material (``\mathtt{resolution}/\sqrt{ε}``
   at ``λ = 1``) an optimizer can exploit the pixels, and the design loses its LDOS on a finer grid. Evaluate the final design on one.
 - **Absorbing layer.** A perfectly matched layer (PML) surrounds the domain: coordinate stretching ``s = 1 + iσ/ω_\mathrm{pml}``

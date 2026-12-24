@@ -48,9 +48,9 @@ fixed_stiffness(::AbstractResonanceProblem) = false
 
 # M(ε) = diag(B ε(1 − cε)): the matrix B of a physics with such a mass (`nothing` otherwise), and its c
 _mass_map(::AbstractResonanceProblem) = nothing
-_dispersion(::AbstractResonanceProblem) = 0.0
-_corrected(ε, c) = ε * (1 - c * ε)
-_corrected_slope(ε, c) = 1 - 2c * ε
+_wave_speed_constant(::AbstractResonanceProblem) = 0.0
+_compensated(ε, c) = ε * (1 - c * ε)
+_compensated_slope(ε, c) = 1 - 2c * ε
 
 expand_field(::AbstractResonanceProblem, x) = x
 

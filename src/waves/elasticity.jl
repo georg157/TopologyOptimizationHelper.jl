@@ -30,7 +30,7 @@ struct Elasticity2D{E, R} <: AbstractResonanceProblem
     density::R
     cells::Matrix{Int}                         # 4 × ncells node indices (counter-clockwise)
     wcell::Vector{ComplexF64}                   # stretched cell area s_x s_y h_x h_y
-    lin::LinearStiffness                        # K = Σ_cells E_c K̂_c (K̂_c: 8 × 8 at E = 1)
+    lin::LinearMatrix                        # K = Σ_cells E_c K̂_c (K̂_c: 8 × 8 at E = 1)
 end
 
 function Elasticity2D(g::Grid{2}; ω_pml::Real, modulus, density, ν::Real = 0.3)
@@ -72,7 +72,7 @@ function Elasticity2D(g::Grid{2}; ω_pml::Real, modulus, density, ν::Real = 0.3
         append!(coef, fill(k, 64))
         append!(vals, vec(Ke))
     end
-    lin = LinearStiffness(2length(g), rows, cols, coef, vals, size(cells, 2))
+    lin = LinearMatrix(2length(g), rows, cols, coef, vals, size(cells, 2))
     Elasticity2D(g, Float64(ω_pml), Float64(ν), modulus, density, cells, wcell, lin)
 end
 

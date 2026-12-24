@@ -10,11 +10,12 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a new min
 - Fixed: `box_mask` and `ball_mask` could count a node on their edge as inside on one side only, and the design then failed with
   "not invariant". A node on the edge is now always outside.
 - Fixed: a point outside the simulation box is an error in `point_source`; it was moved to the nearest node.
-- Changed: `ScalarHelmholtz` corrects the wave speed on the grid, so 1D and 2D (`E_z`) results converge sooner and differ from
-  0.2.0 at the same resolution. `ScalarHelmholtz(grid; ω_pml, corrected = false)` gives the previous equations.
-- Changed: cavities with `Maxwell3D` use the same wave-speed correction, and a permittivity tensor in pixels cut by a surface.
-  On a sphere with ε = 6 at resolution 12 the error of a mode's frequency falls from 6% to 1%.
-  `Maxwell3D(grid; ω_pml, corrected = false)` gives the previous equations. `ldos` and `resonance` with an array `ε` are unchanged.
+- Fixed: designs with `Maxwell3D`, `TEHelmholtz` and `AcousticHelmholtz` used one mean of the material in pixels cut by a surface,
+  which is wrong for a field that crosses the surface. They now use a tensor, like Meep. On a sphere with ε = 12 at resolution 16
+  the error of a mode's frequency falls from 5.0% to 2.5%; the linewidth of `H_z` modes of a disc now converges as the grid
+  gets finer, where it was still 13–16% off at resolution 40. `E_z` designs always had the right average.
+- Changed: all equations but `Elasticity2D` correct the wave speed on the grid, so results converge sooner and differ from 0.2.0 at
+  the same resolution. `correct_wave_speed = false` turns it off, for example `ScalarHelmholtz(grid; ω_pml, correct_wave_speed = false)`.
 - Changed: the optimizers no longer use the gradient of the detuning as a known steep direction, nor remember across stages
   that a resonance formed. In 2D the LDOS after 300 solves is 1.14 times higher on average, in 1D it is unchanged, and in 3D
   the runs vary too much to tell.
