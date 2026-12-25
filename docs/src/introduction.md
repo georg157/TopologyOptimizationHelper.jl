@@ -113,7 +113,8 @@ frequency. This package replaces the eigenproblem and the constraint by the
   Start with about 12 pixels per wavelength inside the material (``\mathtt{resolution}/\sqrt{ε}`` at ``λ = 1``), and quote the
   LDOS of the final design on a finer grid. The higher the Q, the finer it must be. The resonance shifts there, so look for the
   strongest one within some 10 % of the target. Three 3D Maxwell cavities with ``ε = 6``, 1.2 wavelengths wide and optimized at
-  resolution 16, kept 87, 87 and 101 % of their LDOS at resolution 32.
+  resolution 16, kept 87, 87 and 101 % of their LDOS at resolution 32. If a design loses much,
+  [finish it on the finer grid](tutorials/tasks.md#Finishing-on-a-finer-grid).
 - **Absorbing layer.** A perfectly matched layer (PML) surrounds the domain: coordinate stretching ``s = 1 + iσ/ω_\mathrm{pml}``
   [5], written as anisotropic material tensors in 3D Maxwell [6]. The profile is quadratic, with ``σ_0 = -3\ln R / 4d^3``. The
   defaults are ``d = 0.5`` and a round-trip power reflection ``R = 10^{-8}``.

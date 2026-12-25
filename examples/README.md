@@ -22,6 +22,7 @@ the run stopped. `MAXEVAL_REACHED` is normal; a larger budget usually gives a be
 | [`cavity_3d.jl`](cavity_3d.jl) | `optimize_binary` in 3D: scalar Helmholtz cavity in a cube, three mirror symmetries (1/8 of the grid); 1 minute at the default resolution |
 | [`maxwell_3d.jl`](maxwell_3d.jl) | `optimize_binary` with the full vector Maxwell equations (`Maxwell3D`, Yee grid): z-dipole at the center of a cube, three mirrors with the dipole's parities (1/8 of the unknowns); 1 minute at the default resolution |
 | [`gearbox_2d.jl`](gearbox_2d.jl) | polar coordinates: a disc with 8-fold teeth on 1/16 of a `PolarGrid`, against the best rings on a `RadialGrid`, as in the [Gearbox cavities](https://arxiv.org/abs/2610.42003) paper; 2 to 3 minutes at the default resolution |
+| [`finer_grid.jl`](finer_grid.jl) | a 3D cavity on a `CylindricalGrid` (ε = 12, `Maxwell3D`), moved to twice the resolution and optimized for 30 and 100 more pole solves; 2 to 3 minutes at the default resolution |
 | [`mechanical_2d.jl`](mechanical_2d.jl) | plane-stress mechanical resonator in a stiff substrate with a PML (anchor loss): `optimize_binary` maximizes the power a point force injects at a resonance at the target frequency, with two elastic materials |
 | [`te_acoustic_2d.jl`](te_acoustic_2d.jl) | the 2D cavity in TE (H_z, design in the stiffness, magnetic dipole) and in pressure acoustics (dense slow solid, monopole), both with `optimize_binary` |
 | [`fabry_perot.jl`](fabry_perot.jl) | helper: the quarter-wave Fabry–Pérot cavity that `cavity_1d.jl` and the tests compare with |

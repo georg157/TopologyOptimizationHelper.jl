@@ -147,3 +147,27 @@ first_run = optimize_binary(problem, half; maxeval = 40)
 second_run = optimize_binary(problem, first_run.p; maxeval = 40)
 second_run.value >= 0.99 * first_run.value
 ```
+
+## Finishing on a finer grid
+
+A design with a high Q is tuned to its grid. On a finer grid the same design can lose most of its LDOS. A few more pole solves there bring
+most of it back:
+
+```julia
+p = move(result.p, grid, fine_grid)
+finished = optimize_gray(fine_problem, p; maxeval = 100)
+```
+
+`fine_problem` is the same cavity at twice the resolution with the projection `SubpixelProjection(Inf)`, which keeps the design binary, so
+[`optimize_gray`](@ref) can be used. `move` gives each new node the value of the nearest old one. It is a few lines in the example
+[`finer_grid.jl`](https://github.com/georg157/Uriel.jl/blob/main/examples/finer_grid.jl), which prints for a 3D cavity with ``ε = 12``:
+
+| step | resolution | LDOS | Q |
+|---|---|---|---|
+| `optimize_binary`, 600 pole solves | 60 | 76 800 | 27 200 |
+| moved, at its strongest resonance | 120 | 2 700 | 950 |
+| 30 more pole solves | 120 | 72 800 | 28 800 |
+| 100 more pole solves | 120 | 87 000 | 35 600 |
+
+Start fine enough. Of 12 similar cavities moved from resolution 60 to 120, all had at least 80 % of their LDOS back after 100 pole
+solves. Of 24 moved from 30 to 60, only 15 had. In full 3D this has not been measured.
