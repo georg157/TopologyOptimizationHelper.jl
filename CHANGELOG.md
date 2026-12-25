@@ -2,7 +2,7 @@
 
 Versions follow [semantic versioning](https://semver.org): before 1.0, a new minor version can break scripts.
 
-## Unreleased
+## 0.5.0
 
 - `Grid(map, L; edges)`: a grid in coordinates of your own, such as elliptic or graded ones. You give the formula from the coordinates to points in
   space; the lengths, the PML and the center follow from it. For scalar waves, H_z and sound, and for `Maxwell3D` with a PML on every side.
