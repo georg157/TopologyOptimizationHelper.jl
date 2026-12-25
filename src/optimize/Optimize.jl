@@ -8,10 +8,8 @@ using LinearAlgebra, SparseArrays
 using ..Grids: Grid, pml_distance, signed_orbit_map, _contains, _extent, _images, _points, _products, _symmetry_matrix
 using ..Waves:
     AbstractResonanceProblem,
-    Maxwell3D,
     ScalarHelmholtz,
     expand_field,
-    mass_matrix_is_diagonal,
     system_matrix,
     system_size,
     parameter_length,
@@ -23,6 +21,7 @@ using ..Solve:
     Condensed,
     Resonance,
     SymmetryReduced,
+    _can_be_reduced,
     ldos,
     ldos_gradient,
     material,

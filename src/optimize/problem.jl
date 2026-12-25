@@ -86,7 +86,7 @@ end
 # grid and the background onto themselves and the source onto ± itself are the symmetries of the field.
 function _symmetry_reduced(physics::AbstractResonanceProblem, design, b)
     (isempty(design.symmetry) || physics isa SymmetryReduced) && return physics
-    mass_matrix_is_diagonal(physics) || physics isa Maxwell3D || return physics
+    _can_be_reduced(physics) || return physics
     unknowns = _unknowns(physics)
     unknowns !== nothing && length(b) == length(unknowns[1]) || return physics
     g, ε = design.grid, design.ε_background

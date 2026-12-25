@@ -14,12 +14,10 @@ using ..Waves:
     Maxwell3D,
     ScalarWave,
     _assemble,
-    _diagonal_positions,
     _linear_stiffness_vjp,
     _matrices_uncached,
     _n_coefficients,
-    _on_pattern,
-    _stiffness_uncached
+    _on_pattern
 # the smaller problems are wave problems too: they add their own methods to these
 import ..Waves:
     _bilinear_vjp,

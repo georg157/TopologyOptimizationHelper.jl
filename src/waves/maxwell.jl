@@ -122,8 +122,6 @@ function Maxwell3D(g::Grid{3}; ω_pml::Real, correct_wave_speed::Bool = true)
     )
 end
 
-_stiffness_uncached(p::Maxwell3D, ε) =
-    SparseMatrixCSC{ComplexF64, Int}(transpose(p.curl) * spdiagm(0 => p.μinv) * p.curl)
 # (K, M's map) on their common pattern. θ = [ε_edges; T_yz; T_xz; T_xy], or [ε_edges; T_rz] on a cylindrical grid
 _n_tensor_entries(p::Maxwell3D{N}) where {N} = length(_axis_pairs(Val(N))) * length(p.grid)
 function _matrices_uncached(p::Maxwell3D{D}) where {D}
@@ -145,7 +143,7 @@ function _matrices_uncached(p::Maxwell3D{D}) where {D}
             push!(vals, -q[i] * q[j] / 4)
         end
     end
-    K = _stiffness_uncached(p, nothing)
+    K = SparseMatrixCSC{ComplexF64, Int}(transpose(p.curl) * spdiagm(0 => p.μinv) * p.curl)
     M = LinearMatrix(n, rows, cols, coef, vals, n + _n_tensor_entries(p); also = K)
     _on_pattern(K, M.pattern), M
 end

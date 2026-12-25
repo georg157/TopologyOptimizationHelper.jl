@@ -98,9 +98,6 @@ function _diagonal_positions(K::SparseMatrixCSC)
     idx
 end
 
-# K(ε) for a one-off use, without filling a cache (Maxwell3D keeps only its curl)
-_stiffness_uncached(prob, ε) = stiffness(prob, ε)
-
 # ∂(aᵀMc)/∂ε for a diagonal M, given only s = a .* c
 _mass_vjp_product(prob, ε, s) = mass_vjp(prob, ε, s, ones(ComplexF64, length(s)))
 

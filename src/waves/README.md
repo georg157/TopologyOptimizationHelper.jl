@@ -52,7 +52,8 @@ formula relies on it. Loss and PML make them complex and not Hermitian.
    | `parameter_length(prob)` | the length of `ε` |
 
    [`helmholtz.jl`](helmholtz.jl) is the shortest complete example.
-2. If `M` is diagonal, define `mass_matrix_is_diagonal` and `mass_diagonal`. Symmetry reduction needs them.
+2. If `M` is diagonal, define `mass_matrix_is_diagonal` and `mass_diagonal`. Symmetry reduction needs them, and a
+   `K` that is fixed or a `LinearMatrix` (`_linear_stiffness`).
 3. If the unknowns are not one per node, define `system_size` and `_source_nodes`. For symmetry
    reduction define `_unknowns`: where each unknown is, and along which axis it points if it is a vector component.
 4. Include the file in [`Waves.jl`](Waves.jl) and export the type there and in
