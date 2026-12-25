@@ -9,6 +9,10 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a new min
   starts) reaches 10 to 300 times the LDOS, checked at resolution 200. Reported LDOS and Q values were always right.
 - `TEHelmholtz` (H_z) and `AcousticHelmholtz` set up on fine grids: memory and time grew with the square of the number of nodes. On a 1.6 λ square,
   resolution 40 takes 0.1 GB instead of 3.7 GB, and resolution 120, which ran out of memory, takes a second. Results are the same.
+- Fixed: `ldos` read memory past the end of a permittivity array that was too short for a `ScalarHelmholtz` grid, and ignored the rest of one that was
+  too long. Both are errors now.
+- Input that used to give meaningless results or obscure errors is refused with a clear message: a frequency, source or filter radius that is negative,
+  zero or not finite where it must not be, and metals (negative permittivity) in the optimizers.
 
 ## 0.5.0
 

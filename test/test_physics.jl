@@ -72,3 +72,12 @@ b3 = point_source(g3, center(g3))
 ldos_for(Ldom, res, dpml) = (gg = Grid(Ldom; resolution = res, dpml);
 vacuum_ldos(ScalarHelmholtz(gg; ω_pml = ω), ω, point_source(gg, center(gg))))
 @test ldos_for(9.0, 60, 1.0) ≈ ldos_for(5.0, 60, 1.0) rtol = 1e-3
+
+@testset "a material of the wrong length is refused" for n in (length(g) - 1, length(g) + 1)
+    @test_throws DimensionMismatch ldos(
+        ScalarHelmholtz(g; ω_pml = 2π),
+        ones(ComplexF64, n),
+        2π,
+        point_source(g, center(g)),
+    )
+end

@@ -54,7 +54,9 @@ function CavityProblem(
     normalize::Bool = true,
     symmetry_reduction::Bool = true,
 )
+    _check_frequency(ω)
     b = ComplexF64.(vec(b))
+    all(isfinite, b) && any(!iszero, b) || throw(ArgumentError("the source must be finite and not zero everywhere"))
     _check_outside_pml(physics, design, b, ω)
     symmetry_reduction && (physics = _symmetry_reduced(physics, design, b))
     nb = physics isa SymmetryReduced ? system_size(physics.full) : system_size(physics)
@@ -129,8 +131,12 @@ function _parity(b, image)
 end
 
 # ScalarHelmholtz with the PML evaluated at ω
-CavityProblem(g::Grid, design::DesignRegion, b, ω::Real; kw...) =
+function CavityProblem(g::Grid, design::DesignRegion, b, ω::Real; kw...)
+    _check_frequency(ω)
     CavityProblem(ScalarHelmholtz(g; ω_pml = ω), design, b, ω; kw...)
+end
+
+_check_frequency(ω) = 0 < ω < Inf || throw(ArgumentError("the frequency ω must be positive and finite, got $ω"))
 
 # The widest half-width a mode of the design region can have: Γ_t = 1/(n D), the inverse time light
 # takes to cross it (n = √Re ε_max, D the region's largest extent; c = 1). A cavity mode lives
@@ -138,5 +144,7 @@ CavityProblem(g::Grid, design::DesignRegion, b, ω::Real; kw...) =
 # background's response to the source (or, with no dominant mode, an artifact of the one-pole
 # fit, which can then even land in the upper half plane).
 function _transit_width(d::DesignRegion)
+    min(real(d.ε_min), real(d.ε_max)) >= 0 ||
+        throw(ArgumentError("the optimizers do not support materials with a negative permittivity (metals)"))
     1 / (sqrt(real(d.ε_max)) * _extent(d.grid, d.indices))
 end

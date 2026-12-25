@@ -1,14 +1,14 @@
-# Physics-agnostic resonance-problem interface and the scalar Helmholtz implementation.
+# What the solvers and optimizers need from a wave equation.
 #
-# Every physics module describes a linear, possibly non-Hermitian, generalized
+# Every wave equation describes a linear, possibly non-Hermitian, generalized
 # eigenproblem / driven problem in a material field `ε` (the "physical parameters"):
 #
 #     A(ε, ω) = K(ε) - ω² M(ε),       A v = b            (driven response)
 #                                      K u = λ M u, λ = ω₀²  (resonances)
 #
 # with K and M complex *symmetric* (not Hermitian: PMLs and loss make them complex).
-# Optimizer code only touches a problem through the functions below, so adding a new
-# physics (acoustics, elasticity, ...) means implementing these five methods.
+# Generic code touches a problem only through the functions below. A new wave equation implements the five methods of
+# `AbstractResonanceProblem`; the rest have defaults.
 
 """
     AbstractResonanceProblem

@@ -18,7 +18,8 @@ permittivity: symmetry, then filter, then projection, then linear interpolation 
 
 - `mask`: the design nodes, for example from `box_mask`.
 - `ε_background`: permittivity outside the design, a number or an array of `size(grid)`.
-- `ε_min`, `ε_max`: the two materials. A positive imaginary part is material loss.
+- `ε_min`, `ε_max`: the two materials. A positive imaginary part is material loss. The optimizers do not support metals (negative real
+  part).
 - `filter_radius`: radius of the conic filter, which sets the length scale; 0 turns the filter off.
 - `projection`: for example a [`TanhProjection`](@ref).
 - `symmetry`: one or several of `:mirror_x`, `:mirror_y`, `:mirror_z` (`:mirror` in 1D), the rotations `:c2`, `:c3`, `:c4`, …, or
@@ -78,6 +79,7 @@ function DesignRegion(
         mask .&= .!fixed
     end
     any(mask) || throw(ArgumentError("design mask is empty"))
+    0 <= filter_radius < Inf || throw(ArgumentError("filter_radius must be a finite number ≥ 0"))
     idx = findall(vec(mask))
     _even(g) ||
         all(I -> all(a -> _cell_width(g, a, I[a]) ≈ g.h[a], 1:N), findall(mask)) ||

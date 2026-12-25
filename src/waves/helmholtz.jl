@@ -51,6 +51,8 @@ mass_vjp(p::ScalarHelmholtz, ε, a, c) = _compensated_slope.(vec(ε), p.wave_spe
 # A = K - ω² M(ε) built by writing into a copy of K's nonzeros: keeps the sparsity
 # pattern identical between iterations (needed for symbolic-factorization reuse).
 function system_matrix(p::ScalarHelmholtz, ε, ω)
+    length(ε) == length(p.grid) ||
+        throw(DimensionMismatch("ε has $(length(ε)) values, the grid has $(length(p.grid)) nodes"))
     A = copy(p.K)
     @inbounds for (k, j) in enumerate(p.diag_idx)
         A.nzval[j] -= ω^2 * _compensated(ε[k], p.wave_speed_constant)

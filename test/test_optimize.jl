@@ -101,3 +101,22 @@ end
     end
     @test sort(gains)[5] > 20
 end
+
+@testset "input that has no meaning is refused" begin
+    grid = Grid(2.0)
+    mask, source = box_mask(grid, 1.0), point_source(grid, center(grid))
+    region(; kw...) = DesignRegion(grid, mask; kw...)
+    for frequency in (0.0, -ω, NaN, Inf)
+        @test_throws ArgumentError CavityProblem(grid, region(), source, frequency)
+    end
+    @test_throws ArgumentError CavityProblem(ScalarHelmholtz(grid; ω_pml = ω), region(), source, -ω)
+    @test_throws ArgumentError CavityProblem(grid, region(), zero(source), ω)
+    @test_throws ArgumentError CavityProblem(grid, region(), source .* NaN, ω)
+    for filter_radius in (-0.1, NaN, Inf)
+        @test_throws ArgumentError region(; filter_radius)
+    end
+    for metal in (region(; ε_max = -10 + 1im), region(; ε_min = -10 + 1im))
+        problem = CavityProblem(grid, metal, source, ω)
+        @test_throws "metals" optimize_gray(problem, fill(0.5, length(metal)))
+    end
+end
