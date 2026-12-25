@@ -18,7 +18,7 @@ end
 
 # (ω̂₀, gω̂₀) as from `source_pole`, or `nothing` if `most` rounds do not settle it. `tol`: the last change of ω̂₀, in
 # half-widths. Its value barely matters (0.03 to 1 gave the same optimizations): the caller solves exactly afterwards.
-function _estimate_pole(N::Nearby, q, ε, b; most = 6, tol = 0.3)
+function _estimate_pole(N::Nearby, q, ε, b; near_field = nothing, most = 6, tol = 0.3)
     ω = q.ω
     M = mass(q.inner, ε)                  # always on the pattern of N.M
     ΔA = SparseMatrixCSC(size(M)..., M.colptr, M.rowval, -ω^2 .* (M.nzval .- N.M.nzval))
@@ -40,9 +40,10 @@ function _estimate_pole(N::Nearby, q, ε, b; most = 6, tol = 0.3)
             r = _add_rim!(M * view(U, :, j), q, q.Σ1, view(U, :, j))
             j == 1 ? (Mv = r; h = _curvature_times(q, view(U, :, 1))) : (r .+= h)
         end
-        num, den = _quotient(view(U, :, 1), view(U, :, 2), Mv, h)
+        num, den = _quotient(ω, b, view(U, :, 1), view(U, :, 2), Mv, h, near_field)
         ω̂ = sqrt(ω^2 + num / den)
-        abs(ω̂ - last) <= tol * abs(imag(ω̂)) && return _pole_gradient(q, ε, ω, U[:, 1], U[:, 2], U[:, 3], Mv, h)
+        abs(ω̂ - last) <= tol * abs(imag(ω̂)) &&
+            return _pole_gradient(q, ε, ω, b, U[:, 1], U[:, 2], U[:, 3], Mv, h, near_field)
         last = ω̂
         round == most && break
         D = (N.F \ E)::Matrix{ComplexF64}

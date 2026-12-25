@@ -122,6 +122,7 @@ function Maxwell3D(g::Grid{3}; ω_pml::Real, correct_wave_speed::Bool = true)
     )
 end
 
+_has_static_fields(::Maxwell3D) = true
 # (K, M's map) on their common pattern. θ = [ε_edges; T_yz; T_xz; T_xy], or [ε_edges; T_rz] on a cylindrical grid
 _n_tensor_entries(p::Maxwell3D{N}) where {N} = length(_axis_pairs(Val(N))) * length(p.grid)
 function _matrices_uncached(p::Maxwell3D{D}) where {D}

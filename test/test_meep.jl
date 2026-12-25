@@ -14,3 +14,18 @@
         @test quality_factor(r) ≈ Q rtol = 1e-2
     end
 end
+
+# Meep at resolutions 40 and 80, extrapolated to step 0 (benchmark/meep_disc.py)
+@testset "disc on a cylindrical grid: LDOS matches Meep, azimuthal order $m" for (m, reference) in (
+    (0, (3.78, 4.11, 3.04)),
+    (1, (4.42, 4.78, 2.10)),
+)
+    g = CylindricalGrid(1.0, 1.4; resolution = 80)
+    P = Maxwell3D(g; ω_pml = 2π, azimuthal_order = m)
+    b = dipole_source(P, center(g), m == 0 ? 3 : 1)
+    r, z = coordinates(g)
+    ε = [1 + 11exp(-(r / 0.5)^6 - ((z - 0.7) / 0.25)^4) + 0im for r in r, z in z]
+    for (f, L) in zip((0.95, 1.0, 1.05), reference)
+        @test ldos(P, vec(ε), 2π * f, b) / vacuum_ldos(P, 2π * f, b) ≈ L rtol = 0.025
+    end
+end

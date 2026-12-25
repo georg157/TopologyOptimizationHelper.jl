@@ -127,3 +127,6 @@ function _bilinear_vjp(prob::AbstractResonanceProblem, ε, terms)
     end
     g
 end
+
+# Whether the source also excites static fields, a pole of bᵀA⁻¹b at ω = 0 (Maxwell: K has the gradients as null space)
+_has_static_fields(::AbstractResonanceProblem) = false

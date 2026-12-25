@@ -27,7 +27,9 @@ function retract(o::PoleObjective, p::AbstractVector; tol = 0.1)
     cheap = near !== nothing && (last === nothing || last[1] != q)
     for k in 1:20
         ε = material(c.physics, design, q)
-        pole = cheap && near !== nothing ? _estimate_pole(near, c.condensed, ε, c.source[c.condensed.keep]) : nothing
+        pole =
+            cheap && near !== nothing ? _estimate_pole(near, c.condensed, ε, c.source[c.condensed.keep]; c.near_field) :
+            nothing
         estimated = pole !== nothing
         estimated || (pole = _pole!(o, q, ε))
         δ, Γ = real(pole[1]) - ω, -imag(pole[1])

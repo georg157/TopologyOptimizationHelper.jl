@@ -72,6 +72,18 @@ end
     for w in (1.0, 1.0im)
         @test check_gradient(e -> real(w * source_pole(P, e, ω, b)[1]), w .* gω̂, ε; rng, h = 1e-6, rtol = 1e-4)
     end
+    # without the near field of the source: at the window frequency, and in the pole
+    near_field, ωc = 3.0, ω + 0.4im
+    windowed(e, ω) = ldos_gradient(P, e, ω, b; near_field)
+    L, gL, _, dW = windowed(ε, ωc)
+    @test check_gradient(e -> windowed(e, ωc)[1], gL, ε; rng)
+    @test dW ≈ (windowed(ε, ωc + 1e-4im)[1] - windowed(ε, ωc - 1e-4im)[1]) / 2e-4 rtol = 1e-5
+    @test windowed(ε, ω)[1] ≈ ldos(P, ε, ω, b) rtol = 1e-10
+    _, gω̂ = source_pole(P, ε, ω, b; near_field)
+    for w in (1.0, 1.0im)
+        pole(e) = real(w * source_pole(P, e, ω, b; near_field)[1])
+        @test check_gradient(pole, w .* gω̂, ε; rng, h = 1e-6, rtol = 1e-4)
+    end
     r = resonance(P, ε, ω)
     K, M = stiffness(P, ε), mass(P, ε)
     @test norm(K * r.u - r.ω^2 * (M * r.u)) <= 1e-6 * norm(K * r.u)

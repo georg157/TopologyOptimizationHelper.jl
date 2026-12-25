@@ -71,6 +71,18 @@ mode dominates, the one-pole fit can land anywhere, even in the upper half-plane
 the uncapped run averaged over a broad band and stalled at LDOS 3; the capped run reached 5.4 × 10³ in 1000
 factorizations.
 
+For `Maxwell3D` both use ω²(G − d) in place of G = bᵀA⁻¹b, which keeps the dipole's near field out ([`near_field`](../solve/ldos.jl)). Without it the
+optimizer stalls on fine grids. A cylindrical cavity (ε = 12, 600 solves, LDOS checked at resolution 200):
+
+| dipole | made at resolution | without, starts 1–3 | with, starts 1–3 |
+|---|---:|---|---|
+| along the axis | 60 | 29, 96, 98 | 4900, 6800, 950 |
+| across the axis | 60 | 34, 45, 49 | 10 000, 700, 2200 |
+| along the axis | 80 | 60, 135, 368 | 1500, 7200, 2900 |
+
+On a full 3D grid (1 λ cube, ε = 6, 200 solves, starts 1–4, LDOS on the same grid) it went from 3–10 to 200–360 at resolution 16. At 12, where the near
+field is weaker, there was no clear gain: better on 4 of 6 starts, much worse on 2. The Maxwell numbers below are from before.
+
 **Climb, then ridge** ([`optimize_gray`](gray.jl)). L-BFGS ([`lbfgs_box`](lbfgs.jl))
 climbs until the pole is a resonance (below) and ω is within its half-width Γ = −Im ω̂₀.
 It then follows the ridge δ = Re ω̂₀ − ω = 0: every trial point is pulled back by Newton's

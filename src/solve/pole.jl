@@ -1,7 +1,7 @@
 # The resonance a source sees near ω, without an eigensolve, and the field at a nearby frequency.
 
 """
-    source_pole(prob, ε, ω, b; F) -> (ω̂₀, gω̂₀, [v y w], A[v y w])
+    source_pole(prob, ε, ω, b; F, near_field = nothing) -> (ω̂₀, gω̂₀, [v y w], A[v y w])
 
 The resonance that the source `b` excites near `ω`, without an eigensolve. Two steps of
 inverse iteration from `b`, `v = A⁻¹b` and `y = A⁻¹Mv`, give the Rayleigh quotient
@@ -13,31 +13,51 @@ pole of `G ≈ a + c/(λ₀ − λ)`, exact for one resonance on any smooth back
 enters weighted by its coupling to `b` and by its distance from ω, so ω̂₀ is the mode the
 source sees; when no single mode dominates (a gray start) it is an effective, broad pole.
 
+With a [`near_field`](@ref) `d`, the same for `λ(G - d)` in place of `G`: the near field of a dipole is then part of the constant `a`.
+
 `gω̂₀` is the holomorphic derivative, δω̂₀ = Σ gω̂₀ δε; it costs one more solve, `w = A⁻¹My`.
 Three solves in all, on one factorization `F` of `A(ε, ω)`; the three fields and A times each are returned too.
 """
-function source_pole(prob::AbstractResonanceProblem, ε, ω, b; F = _factor(system_matrix(prob, ε, ω)))
+function source_pole(
+    prob::AbstractResonanceProblem,
+    ε,
+    ω,
+    b;
+    F = _factor(system_matrix(prob, ε, ω)),
+    near_field = nothing,
+)
     v = (F \ b)::Vector{ComplexF64}
     Mv = _mass_times(prob, ε, v)
     y = (F \ Mv)::Vector{ComplexF64}
     h = _curvature_times(prob, v)      # 0 when A is linear in ω²
     r = _mass_times(prob, ε, y) .+ h
     w = (F \ r)::Vector{ComplexF64}
-    (_pole_gradient(prob, ε, ω, v, y, w, Mv, h)..., hcat(v, y, w), hcat(b, Mv, r))
+    (_pole_gradient(prob, ε, ω, b, v, y, w, Mv, h, near_field)..., hcat(v, y, w), hcat(b, Mv, r))
 end
 
-# N and D of λ̂₀ = ω² + N/D
-_quotient(v, y, Mv, h) = (sum(v .* Mv), sum(y .* Mv) + sum(v .* h))
+# N and D of λ̂₀ = ω² + N/D: G′ and G″/2, or H′ and H″/2 of H = λ(G − d) with d the near field
+function _quotient(ω, b, v, y, Mv, h, near_field)
+    G′, half_G″ = sum(v .* Mv), sum(y .* Mv) + sum(v .* h)
+    near_field === nothing && return G′, half_G″
+    sum(b .* v) - near_field + ω^2 * G′, G′ + ω^2 * half_G″
+end
 
 # The pole and its gradient from the three fields
-function _pole_gradient(prob, ε, ω, v, y, w, Mv, h)
-    N, D = _quotient(v, y, Mv, h)
+function _pole_gradient(prob, ε, ω, b, v, y, w, Mv, h, near_field)
+    N, D = _quotient(ω, b, v, y, Mv, h, near_field)
     ω̂ = sqrt(ω^2 + N / D)
     # aᵀ δA c = δ(aᵀKc) − ω² δ(aᵀMc) and δv = −A⁻¹ δA v:
-    #   δN = vᵀδM v − 2 yᵀδA v,   δD = 2 vᵀδM y − 2 wᵀδA v − yᵀδA y
-    # and δω̂ = (δN/D − N δD/D²)/2ω̂: one VJP of all five bilinear terms, (α_K, β_M, a, c)
+    #   δG = −vᵀδA v,   δG′ = vᵀδM v − 2 yᵀδA v,   δG″/2 = 2 vᵀδM y − 2 wᵀδA v − yᵀδA y
+    # and δω̂ = (δN/D − N δD/D²)/2ω̂ = c₀δG + c₁δG′ + c₂δG″/2: one VJP of all five bilinear terms, (α_K, β_M, a, c)
     cN, cD = 1 / (2ω̂ * D), -N / (2ω̂ * D^2)
-    terms = ((0, cN, v, v), (-2cN, 2ω^2 * cN, y, v), (0, 2cD, v, y), (-2cD, 2ω^2 * cD, w, v), (-cD, ω^2 * cD, y, y))
+    c₀, c₁, c₂ = near_field === nothing ? (zero(cN), cN, cD) : (cN, ω^2 * cN + cD, ω^2 * cD)
+    terms = (
+        (-c₀, ω^2 * c₀ + c₁, v, v),
+        (-2c₁, 2ω^2 * c₁, y, v),
+        (0, 2c₂, v, y),
+        (-2c₂, 2ω^2 * c₂, w, v),
+        (-c₂, ω^2 * c₂, y, y),
+    )
     ω̂, _bilinear_vjp(prob, ε, terms)
 end
 

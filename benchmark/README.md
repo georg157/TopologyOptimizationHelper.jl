@@ -8,7 +8,7 @@
 | [`pipeline.jl`](pipeline.jl) | end-to-end benchmark of `optimize_gray` / `optimize_binary`: 3 source placements × seeds, equal factorization budget; one summary line per run and the history as CSV in `benchmark/results/` |
 | [`suite.jl`](suite.jl) | every method on every problem, scored as a fraction of the problem's LDOS bound |
 | [`per_evaluation.jl`](per_evaluation.jl) | seconds per evaluation, the published code (objective + constraint) vs. one `PoleObjective` call, on the paper's 2D problem |
-| [`meep_ring.py`](meep_ring.py), [`meep_sphere.py`](meep_sphere.py) | the independent checks below, in Meep |
+| [`meep_ring.py`](meep_ring.py), [`meep_sphere.py`](meep_sphere.py), [`meep_disc.py`](meep_disc.py) | the independent checks below, in Meep |
 
 ```bash
 make bench NAME=per_evaluation RESOLUTIONS=20,40,80
@@ -47,6 +47,16 @@ resolution 16, rms over four radii, Meep from [`meep_sphere.py`](meep_sphere.py)
 | tensor, Meep | plain | 2.7% | 57% |
 | tensor, this package (`correct_wave_speed = false`) | plain | 2.6% | 52% |
 | tensor, this package | corrected | 1.4% | 22% |
+
+### Disc on a cylindrical grid
+
+The LDOS of a dipole at the center of a disc with smooth edges and ε up to 12 ([`meep_disc.py`](meep_disc.py)), at 13 frequencies from
+0.85 to 1.15. This package at resolution 160 against Meep at 40 and 80, extrapolated to step 0:
+
+| dipole | mean difference | largest |
+|---|---:|---:|
+| along the axis | 0.5% | 2.0% |
+| across the axis | 0.9% | 2.9% |
 
 ## Results: binary designs (`pipeline.jl`)
 

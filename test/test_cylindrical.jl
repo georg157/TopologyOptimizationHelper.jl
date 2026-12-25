@@ -53,6 +53,22 @@ end
     end
 end
 
+@testset "the source's near field stays out of the objective, azimuthal order $m" for m in 0:1
+    window, poles = ω + 0.24im, ComplexF64[]
+    for resolution in (20, 40)
+        g = CylindricalGrid(0.6, 1.0; resolution)
+        P, b = dipole(g, m)
+        d = DesignRegion(g, cylinder_mask(g, 0.45, 0.6))
+        c = CavityProblem(P, d, b, ω)
+        seen(; kw...) = ldos_gradient(P, ones(ComplexF64, length(g)), window, b; kw...)[1] / c.ldos_scale
+        @test seen(; c.near_field) ≈ 1 rtol = 0.05       # vacuum
+        @test seen() > 5                                  # with it
+        ε = [1 + 11exp(-(r / 0.4)^6 - ((z - 0.5) / 0.2)^4) + 0im for (r, z) in nodes(g)]
+        push!(poles, source_pole(P, ε, ω, b; c.near_field)[1])
+    end
+    @test poles[1] ≈ poles[2] rtol = 0.05                 # the same on every grid
+end
+
 @testset "the wave-speed correction, azimuthal order $m" for m in 0:1
     # the resonance of a smooth disc, against resolution 90
     ω₀ = (1.03216, 1.01149)[m + 1] * ω

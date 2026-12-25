@@ -23,10 +23,11 @@ struct CavityProblem{P <: AbstractResonanceProblem, D <: DesignRegion, C <: Unio
     source::Vector{ComplexF64}
     ω::Float64
     ldos_scale::Float64
+    near_field::Union{Nothing, Float64}      # of the source, see `Solve.near_field`
     condensed::C          # the same problem on the design's unknowns only, see `condense`
 end
-CavityProblem(physics::AbstractResonanceProblem, design::DesignRegion, source, ω, ldos_scale) =
-    CavityProblem(physics, design, source, ω, ldos_scale, nothing)
+CavityProblem(physics::AbstractResonanceProblem, design::DesignRegion, source, ω, ldos_scale, near_field = nothing) =
+    CavityProblem(physics, design, source, ω, ldos_scale, near_field, nothing)
 
 """
     condense(problem::CavityProblem; tol=1e-10) -> CavityProblem
@@ -42,7 +43,7 @@ between several runs of the same problem; a condensed problem is returned as is.
 function condense(c::CavityProblem; tol::Real = 1e-10)
     c.condensed === nothing || return c
     q = Condensed(c.physics, c.design, c.ω, _transit_width(c.design), c.source; tol)
-    CavityProblem(c.physics, c.design, c.source, c.ω, c.ldos_scale, q)
+    CavityProblem(c.physics, c.design, c.source, c.ω, c.ldos_scale, c.near_field, q)
 end
 
 function CavityProblem(
@@ -63,8 +64,11 @@ function CavityProblem(
             throw(ArgumentError("the source is not invariant under the symmetry of the reduced problem"))
         b = ComplexF64.(transpose(physics.P) * b)
     end
-    scale = normalize ? ldos(physics, _vacuum(physics), ω, b) : 1.0
-    CavityProblem(physics, design, b, Float64(ω), scale)
+    ε = _vacuum(physics)
+    F = _factor(system_matrix(physics, ε, ω))
+    v = F \ b
+    z, dz = dot(b, v), _bilinear_mass(physics, ε, isreal(b) ? v : F \ conj(b), v)
+    CavityProblem(physics, design, b, Float64(ω), normalize ? imag(z) : 1.0, near_field(physics, ω, z, dz))
 end
 
 # The design and the source must lie in the physical region, never in the PML; closer than

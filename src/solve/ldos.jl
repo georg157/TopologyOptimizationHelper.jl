@@ -60,19 +60,44 @@ averaged_ldos(prob::AbstractResonanceProblem, ε, ω, b; q_bandwidth::Real) =
     ldos(prob, ε, complex_frequency(ω, q_bandwidth), b)
 
 """
-    ldos_gradient(prob, ε, ω, b; F, v = F \\ b) -> (L, gε, ∂L∂ω, ∂L∂W)
+    near_field(prob, ω, z, dz) -> Float64 or nothing
+
+What the near field of a source `b` adds to `z = b†A⁻¹b`, from the vacuum values of `z` and `dz = ∂z/∂(ω²)`; `nothing` for a
+wave equation without static fields. Close to a dipole ``z ≈ -s/(ε ω^2) + d``: `s` is its static field (∝ 1/h³ on a grid of
+step `h`), `d` the first correction (∝ 1/h), the same in every material. Both are real, so the LDOS at a real frequency does not see
+them, but at a complex one they swamp it. `ω²(z - d)` turns both into a constant without an imaginary part. Returns `d`.
+"""
+near_field(prob::AbstractResonanceProblem, ω, z, dz) = _has_static_fields(prob) ? Float64(real(z + ω^2 * dz)) : nothing
+
+"""
+    ldos_gradient(prob, ε, ω, b; F, v = F \\ b, near_field = nothing) -> (L, gε, ∂L∂ω, ∂L∂W)
 
 LDOS together with its gradient `gε` (δL = Re(gε ⋅ δε)) and its derivatives with respect to
 the real and the imaginary part of the frequency `ω` at fixed ε (PML held at `ω_pml`). `F`
 may be a precomputed factorization of `A(ε, ω)`, and `v` the field `A⁻¹b` if it is already
-known. One linear solve for real `b`, two for complex `b`.
+known. One linear solve for real `b`, two for complex `b`. With a [`near_field`](@ref) `d`, `L = Im(ω²(b†A⁻¹b - d)) / Re(ω)²`: the
+same at a real `ω`, and free of the source's near field at a complex one (its ω-derivatives are at a fixed `Re(ω)²`).
 """
-function ldos_gradient(prob::AbstractResonanceProblem, ε, ω, b; F = _factor(system_matrix(prob, ε, ω)), v = F \ b)
+function ldos_gradient(
+    prob::AbstractResonanceProblem,
+    ε,
+    ω,
+    b;
+    F = _factor(system_matrix(prob, ε, ω)),
+    v = F \ b,
+    near_field = nothing,
+)
     # z = b†v is holomorphic in ε; adjoint λ = A⁻ᵀ conj(b) = A⁻¹ conj(b)  (A symmetric)
     λ = isreal(b) ? v : F \ conj(b)
     z = dot(b, v)
     dz_dε = _bilinear_vjp(prob, ε, ((-1, ω^2, λ, v),))
     dz_dω = 2ω * _bilinear_mass(prob, ε, λ, v, ω)
+    if near_field !== nothing
+        s = ω^2 / real(ω)^2
+        z -= near_field
+        dz_dω = s * dz_dω + 2ω / real(ω)^2 * z
+        z, dz_dε = s * z, s .* dz_dε
+    end
     imag(z), -im .* dz_dε, imag(dz_dω), real(dz_dω)
 end
 

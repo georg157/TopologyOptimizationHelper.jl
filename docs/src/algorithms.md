@@ -95,6 +95,11 @@ which equals the LDOS averaged over a Lorentzian of half-width ``W`` [4]. Far fr
 target, ``W`` is the half-width of the resonance. ``D`` is the largest extent of the design region, so ``Γ_t`` is the
 half-width of a mode that survives for one transit of light.
 
+In 3D Maxwell the dipole's own near field adds ``-s/ω^2 + d`` to ``G``, with ``s ∝ 1/h^3`` and ``d ∝ 1/h`` on a grid of step ``h``. Both are real
+and do not affect the LDOS at a real frequency, but at ``ω + iW`` they would swamp it: at resolution 80, empty space would read 600 instead of 1. For
+`Maxwell3D`, ``ζ(G - d)`` therefore takes the place of ``G`` in the estimate, and ``\operatorname{Im}[(ω+iW)^2(G - d)]/ω^2`` that of the LDOS. The
+near field is then a real constant, and at ``W = 0`` nothing changes. ``d`` is the same in every material and is computed once, in vacuum.
+
 - **Implementation**: [`PoleObjective`](https://github.com/georg157/Uriel.jl/blob/main/src/optimize/objective.jl) and
   [`source_pole`](https://github.com/georg157/Uriel.jl/blob/main/src/solve/pole.jl).
 - **Assumes** that ``A`` is linear in ``ω^2`` (nondispersive materials and a PML at fixed frequency), up to the correction for

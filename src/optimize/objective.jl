@@ -31,7 +31,7 @@ its three fields give the pole, and in their span also lies the field at the win
 unless the window is wide (then a second factorization finds it). No eigensolve.
 
 The LDOS at `ω + iW`, `W = min(|ω̂₀ − ω|, Γ_t)`, with ω̂₀ the [`source_pole`](@ref): the LDOS
-averaged over a Lorentzian as wide as the pole's distance from the target, but never wider than
+averaged over a Lorentzian as wide as the pole's distance from the target, without the source's own `near_field`, but never wider than
 `Γ_t = 1/(n D)`, the half-width of a mode that lives one light transit of the design region
 (`n = √Re ε_max`, `D` its largest extent). Broader "poles" are not cavity modes: with no
 dominant mode (a random start) the one-pole estimate is arbitrary, even unphysical, and the
@@ -78,7 +78,7 @@ function _pole!(o::PoleObjective, p, ε)
     q = c.condensed
     o.factorization = _factor(q, system_matrix(q, ε, c.ω), o.factorization)
     o.factorizations += 1
-    pole = source_pole(q, ε, c.ω, c.source[q.keep]; F = o.factorization)
+    pole = source_pole(q, ε, c.ω, c.source[q.keep]; F = o.factorization, near_field = c.near_field)
     o.last = (collect(Float64, p), pole)
     o.pinned && (o.near = _nearby(q, ε, o.factorization, pole))
     pole
@@ -103,7 +103,15 @@ function (o::PoleObjective)(p::AbstractVector, g::AbstractVector)
         end
         v = (F \ b)::Vector{ComplexF64}
     end
-    L, gε, _, dW = ldos_gradient(prob, ε, ωc, b; F, v)::Tuple{Float64, Vector{ComplexF64}, Float64, Float64}
+    L, gε, _, dW = ldos_gradient(
+        prob,
+        ε,
+        ωc,
+        b;
+        F,
+        v,
+        near_field = c.near_field,
+    )::Tuple{Float64, Vector{ComplexF64}, Float64, Float64}
     abs(e) < o.Γt && (gε = gε .+ dW .* ((conj(e) / W) .* gω̂))   # δW = Re(conj(e)/W ⋅ δω̂₀)
     L /= c.ldos_scale
     (isfinite(L) && L > 0) || throw(PrecisionLimitError(L, NaN))

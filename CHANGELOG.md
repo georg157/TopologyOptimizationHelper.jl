@@ -2,6 +2,12 @@
 
 Versions follow [semantic versioning](https://semver.org): before 1.0, a new minor version can break scripts.
 
+## Unreleased
+
+- `optimize_gray` and `optimize_binary` find much better designs for `Maxwell3D`, most of all on fine grids: the near field of the dipole, which
+  grows as 1/h³ with the grid step h, no longer hides the resonance. A 3D cavity on a cylindrical grid (ε = 12, resolution 60, 600 solves, six
+  starts) reaches 10 to 300 times the LDOS, checked at resolution 200. Reported LDOS and Q values were always right.
+
 ## 0.5.0
 
 - `Grid(map, L; edges)`: a grid in coordinates of your own, such as elliptic or graded ones. You give the formula from the coordinates to points in

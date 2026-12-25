@@ -22,6 +22,8 @@ using ..Solve:
     Resonance,
     SymmetryReduced,
     _can_be_reduced,
+    _bilinear_mass,
+    near_field,
     ldos,
     ldos_gradient,
     material,

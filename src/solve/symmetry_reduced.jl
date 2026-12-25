@@ -76,6 +76,7 @@ end
 parameter_length(p::SymmetryReduced) = parameter_length(p.full)
 system_size(p::SymmetryReduced) = size(p.P, 2)
 fixed_stiffness(p::SymmetryReduced) = fixed_stiffness(p.full)
+_has_static_fields(p::SymmetryReduced) = _has_static_fields(p.full)
 stiffness(p::SymmetryReduced, ε) =
     p.stiffness_map === nothing ? p.K : _assemble(p.stiffness_map, _stiffness_coefficients(p, ε))
 _linear_stiffness(p::SymmetryReduced) = p.stiffness_map

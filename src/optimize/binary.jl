@@ -26,7 +26,7 @@ function _sharpened(c::CavityProblem, β)
     P = c.design.projection
     η = P isa NoProjection ? 0.5 : P.η
     design = with_projection(c.design, SubpixelProjection(β; η))
-    CavityProblem(c.physics, design, c.source, c.ω, c.ldos_scale, c.condensed)
+    CavityProblem(c.physics, design, c.source, c.ω, c.ldos_scale, c.near_field, c.condensed)
 end
 _binary(c::CavityProblem) = _sharpened(c, Inf)
 _sharpness(P::AbstractProjection) = P.β

@@ -284,12 +284,12 @@ Uriel.Waves.mass_vjp(g::GeneralMass, a...) = Uriel.Waves.mass_vjp(g.P, a...)
         R = system_matrix(q.condensed, ε, ω + 0.1im)
         @test norm(R - transpose(R)) <= 1e-12 * norm(R)
         width = PoleObjective(q).Γt
-        pole(p) = source_pole(c.physics, material(c.physics, c.design, p), ω, c.source)[1]
+        pole(p) = source_pole(c.physics, material(c.physics, c.design, p), ω, c.source; c.near_field)[1]
         for Γt in (width, width / 3)
-            reference(p) = log(
-                ldos(c.physics, material(c.physics, c.design, p), ω + im * min(abs(pole(p) - ω), Γt), c.source) /
-                c.ldos_scale,
-            )
+            function reference(p)
+                ε, ωc = material(c.physics, c.design, p), ω + im * min(abs(pole(p) - ω), Γt)
+                log(ldos_gradient(c.physics, ε, ωc, c.source; c.near_field)[1] / c.ldos_scale)
+            end
             o = PoleObjective(q)
             o.Γt = Γt
             gp = zeros(length(p))
