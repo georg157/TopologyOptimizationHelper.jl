@@ -109,7 +109,7 @@ frequency. This package replaces the eigenproblem and the constraint by the
   ``1/\langle 1/ε\rangle``. ``E_z`` in 2D and light in 1D always run along it. For ``H_z``, sound and 3D light, designs use the tensor
   that has both, as Meep does. In `Elasticity2D` a pull along the surface feels the mean modulus and every other strain
   the harmonic mean ``1/\langle 1/E\rangle``.
-- **Check the resolution.** On a coarse grid an optimizer can exploit the grid's errors, most of all in 3D with a high index.
+- **Check the resolution.** On a coarse grid an optimizer can exploit the grid's errors, most of all with a high index, in 3D and for ``H_z``.
   Start with about 12 pixels per wavelength inside the material (``\mathtt{resolution}/\sqrt{ε}`` at ``λ = 1``), and quote the
   LDOS of the final design on a finer grid. The higher the Q, the finer it must be. The resonance shifts there, so look for the
   strongest one within some 10 % of the target. Three 3D Maxwell cavities with ``ε = 6``, 1.2 wavelengths wide and optimized at
