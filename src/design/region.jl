@@ -88,18 +88,22 @@ function DesignRegion(
     F =
         filter_radius > 0 ? conic_filter_matrix(g, mask, filter_radius, _orbit_nodes(S)) * S :
         sparse(1.0I, size(S, 2), size(S, 2))
+    _design_region(g, mask, idx, εbg, ComplexF64(ε_min), ComplexF64(ε_max), projection, S, F, symmetry)
+end
+
+# With what depends on the projection
+function _design_region(g::Grid{N}, mask, indices, ε_background, ε_min, ε_max, projection, S, F, symmetry) where {N}
     G = uses_spatial_gradient(projection) ? collect(gradient_matrices(g, mask)) : SparseMatrixCSC{Float64, Int}[]
-    R = _pixel_radius(g, idx, projection)
     DesignRegion{N, typeof(projection)}(
         g,
         mask,
-        idx,
-        εbg,
-        ComplexF64(ε_min),
-        ComplexF64(ε_max),
+        indices,
+        ε_background,
+        ε_min,
+        ε_max,
         projection,
         G,
-        R,
+        _pixel_radius(g, indices, projection),
         S,
         F,
         _on_orbits.(G, Ref(S)),
@@ -130,29 +134,8 @@ Base.length(d::DesignRegion) = size(d.S, 2)
 
 Copy of `design` with a different projection (e.g. for β-continuation). The filter is reused.
 """
-function with_projection(d::DesignRegion{N}, P::AbstractProjection) where {N}
-    G = uses_spatial_gradient(P) && isempty(d.G) ? collect(gradient_matrices(d.grid, d.mask)) : d.G
-    G_orbits = length(G) == length(d.G_orbits) ? d.G_orbits : _on_orbits.(G, Ref(d.S))
-    R = _pixel_radius(d.grid, d.indices, P)
-    DesignRegion{N, typeof(P)}(
-        d.grid,
-        d.mask,
-        d.indices,
-        d.ε_background,
-        d.ε_min,
-        d.ε_max,
-        P,
-        G,
-        R,
-        d.S,
-        d.F,
-        G_orbits,
-        d.symmetry,
-        d.points,
-        Ref{Any}(nothing),
-        Ref{Any}(nothing),
-    )
-end
+with_projection(d::DesignRegion, P::AbstractProjection) =
+    _design_region(d.grid, d.mask, d.indices, d.ε_background, d.ε_min, d.ε_max, P, d.S, d.F, d.symmetry)
 
 # --------------------------------------------------------------------------------------
 # forward / backward

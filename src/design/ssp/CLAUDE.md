@@ -13,10 +13,10 @@ Subpixel-smoothed projection: what keeps an exactly binary design differentiable
 - `radius_factor` is in pixels and is numerical. The density filter's radius is physical and separate.
 
 ## Rules
-- `SubpixelProjection` implements `_project` and `uses_spatial_gradient` from `../projection.jl`; the
+- `SubpixelProjection` implements `_mean_and_excess` and `uses_spatial_gradient` from `../projection.jl`; the
   design region knows no other detail of it.
 - At β = ∞ only pixels cut by an interface have a gradient, so the design must be filtered.
-- Value and both derivatives are computed together in `_project`. Change all three or none.
+- Value and both derivatives are computed together in `_mean_and_excess`. Change all three or none.
 
 ## Tests that guard this
 `test/test_gradients.jl`: finite differences at finite β and at β = ∞. `test/test_optimize.jl`:
