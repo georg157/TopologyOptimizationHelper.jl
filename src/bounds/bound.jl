@@ -38,24 +38,23 @@ Upper bound on the LDOS of every structure in the design region, gray or binary,
 built from the optimal polarization.
 """
 function ldos_bound(c::CavityProblem{<:ScalarHelmholtz}; q_bandwidth::Real = Inf, clusters::Integer = 1)
+    nodes = c.design.indices
+    nd = length(nodes)
+    Pd = sparse(1:nd, nodes, ones(nd), nd, length(c.source))   # design nodes ← unknowns
+    _bound(c, Pd, sparse(1.0I, nd, nd), q_bandwidth, clusters)
+end
+
+# The dual bound from the map Pd from the unknowns to the design nodes and the design-node orbit map Q (identity: any design;
+# the field's symmetry orbits: designs with these symmetries, whose polarizations are p = Q p̂). The reduced QCQP in p̂
+# has the same form with U ← QᵀUQ, e ← Qᵀe, w ← Qᵀw and blocks made of whole orbits.
+function _bound(c, Pd, Q, q_bandwidth, clusters)
     q_bandwidth > 0 || throw(ArgumentError("q_bandwidth must be positive"))
     clusters >= 1 || throw(ArgumentError("clusters must be ≥ 1"))
-    prob, d = c.physics, c.design
+    d, b = c.design, c.source
     ω̃ = isfinite(q_bandwidth) ? complex_frequency(c.ω, q_bandwidth) : complex(c.ω)
     ε₀ = copy(d.ε_background)
     ε₀[d.indices] .= d.ε_min
-    F = lu(system_matrix(prob, ε₀, ω̃))
-    nd = length(d.indices)
-    Pd = sparse(1:nd, d.indices, ones(nd), nd, length(c.source))   # design nodes ← unknowns
-    _bound(c, F, Pd, sparse(1.0I, nd, nd), ω̃, clusters)
-end
-
-# The dual bound from a factorization F of the background system, the map Pd from its
-# unknowns to the design nodes, and the design-node orbit map Q (identity: any design;
-# the field's symmetry orbits: designs with these symmetries, whose polarizations are p = Q p̂). The reduced QCQP in p̂
-# has the same form with U ← QᵀUQ, e ← Qᵀe, w ← Qᵀw and blocks made of whole orbits.
-function _bound(c, F, Pd, Q, ω̃, clusters)
-    d, b = c.design, c.source
+    F = lu(system_matrix(c.physics, ε₀, ω̃))
     e = F \ b
     w = Pd * (F \ conj.(b))
     GQ = _design_green(F, Pd, Q)                               # G Q on the design, nd × no
@@ -116,14 +115,8 @@ function ldos_bound(
         b = prob.P * (c.source ./ prob.multiplicity)
         return ldos_bound(CavityProblem(prob.full, d, b, c.ω, c.ldos_scale); q_bandwidth, clusters)
     end
-    q_bandwidth > 0 || throw(ArgumentError("q_bandwidth must be positive"))
-    clusters >= 1 || throw(ArgumentError("clusters must be ≥ 1"))
-    ω̃ = isfinite(q_bandwidth) ? complex_frequency(c.ω, q_bandwidth) : complex(c.ω)
-    ε₀ = copy(d.ε_background)
-    ε₀[d.indices] .= d.ε_min
-    F = lu(system_matrix(prob, ε₀, ω̃))
     Pd = prob.P[d.indices, :]
-    _bound(c, F, Pd, Pd[:, vec(any(!iszero, Pd; dims = 1))], ω̃, clusters)
+    _bound(c, Pd, Pd[:, vec(any(!iszero, Pd; dims = 1))], q_bandwidth, clusters)
 end
 
 # G Q on the design nodes: G = Pd A⁻¹ Pdᵀ, one solve per column of Q, in blocks

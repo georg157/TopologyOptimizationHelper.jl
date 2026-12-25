@@ -8,7 +8,7 @@ one still gives plausible numbers.
 ## Context
 - Entry file: `Bounds.jl`. Uses every layer above; nothing uses it.
 - `bound.jl` builds the Green's function of the design region and scales the result; `dual.jl` minimizes
-  the convex dual by Newton's method, with a log-det barrier when there are several clusters.
+  the convex dual by Newton's method (`_newton`), on the dual itself for one cluster and with a log-det barrier for several.
 - `ScalarHelmholtz` only. Cost grows as the cube of the number of design nodes.
 
 ## Rules
