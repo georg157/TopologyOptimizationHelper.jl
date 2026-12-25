@@ -2,7 +2,7 @@
 
 Versions follow [semantic versioning](https://semver.org): before 1.0, a new minor version can break scripts.
 
-## Unreleased
+## 0.5.1
 
 - `optimize_gray` and `optimize_binary` find much better designs for `Maxwell3D`, most of all on fine grids: the near field of the dipole, which
   grows as 1/h³ with the grid step h, no longer hides the resonance. A 3D cavity on a cylindrical grid (ε = 12, resolution 60, 600 solves, six
@@ -13,6 +13,8 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a new min
   too long. Both are errors now.
 - Input that used to give meaningless results or obscure errors is refused with a clear message: a frequency, source or filter radius that is negative,
   zero or not finite where it must not be, and metals (negative permittivity) in the optimizers.
+- Fixed: with several `clusters`, `ldos_bound` always reported that it had converged. The bounds were valid either way.
+- Example `finer_grid.jl`: finish a design with a few optimization steps on a finer grid, which wins back most of the LDOS that a high-Q design loses there.
 
 ## 0.5.0
 
