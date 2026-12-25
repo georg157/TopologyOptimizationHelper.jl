@@ -40,12 +40,13 @@ function ScalarWave(g::Grid{N}; ω_pml::Real, coefficient, mass, correct_wave_sp
     end
     # ∂u along each axis at a node: the mean over the two links that meet there
     ends = [0; _last_links(g)]
+    n_averaged = vec(sum(!iszero, average; dims = 2))
     at_nodes = map(1:N) do c
         links = (ends[c] + 1):ends[c + 1]
         touches = map(x -> x > 0 ? 0.5 : 0.0, average[links, :])
         # a link across a center (`_join_across`) has two nodes and a factor 1/√2 in G, but averages one node
-        across = [length(nzrange(Gt, l)) == 2 && nnz(average[l, :]) == 1 ? √2 : 1.0 for l in links]
-        Gt[:, links] * (across .* touches)
+        across = [length(nzrange(Gt, l)) == 2 && n_averaged[l] == 1 ? √2 : 1.0 for l in links]
+        Gt[:, links] * (Diagonal(across) * touches)
     end
     pairs = _axis_pairs(Val(N))
     for (k, (a, b)) in enumerate(pairs), node in 1:n

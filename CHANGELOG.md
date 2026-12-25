@@ -7,6 +7,8 @@ Versions follow [semantic versioning](https://semver.org): before 1.0, a new min
 - `optimize_gray` and `optimize_binary` find much better designs for `Maxwell3D`, most of all on fine grids: the near field of the dipole, which
   grows as 1/h³ with the grid step h, no longer hides the resonance. A 3D cavity on a cylindrical grid (ε = 12, resolution 60, 600 solves, six
   starts) reaches 10 to 300 times the LDOS, checked at resolution 200. Reported LDOS and Q values were always right.
+- `TEHelmholtz` (H_z) and `AcousticHelmholtz` set up on fine grids: memory and time grew with the square of the number of nodes. On a 1.6 λ square,
+  resolution 40 takes 0.1 GB instead of 3.7 GB, and resolution 120, which ran out of memory, takes a second. Results are the same.
 
 ## 0.5.0
 

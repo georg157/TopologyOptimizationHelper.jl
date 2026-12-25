@@ -121,3 +121,9 @@ end
     L = ldos(P, ones(ComplexF64, length(g)), ω, point_source(g, center(g)))
     @test L ≈ prod(g.h) * ω / 4π rtol = 0.1
 end
+
+@testset "setting up a fine grid takes memory in proportion to its nodes" begin
+    memory(r) = @allocated TEHelmholtz(Grid((1.0, 1.0); resolution = r); ω_pml = 2π)
+    memory(10)      # compile
+    @test memory(60) < 6memory(30)      # four times the nodes; it was 16 times the memory
+end
