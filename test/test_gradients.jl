@@ -203,10 +203,14 @@ end
             projection = TanhProjection(8.0),
         )
         c1 = CavityProblem(ScalarHelmholtz(g1; ω_pml = ω), d1, point_source(g1, center(g1)), ω)
-        binary = Uriel.Optimize._sharpened(c1, Inf)     # ∂ε/∂p = 0 exactly, away from interfaces
-        for width in 1:5
+        # away from interfaces ∂ε/∂p is exactly 0 at β = ∞, and so small at β = 1000 that its square underflows
+        for β in (1000, Inf), width in 1:5
+            sharp = Uriel.Optimize._sharpened(c1, β)
             p = [i <= width ? 0.9 : 0.1 for i in 1:length(d1)]
-            @test all(isfinite, retract(PoleObjective(binary), p))
+            @test all(isfinite, retract(PoleObjective(sharp), p))
+            g = zeros(length(d1))
+            PoleObjective(sharp; pinned = true)(p, g)
+            @test all(isfinite, g)
         end
     end
     @testset "stage leave rule" begin
