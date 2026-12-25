@@ -109,12 +109,10 @@ frequency. This package replaces the eigenproblem and the constraint by the
   ``1/\langle 1/ε\rangle``. ``E_z`` in 2D and light in 1D always run along it. For ``H_z``, sound and 3D light, designs use the tensor
   that has both, as Meep does. In `Elasticity2D` a pull along the surface feels the mean modulus and every other strain
   the harmonic mean ``1/\langle 1/E\rangle``.
-- **Check the resolution.** With fewer than about 10 pixels per wavelength inside the material (``\mathtt{resolution}/\sqrt{ε}``
-  at ``λ = 1``) an optimizer can exploit the pixels, and the design loses its LDOS on a finer grid. Evaluate the final design on one.
-  A finer grid also shifts the resonance, so compare the LDOS at the design's own resonance as well as at the target. In 3D
-  Maxwell cavities 1.2 wavelengths wide (three starts each, checked at resolution 32), designs with ``ε = 6`` optimized at resolution
-  16 kept 88–114 % of their LDOS at resonance, which had moved by 0.3–0.8 %. With ``ε = 12``, designs optimized at resolutions 16 to
-  28 kept 2–41 %.
+- **Check the resolution.** On a coarse grid an optimizer can exploit the grid's errors, most of all in 3D with a high index. Start with about
+  12 pixels per wavelength inside the material (``\mathtt{resolution}/\sqrt{ε}`` at ``λ = 1``), and quote the LDOS of the final
+  design on a finer grid. The resonance shifts there, so look for the strongest one within some 10 % of the target. Three 3D Maxwell
+  cavities with ``ε = 6``, 1.2 wavelengths wide and optimized at resolution 16, kept 87, 87 and 101 % of their LDOS at resolution 32.
 - **Absorbing layer.** A perfectly matched layer (PML) surrounds the domain: coordinate stretching ``s = 1 + iσ/ω_\mathrm{pml}``
   [5], written as anisotropic material tensors in 3D Maxwell [6]. The profile is quadratic, with ``σ_0 = -3\ln R / 4d^3``. The
   defaults are ``d = 0.5`` and a round-trip power reflection ``R = 10^{-8}``.
